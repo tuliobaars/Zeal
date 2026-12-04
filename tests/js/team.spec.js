@@ -140,7 +140,7 @@ test("access: the analysis pages open to all, then behind the login again", asyn
   await f.locator('button[type="submit"]').click();
   await expect(f.locator(".zt-msg")).toHaveText("Saved.");
   await p.goto(TEAM + "/canvas");
-  await expect(p).toHaveURL(/\/login\?next=\/canvas/);
+  await expect(p).toHaveURL(/\/login\?next=(\/|%2F)canvas/); // the host redirects, or the page did (its call refused): either way
   await anon.close();
 });
 
@@ -243,6 +243,43 @@ test("two people, one cell: the second does not overwrite the first's value unse
   await page.keyboard.press("Enter");
   await expect(page.locator(".za-toast").last()).toContainText("changed by ada meanwhile");
   await expect(td).toHaveText("ada's note");
+  // a card: A (lee's) or B (ada's, shown); both are in the row's history; lee keeps A
+  const card = page.locator(".zt-conflicts .zs-card.zs-conflict");
+  await expect(card).toContainText("lee's note");
+  await expect(card).toContainText("ada's note");
+  const hist = await page.evaluate((id) => window.Zeal.get("/api/tracker/history?row=" + id), row.id);
+  expect(hist.history.filter((h) => h.col === "notes").map((h) => [h.action, h.user, h.new])).toEqual([["conflict", "lee", "lee's note"], ["set", "ada", "ada's note"]]);
+  await card.locator(".zs-a").click();
+  await page.locator(".zt-conflicts [data-apply]").click();
+  await expect(td).toHaveText("lee's note");
+  await expect(page.locator(".zt-conflicts")).toHaveCount(0);
+  await other.close();
+});
+
+test("together on one page: who else is here, on which cell, editing it", async ({ page, browser }) => {
+  await login(page, "lee");
+  await openTracker(page);
+  const other = await browser.newContext();
+  const ada = await other.newPage();
+  await ada.request.post(TEAM + "/api/login", { headers: { "X-Zeal": "1" }, data: { username: "ada", password: PW } });
+  await ada.goto(TEAM + "/tracker");
+  await expect(ada.locator("#zt-tracker .zt-grid")).toBeVisible();
+  const [i, j] = await ada.evaluate(() => { const S = window.zealTracker.state; return [S.view.findIndex((r) => r.data.title === "Pat's table"), S.cols.findIndex((c) => c.key === "notes")]; });
+  await ada.locator(`#zt-tracker td[data-r="${i}"][data-c="${j}"]`).click();
+  await ada.keyboard.press("Enter");  // ada is editing Pat's table's notes
+  await page.evaluate(() => window.zealTracker.beat());
+  await expect(page.locator(".zt-here .zt-peer-av")).toHaveCount(1, { timeout: 10000 });
+  await expect(page.locator(".zt-here .zt-peer-av")).toHaveText("AA");
+  const [pi, pj] = await page.evaluate(() => { const S = window.zealTracker.state; return [S.view.findIndex((r) => r.data.title === "Pat's table"), S.cols.findIndex((c) => c.key === "notes")]; });
+  const peer = page.locator(`#zt-tracker td[data-r="${pi}"][data-c="${pj}"]`);
+  await expect(peer).toHaveClass(/zt-peer-edit/);
+  await expect(peer).toHaveAttribute("data-peer", /Ada/);
+  await page.screenshot({ path: require("path").join(require("./harness").ZEAL, "build", "screens", "together.png") });
+  // lee goes to edit the same cell: told who is editing it
+  await peer.click();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".za-toast").last()).toContainText("is editing this cell too");
+  await page.keyboard.press("Escape");
   await other.close();
 });
 

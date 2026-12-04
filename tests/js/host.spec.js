@@ -223,9 +223,9 @@ test("canvas templates: a gallery of whole pipelines on the canvas; one opens in
   await expect(page.locator("#zc-app .bk-empty-state .bk-gal-card")).toHaveCount(3);
   await page.locator("#zc-app .bk-btn-gallery").click();
   const cards = page.locator(".bk-gallery .bk-gal-card");
-  await expect(cards).toHaveCount(14);
-  await expect(page.locator('.bk-gallery .bk-gal-section[data-kind="pipeline"] .bk-gal-card')).toHaveCount(8);
-  await expect(page.locator('.bk-gallery .bk-gal-section[data-kind="flow"] .bk-gal-card')).toHaveCount(6);
+  await expect(cards).toHaveCount(17); // round 7: ADLB, the study with labs, the flow to LBT01
+  await expect(page.locator('.bk-gallery .bk-gal-section[data-kind="pipeline"] .bk-gal-card')).toHaveCount(10);
+  await expect(page.locator('.bk-gallery .bk-gal-section[data-kind="flow"] .bk-gal-card')).toHaveCount(7);
   await expect(page.locator(".bk-gallery .bk-gal-out")).toHaveCount(8);
   await page.screenshot({ path: path.join(ZEAL, "build", "screens", "canvas-gallery.png") });
   await page.locator('.bk-gallery .bk-gal-card[data-template="ZEAL_STUDY"]').click();

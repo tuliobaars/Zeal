@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""QC of ADSL: an independent second program, and a compare.
+"""QC of ADSL, ADAE and ADLB: an independent second program, and a compare.
 
 Double programming, as a statistical programming team does it: the same
 specification (zeal/specs/adsl.json) programmed a second time, on a
@@ -8,6 +8,11 @@ different code path, and the two datasets compared value by value.
 * ``qc_adsl(sdtm_dir)`` reads the SDTM CSV files with the standard library
   only (csv, datetime, decimal): no pandas, no shared helper with
   zeal/adam.py, no block, no graph. Dates are handled as ISO strings.
+* Coded values are read as the pipeline reads them, with a regular
+  expression of QC's own (``_CODE``): DM's values trimmed (spaces, tabs,
+  non-breaking spaces), ARMCD, ACTARMCD and SEX also upper-cased, so a
+  padded or lower-case SDTM gives the same ADSL on both sides.
+* ``qc_adae`` and ``qc_adlb``: the same for ADAE and ADLB, from QC's own ADSL.
 * ``compare(prod, qc)`` is a PROC COMPARE: subjects in one and not the other,
   variables in one and not the other, and per variable the number of values
   that differ (numbers within 1e-9), with examples.
@@ -22,6 +27,7 @@ import csv
 import datetime as dt
 import json
 import math
+import re
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
@@ -33,6 +39,34 @@ def _read(path: Path) -> list[dict]:
 
 def _blank(x):
     return None if x is None or x == "" else x
+
+
+# like grep -E '^[[:space:]]+|[[:space:]]+$': what surrounds a value (spaces, tabs, non-breaking spaces)
+_EDGE = re.compile(r"^[\s\u00a0]+|[\s\u00a0]+$")
+# coded DM variables: compared as upper-case codes ("arm a " is "ARM A")
+CODED_DM = ("ARMCD", "ACTARMCD", "SEX")
+
+
+def _clean(x):
+    """A character value without what surrounds it; '' (or only spaces) is missing."""
+    x = _blank(x)
+    if x is None:
+        return None
+    x = _EDGE.sub("", x)
+    return x or None
+
+
+def _code(x):
+    x = _clean(x)
+    return None if x is None else x.upper()
+
+
+def _read_dm(path: Path) -> list[dict]:
+    """DM as the pipeline reads it: every value trimmed, the coded ones upper-cased."""
+    rows = []
+    for r in _read(path):
+        rows.append({k: (_code(v) if k in CODED_DM else _clean(v)) or "" for k, v in r.items()})
+    return rows
 
 
 def _iso_date(s, impute_first=False):
@@ -80,7 +114,7 @@ def _round1(x):
 
 def qc_adsl(sdtm_dir, age_cutoff=45, death_days=30, regions=None) -> dict[str, dict]:
     sdtm_dir = Path(sdtm_dir)
-    dm = _read(sdtm_dir / "dm.csv")
+    dm = _read_dm(sdtm_dir / "dm.csv")
     supp = _read(sdtm_dir / "suppdm.csv")
     ex = _read(sdtm_dir / "ex.csv")
     ds = _read(sdtm_dir / "ds.csv")
@@ -264,6 +298,112 @@ def qc_adae(sdtm_dir, adsl_rows: dict[str, dict], window=30) -> dict[str, dict]:
             if key not in seen[flag]:
                 seen[flag].add(key)
                 s[flag] = "Y"
+    return out
+
+
+# ---- ADLB ---------------------------------------------------------------------------------------
+
+# QC's own copy of the spec's windows and grades (zeal/specs/adlb.json): (AVISIT, AVISITN, first day, last day, target)
+_LB_WINDOWS = [("WEEK 2", 2, 2, 21, 15), ("WEEK 4", 4, 22, 42, 29), ("WEEK 8", 8, 43, 70, 57), ("WEEK 12", 12, 71, 126, 85),
+               ("WEEK 24", 24, 127, 210, 169), ("WEEK 36", 36, 211, 294, 253), ("WEEK 48", 48, 295, 378, 337)]
+_LB_HIGH = {"ALT": [20, 5, 3, 1], "AST": [20, 5, 3, 1], "BILI": [10, 3, 1.5, 1], "CREAT": [6, 3, 1.5, 1]}
+
+
+def _lb_grade(cd, v, lo, hi):
+    if v is None:
+        return None
+    if cd in _LB_HIGH:
+        if hi is None or hi <= 0:
+            return None
+        for g, m in zip("4321", _LB_HIGH[cd]):
+            if v > m * hi:
+                return g
+        return "0"
+    if cd == "HGB":
+        if lo is None:
+            return None
+        return "-3" if v < 80 else "-2" if v < 100 else "-1" if v < lo else "0"
+    return None
+
+
+def _f(x):
+    x = _blank(x)
+    return None if x is None else float(x)
+
+
+def qc_adlb(sdtm_dir, adsl_rows: dict[str, dict], window=30, order=("ALT", "AST", "BILI", "CREAT", "HGB")) -> dict[str, dict]:
+    """ADLB, second program: keyed 'USUBJID|LBSEQ'. `adsl_rows`: QC's own ADSL (qc_adsl())."""
+    lb = _read(Path(sdtm_dir) / "lb.csv")
+    carry = ["SUBJID", "SITEID", "AGE", "AGEGR1", "SEX", "RACE", "ARM", "ARMCD", "ACTARM", "ACTARMCD", "TRT01P", "TRT01A",
+             "TRTSDT", "TRTEDT", "SAFFL", "ITTFL"]
+    units = {}
+    for r in lb:
+        if _clean(r["LBSTRESU"]):
+            units[r["LBTESTCD"]] = _clean(r["LBSTRESU"])
+    rank = {c: i + 1 for i, c in enumerate(order)}
+    for c in sorted({r["LBTESTCD"] for r in lb}):
+        if c not in rank:
+            rank[c] = len(rank) + 1
+    out = {}
+    for r in lb:
+        s = {k: _clean(r[k]) for k in ("STUDYID", "USUBJID", "LBTESTCD", "LBTEST", "LBCAT", "LBORRES", "LBORRESU", "LBSTRESU",
+                                       "LBNRIND", "LBSTAT", "LBBLFL", "VISIT", "LBDTC")}
+        s["LBSEQ"] = int(r["LBSEQ"])
+        for k in ("LBSTRESN", "LBSTNRLO", "LBSTNRHI", "VISITNUM"):
+            s[k] = _f(r[k])
+        sl = adsl_rows.get(s["USUBJID"], {})
+        for c in carry:
+            s[c] = sl.get(c)
+        s["TRTP"], s["TRTA"] = s["TRT01P"], s["TRT01A"]
+        cd = s["LBTESTCD"]
+        s["PARAMCD"], s["PARCAT1"] = cd, s["LBCAT"]
+        s["PARAM"] = f"{s['LBTEST']} ({units[cd]})" if cd in units else s["LBTEST"]
+        s["PARAMN"] = rank[cd]
+        s["AVAL"], s["ANRLO"], s["ANRHI"] = s["LBSTRESN"], s["LBSTNRLO"], s["LBSTNRHI"]
+        dtc = s["LBDTC"] or ""
+        s["ADT"] = dtc[:10] if len(dtc) >= 10 else None
+        s["ADY"] = _sday(s["ADT"], s["TRTSDT"])
+        s["AVISIT"] = s["AVISITN"] = None
+        s["_target"] = None
+        if s["ADY"] is not None:
+            if s["ADY"] <= 1:
+                s["AVISIT"], s["AVISITN"] = "BASELINE", 0
+            for name, n, lo, hi, target in _LB_WINDOWS:
+                if lo <= s["ADY"] <= hi:
+                    s["AVISIT"], s["AVISITN"], s["_target"] = name, n, target
+        trt, end = s["TRTSDT"], s["TRTEDT"]
+        s["ONTRTFL"] = "Y" if s["ADT"] and trt and end and trt < s["ADT"] and _days(s["ADT"], end) <= window else None
+        v, lo, hi = s["AVAL"], s["ANRLO"], s["ANRHI"]
+        s["ANRIND"] = None if v is None or lo is None or hi is None else "LOW" if v < lo else "HIGH" if v > hi else "NORMAL"
+        s["ATOXGR"] = _lb_grade(cd, v, lo, hi)
+        out[f"{s['USUBJID']}|{s['LBSEQ']}"] = s
+    # the baseline: the latest value on or before the first dose day (then the higher LBSEQ); ANL01FL at BASELINE too
+    base, visit = {}, {}
+    for s in out.values():
+        if s["AVAL"] is None or s["ADT"] is None:
+            continue
+        k = (s["USUBJID"], s["PARAMCD"])
+        if s["TRTSDT"] and s["ADT"] <= s["TRTSDT"]:
+            if k not in base or (s["ADT"], s["LBSEQ"]) > (base[k]["ADT"], base[k]["LBSEQ"]):
+                base[k] = s
+        if s["AVISIT"] not in (None, "BASELINE"):
+            kv = k + (s["AVISIT"],)
+            rank_ = (abs(s["ADY"] - s["_target"]), -s["ADY"], -s["LBSEQ"])
+            if kv not in visit or rank_ < visit[kv][0]:
+                visit[kv] = (rank_, s)
+    chosen = {id(s) for s in base.values()} | {id(x[1]) for x in visit.values()}
+    for s in out.values():
+        b = base.get((s["USUBJID"], s["PARAMCD"]))
+        s["ABLFL"] = "Y" if b is s else None
+        s["ANL01FL"] = "Y" if id(s) in chosen else None
+        s["BASE"] = b["AVAL"] if b else None
+        s["BNRIND"] = b["ANRIND"] if b else None
+        s["BTOXGR"] = b["ATOXGR"] if b else None
+        post = bool(s["ADT"] and s["TRTSDT"] and s["ADT"] > s["TRTSDT"])
+        s["CHG"] = s["AVAL"] - s["BASE"] if post and s["AVAL"] is not None and s["BASE"] is not None else None
+        s["PCHG"] = s["CHG"] / s["BASE"] * 100 if s["CHG"] is not None and s["BASE"] != 0 else None
+        s["SHIFT1"] = f"{s['BNRIND']} to {s['ANRIND']}" if post and s["BNRIND"] and s["ANRIND"] else None
+        del s["_target"]
     return out
 
 

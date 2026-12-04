@@ -236,7 +236,8 @@ def test_a_cell_changed_meanwhile_is_a_conflict(s, team):
     r = T.add_rows(s, lee, [{"title": "AET02", "status": "In progress"}])["rows"][0]
     T.set_cells(s, team["admin"], [{"row": r["id"], "col": "status", "value": "Done", "old": "In progress"}])
     res = T.set_cells(s, lee, [{"row": r["id"], "col": "status", "value": "Blocked", "old": "In progress"}])
-    assert res["conflicts"] == [{"row": r["id"], "col": "status", "value": "Done", "by": "ada", "at": T.row(s, r["id"])["updated"]}]
+    assert res["conflicts"] == [{"row": r["id"], "col": "status", "value": "Done", "by": "ada", "at": T.row(s, r["id"])["updated"],
+                                 "mine": "Blocked"}]
     assert T.row(s, r["id"])["data"]["status"] == "Done"
     assert [x["data"]["status"] for x in res["rows"]] == ["Done"]  # the page sees theirs at once
     # an empty cell read (old: None) that someone filled since is a conflict too
@@ -672,7 +673,10 @@ def test_the_header_has_the_team_menu_on_the_host_only():
     from zeal import shell
     h = shell.header("host")
     assert 'data-menu="team"' in h and 'href="/tracker"' in h and 'href="/dashboard"' in h and 'href="/admin"' in h
-    assert 'data-menu="team"' not in shell.header("offline", board=False)
+    # offline: the copy of the tracker (round 7), without the host's accounts: no administration, no login
+    off = shell.header("offline", board=False)
+    assert 'data-menu="team" data-offline="1"' in off and 'href="#/tracker"' in off and 'href="#/dashboard"' in off
+    assert 'data-team="admin"' not in off and 'data-team="login"' not in off
     labels = {x["label"] for x in shell.index("host")}
     assert {"Tracker", "Dashboard", "Administration"} <= labels
 
@@ -715,3 +719,159 @@ def test_the_admin_command_in_a_terminal(tmp_path):
     s = A.Store(tmp_path / "zeal.db")
     assert A.user(s, username="pat")["role"] == "lead"
     s.close()
+
+
+# ---- round 7: together on one page, an offline copy and its sync, restarts, HTTPS ---------------------------
+
+def test_two_edits_of_one_cell_are_both_in_the_history(s, team):
+    lee, ada = team["lead"], team["admin"]
+    r = T.add_rows(s, lee, [{"title": "ADLB", "status": "In progress"}])["rows"][0]
+    T.set_cells(s, ada, [{"row": r["id"], "col": "status", "value": "Done", "old": "In progress"}])
+    res = T.set_cells(s, lee, [{"row": r["id"], "col": "status", "value": "Blocked", "old": "In progress"}])
+    assert res["conflicts"][0]["mine"] == "Blocked" and res["conflicts"][0]["value"] == "Done"
+    h = [(x["action"], x["user"], x["new"]) for x in T.history(s, r["id"]) if x["col"] == "status"]
+    assert h[:2] == [("conflict", "lee", "Blocked"), ("set", "ada", "Done")]
+    # lee keeps theirs (A): sent again with what they saw now
+    T.set_cells(s, lee, [{"row": r["id"], "col": "status", "value": "Blocked", "old": "Done"}])
+    assert T.row(s, r["id"])["data"]["status"] == "Blocked"
+
+
+def test_presence_says_who_else_is_on_the_page_and_where():
+    from zeal import team
+    team._PRESENCE.clear()
+    lee = {"username": "lee", "name": "Lee Lead"}
+    ada = {"username": "ada", "name": "Ada Admin"}
+    team.presence_beat(lee, {"tab": "t1", "page": "tracker", "cell": {"row": 3, "col": "status"}, "editing": True})
+    team.presence_beat(ada, {"tab": "t2", "page": "dashboard"})
+    out = team.presence_beat(ada, {"tab": "t3", "page": "tracker"})
+    assert [(p["username"], p["cell"], p["editing"]) for p in out["here"]] == [("lee", {"row": 3, "col": "status"}, True)]
+    assert {p["tab"] for p in out["online"]} == {"t1", "t2"}  # not this tab
+    team._PRESENCE[("lee", "t1")]["seen"] -= team.PRESENCE_TTL + 1  # gone quiet: gone
+    assert team.present(ada, "tracker", "t3") == []
+
+
+def test_a_copy_of_the_tracker_for_the_offline_page(s, team):
+    T.add_rows(s, team["lead"], [{"title": "ADSL", "status": "Done", "fl": "pat"}])
+    snap = T.export_snapshot(s, team["lead"])
+    assert snap["kind"] == "zeal-tracker" and snap["instance"] == T.instance_id(s) and snap["rev"] == T.rev(s)
+    assert [r["data"]["title"] for r in snap["rows"]] == ["ADSL"] and len(snap["columns"]) == 11
+    assert {u["username"] for u in snap["users"]} == {"ada", "lee", "pat", "val"}
+    assert all(set(u) == {"username", "name", "role", "active"} for u in snap["users"])  # no e-mail, no password
+    json.dumps(snap)
+
+
+def test_an_offline_copys_changes_come_in_card_by_card(s, team):
+    lee, pat = team["lead"], team["programmer"]
+    rows = T.add_rows(s, lee, [{"title": "ADSL", "status": "In progress", "fl": "pat"}, {"title": "ADAE", "status": "Not started"},
+                               {"title": "ADLB", "notes": "wait"}, {"title": "Old task"}])["rows"]
+    a, b, c, d = (r["id"] for r in rows)
+    snap = T.export_snapshot(s, lee)
+    # meanwhile on the host: ADSL's status changed, the old task deleted
+    T.set_cells(s, lee, [{"row": a, "col": "status", "value": "Ready for QC"}])
+    T.delete_rows(s, lee, [d])
+    changes = {"kind": "zeal-tracker-changes", "instance": snap["instance"], "base_rev": snap["rev"], "by": {"username": "lee", "name": "Lee"},
+               "changes": [
+                   {"id": "c1", "kind": "cell", "row": a, "col": "status", "base": "In progress", "value": "Done", "by": "lee"},      # conflict
+                   {"id": "c2", "kind": "cell", "row": b, "col": "status", "base": "Not started", "value": "In progress"},         # clean
+                   {"id": "c3", "kind": "cell", "row": c, "col": "notes", "base": "wait", "value": "wait"},                       # same
+                   {"id": "c4", "kind": "cell", "row": d, "col": "notes", "base": None, "value": "x"},                            # gone
+                   {"id": "c5", "kind": "row", "tmp": -1, "data": {"title": "ADTTE", "status": "Not started"}},                 # new
+                   {"id": "c6", "kind": "delete", "row": c, "base": {"title": "ADLB", "notes": "wait"}},                        # clean delete
+                   {"id": "c7", "kind": "cell", "row": b, "col": "due", "base": None, "value": "31/12/2030"}]}                  # clean, read as a date
+    plan = T.sync_plan(s, lee, changes)
+    st = {cd["id"]: cd["status"] for cd in plan["cards"]}
+    assert st == {"c1": "conflict", "c2": "clean", "c3": "same", "c4": "gone", "c5": "new", "c6": "clean", "c7": "clean"}
+    assert plan["same_tracker"] and plan["count"]["conflict"] == 1
+    c1 = next(cd for cd in plan["cards"] if cd["id"] == "c1")
+    assert (c1["a"], c1["b"], c1["base"], c1["b_by"], c1["column"], c1["title"]) == ("Done", "Ready for QC", "In progress", "lee", "Status", "ADSL")
+    assert T.row(s, b)["data"]["status"] == "Not started"  # the plan changes nothing
+    # a programmer's copy: what is not theirs is refused, said on its card
+    pplan = T.sync_plan(s, pat, {"changes": [{"id": "p1", "kind": "cell", "row": b, "col": "notes", "base": None, "value": "mine"},
+                                             {"id": "p2", "kind": "cell", "row": a, "col": "notes", "base": None, "value": "mine"}]})
+    assert [cd["status"] for cd in pplan["cards"]] == ["refused", "clean"]
+    # applied: c1 as the copy has it (A), the others by default
+    res = T.sync_apply(s, lee, changes, {"c1": "A"})
+    assert (res["cells"], res["rows"], res["deleted"], res["kept_theirs"]) == (3, 1, 1, 0)
+    assert T.row(s, a)["data"]["status"] == "Done" and T.row(s, b)["data"]["status"] == "In progress"
+    assert T.row(s, b)["data"]["due"] == "2030-12-31" and T.row(s, c)["deleted"]
+    assert any(r["data"].get("title") == "ADTTE" for r in T.rows(s))
+    # B kept: nothing changes, and it is counted
+    res = T.sync_apply(s, lee, {"changes": [{"id": "x", "kind": "cell", "row": a, "col": "status", "base": "In progress", "value": "Blocked"}]}, {"x": "B"})
+    assert res["kept_theirs"] == 1 and T.row(s, a)["data"]["status"] == "Done"
+    assert [x["action"] for x in A.activity(s, who="lee")][0] == "tracker.sync"
+
+
+@pytest.mark.parametrize("bad", [None, "text", {"changes": "nope"}, {"changes": [1, 2]}])
+def test_a_file_that_is_not_changes_is_refused(s, team, bad):
+    with pytest.raises(A.AccessError):
+        T.sync_plan(s, team["lead"], bad)
+
+
+def test_the_team_api_of_sync_snapshot_and_presence(served):
+    from zeal import team
+    team._PRESENCE.clear()
+    st, h, _ = call(served, "/api/setup", {"username": "ada", "password": "a long password"})
+    ck = session_of(h)
+    call(served, "/api/tracker/rows", {"action": "add", "rows": [{"title": "ADSL"}]}, cookie=ck)
+    st, h, body = call(served, "/api/tracker/snapshot", cookie=ck)
+    snap = json.loads(body)
+    assert st == 200 and "attachment" in h["Content-Disposition"] and snap["kind"] == "zeal-tracker"
+    rid = snap["rows"][0]["id"]
+    payload = {"changes": [{"id": "c1", "kind": "cell", "row": rid, "col": "status", "base": None, "value": "Done"}]}
+    plan = json.loads(call(served, "/api/tracker/sync", {"dry": True, "payload": payload}, cookie=ck)[2])
+    assert plan["cards"][0]["status"] == "clean"
+    res = json.loads(call(served, "/api/tracker/sync", {"payload": payload}, cookie=ck)[2])
+    assert res["cells"] == 1
+    assert call(served, "/api/tracker/sync", {"payload": "x"}, cookie=ck)[0] == 400
+    out = json.loads(call(served, "/api/presence", {"tab": "a", "page": "tracker", "cell": {"row": rid, "col": "title"}}, cookie=ck)[2])
+    assert out["here"] == []
+    assert call(served, "/api/presence", {"tab": "a"})[0] == 401  # accounts exist: a session first
+    assert call(served, "/api/presence", {"tab": "a"}, cookie=ck, zeal=False)[0] == 403  # and the header
+
+
+def test_sessions_survive_a_restart_of_the_host(served, tmp_path):
+    """Logins are rows of the database, not memory: a new host on the same state directory knows them."""
+    from http.server import ThreadingHTTPServer
+    from zeal import host
+    st, h, _ = call(served, "/api/setup", {"username": "ada", "password": "a long password"})
+    ck = session_of(h)
+    assert call(served, "/api/tracker", cookie=ck)[0] == 200
+    A.forget_stores()  # what a restart does: the process's stores gone
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), host.make_handler(host.Zeal()))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    again = f"http://127.0.0.1:{srv.server_address[1]}"
+    try:
+        assert call(again, "/api/tracker", cookie=ck)[0] == 200
+        assert json.loads(call(again, "/api/session", cookie=ck)[2])["user"]["username"] == "ada"
+    finally:
+        srv.shutdown()
+
+
+def test_the_host_speaks_https_with_a_certificate(tmp_path, monkeypatch):
+    import shutil
+    import ssl
+    import subprocess
+    if not shutil.which("openssl"):
+        pytest.skip("no openssl to make a certificate")
+    cert, key = tmp_path / "c.pem", tmp_path / "k.pem"
+    subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", str(key), "-out", str(cert), "-days", "1",
+                    "-subj", "/CN=127.0.0.1"], check=True, capture_output=True)
+    from zeal import host, options
+    monkeypatch.delenv("ZEAL_COOKIE_SECURE", raising=False)
+    A.forget_stores()
+    old = options.set(state_dir=str(tmp_path / "state"))
+    httpd = host.serve("127.0.0.1", 0, cert=str(cert), key=str(key))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        ctx = ssl.create_default_context(cafile=str(cert))
+        ctx.check_hostname = False
+        with urllib.request.urlopen(f"https://127.0.0.1:{httpd.server_address[1]}/api/health", context=ctx, timeout=30) as r:
+            assert json.loads(r.read())["ok"]
+        import os
+        assert os.environ.get("ZEAL_COOKIE_SECURE") == "1"
+        from zeal import team
+        assert team.cookie("t", 1).endswith("; Secure")
+    finally:
+        httpd.shutdown()
+        options.set(**old)
+        A.forget_stores()

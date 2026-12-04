@@ -149,6 +149,7 @@ def flow(n: int, mode: str = "light") -> list[str]:
 def tokens() -> dict[str, dict[str, str]]:
     P = palette()
     m, t, v, c, n = P["mint"], P["teal"], P["violet"], P["crimson"], P["neutral"]
+    mh, th = to_oklch(SEEDS["mint"])[2], to_oklch(SEEDS["teal"])[2]
     light = {
         "bg": n[100], "panel": "#FFFFFF", "panel-2": n[50], "panel-3": n[100], "line": n[200], "line-2": n[300],
         "ink": n[950], "ink-2": n[800], "ink-3": n[700], "ink-4": n[500],
@@ -158,6 +159,10 @@ def tokens() -> dict[str, dict[str, str]]:
         "danger": c[700], "danger-ink": c[700], "danger-soft": c[100],
         "notice": v[700], "notice-soft": v[100],
         "focus": t[600],
+        # tables: alternate rows, the row under the pointer, the header; buttons: a tint, not white
+        "zebra": from_oklch(0.975, 0.014, mh), "row-hover": from_oklch(0.95, 0.035, mh),
+        "head": from_oklch(0.965, 0.022, th), "head-ink": t[900],
+        "btn": from_oklch(0.977, 0.015, mh), "btn-line": from_oklch(0.86, 0.04, mh),
     }
     dark = {
         "bg": n[950], "panel": from_oklch(0.255, 0.014, to_oklch(SEEDS["mint"])[2]), "panel-2": n[900], "panel-3": n[900],
@@ -169,6 +174,9 @@ def tokens() -> dict[str, dict[str, str]]:
         "danger": c[400], "danger-ink": c[300], "danger-soft": from_oklch(0.30, 0.06, to_oklch(SEEDS["crimson"])[2]),
         "notice": v[300], "notice-soft": from_oklch(0.32, 0.05, to_oklch(SEEDS["violet"])[2]),
         "focus": t[400],
+        "zebra": from_oklch(0.285, 0.012, mh), "row-hover": from_oklch(0.33, 0.04, mh),
+        "head": from_oklch(0.31, 0.03, th), "head-ink": t[200],
+        "btn": from_oklch(0.30, 0.02, mh), "btn-line": from_oklch(0.42, 0.03, mh),
     }
     return {"light": light, "dark": dark}
 
@@ -193,6 +201,10 @@ PAIRS = [
     ("notice", "panel", 4.5, "notice text"), ("notice", "notice-soft", 4.5, "notice text on its tint"),
     ("focus", "panel", 3.0, "focus ring"), ("line-2", "panel", 1.3, "borders (visible)"),
     ("data", "panel", 3.0, "data icons / wires"), ("danger", "panel", 3.0, "error icons"),
+    ("ink", "zebra", 4.5, "text on an alternate row"), ("ink-3", "zebra", 4.5, "muted text on an alternate row"),
+    ("ink", "row-hover", 4.5, "text on the row under the pointer"), ("head-ink", "head", 4.5, "a table's header"),
+    ("ink-2", "btn", 4.5, "a button's text"), ("btn-line", "panel", 1.3, "a button's border"),
+    ("data-ink", "btn", 4.5, "a teal button's text on the tint"),
 ]
 
 

@@ -1,0 +1,595 @@
+{
+ "dataset": "ADLB",
+ "label": "Laboratory Analysis Dataset",
+ "structure": "One record per LB record (per subject, parameter, date)",
+ "class": "BASIC DATA STRUCTURE",
+ "keys": [
+  "STUDYID",
+  "USUBJID",
+  "LBSEQ"
+ ],
+ "standard": "ADaMIG 1.3 / ADaM BDS (subset), variable names as Gen 4's ADLB",
+ "population": "every LB record of SDTM LB; subject-level variables from ADSL",
+ "study_day": "day = date - TRTSDT + 1 if date >= TRTSDT, else date - TRTSDT (no day 0)",
+ "variables": [
+  {
+   "name": "STUDYID",
+   "label": "Study Identifier",
+   "type": "text",
+   "core": "Req",
+   "origin": "Predecessor",
+   "derived_by": "adam.adlb_from_lb",
+   "rule": "LB.STUDYID"
+  },
+  {
+   "name": "USUBJID",
+   "label": "Unique Subject Identifier",
+   "type": "text",
+   "core": "Req",
+   "origin": "Predecessor",
+   "derived_by": "adam.adlb_from_lb",
+   "rule": "LB.USUBJID"
+  },
+  {
+   "name": "SUBJID",
+   "label": "Subject Identifier for the Study",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.merge_adsl",
+   "rule": "ADSL.SUBJID, by USUBJID"
+  },
+  {
+   "name": "SITEID",
+   "label": "Study Site Identifier",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.merge_adsl",
+   "rule": "ADSL.SITEID, by USUBJID"
+  },
+  {
+   "name": "AGE",
+   "label": "Age",
+   "type": "integer",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.merge_adsl",
+   "rule": "ADSL.AGE, by USUBJID"
+  },
+  {
+   "name": "AGEGR1",
+   "label": "Pooled Age Group 1",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.merge_adsl",
+   "rule": "ADSL.AGEGR1, by USUBJID"
+  },
+  {
+   "name": "SEX",
+   "label": "Sex",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.merge_adsl",
+   "rule": "ADSL.SEX, by USUBJID"
+  },
+  {
+   "name": "RACE",
+   "label": "Race",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.merge_adsl",
+   "rule": "ADSL.RACE, by USUBJID"
+  },
+  {
+   "name": "ARM",
+   "label": "Description of Planned Arm",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.merge_adsl",
+   "rule": "ADSL.ARM, by USUBJID"
+  },
+  {
+   "name": "ARMCD",
+   "label": "Planned Arm Code",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.merge_adsl",
+   "rule": "ADSL.ARMCD, by USUBJID"
+  },
+  {
+   "name": "ACTARM",
+   "label": "Description of Actual Arm",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.merge_adsl",
+   "rule": "ADSL.ACTARM, by USUBJID"
+  },
+  {
+   "name": "ACTARMCD",
+   "label": "Actual Arm Code",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.merge_adsl",
+   "rule": "ADSL.ACTARMCD, by USUBJID"
+  },
+  {
+   "name": "TRT01P",
+   "label": "Planned Treatment for Period 01",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.merge_adsl",
+   "rule": "ADSL.TRT01P, by USUBJID"
+  },
+  {
+   "name": "TRT01A",
+   "label": "Actual Treatment for Period 01",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.merge_adsl",
+   "rule": "ADSL.TRT01A, by USUBJID"
+  },
+  {
+   "name": "TRTSDT",
+   "label": "Date of First Exposure to Treatment",
+   "type": "date",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.merge_adsl",
+   "rule": "ADSL.TRTSDT, by USUBJID"
+  },
+  {
+   "name": "TRTEDT",
+   "label": "Date of Last Exposure to Treatment",
+   "type": "date",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.merge_adsl",
+   "rule": "ADSL.TRTEDT, by USUBJID"
+  },
+  {
+   "name": "SAFFL",
+   "label": "Safety Population Flag",
+   "type": "text",
+   "core": "Req",
+   "origin": "Predecessor",
+   "derived_by": "adam.merge_adsl",
+   "rule": "ADSL.SAFFL, by USUBJID",
+   "codelist": [
+    "Y",
+    "N"
+   ]
+  },
+  {
+   "name": "ITTFL",
+   "label": "Intent-To-Treat Population Flag",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.merge_adsl",
+   "rule": "ADSL.ITTFL, by USUBJID",
+   "codelist": [
+    "Y",
+    "N"
+   ]
+  },
+  {
+   "name": "TRTP",
+   "label": "Planned Treatment",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived",
+   "derived_by": "adam.derive_trt_period",
+   "rule": "TRT01P (a single treatment period)"
+  },
+  {
+   "name": "TRTA",
+   "label": "Actual Treatment",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived",
+   "derived_by": "adam.derive_trt_period",
+   "rule": "TRT01A (a single treatment period)"
+  },
+  {
+   "name": "LBSEQ",
+   "label": "Sequence Number",
+   "type": "integer",
+   "core": "Req",
+   "origin": "Predecessor",
+   "derived_by": "adam.adlb_from_lb",
+   "rule": "LB.LBSEQ"
+  },
+  {
+   "name": "PARAMCD",
+   "label": "Parameter Code",
+   "type": "text",
+   "core": "Req",
+   "origin": "Derived",
+   "derived_by": "adam.derive_param",
+   "rule": "LB.LBTESTCD"
+  },
+  {
+   "name": "PARAM",
+   "label": "Parameter",
+   "type": "text",
+   "core": "Req",
+   "origin": "Derived",
+   "derived_by": "adam.derive_param",
+   "rule": "LB.LBTEST and the test's standard unit: 'LBTEST (LBSTRESU)'"
+  },
+  {
+   "name": "PARAMN",
+   "label": "Parameter (N)",
+   "type": "integer",
+   "core": "Req",
+   "origin": "Derived",
+   "derived_by": "adam.derive_param",
+   "rule": "the parameter's place in the order given (ALT, AST, BILI, CREAT, HGB), then the others alphabetically"
+  },
+  {
+   "name": "PARCAT1",
+   "label": "Parameter Category 1",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived",
+   "derived_by": "adam.derive_param",
+   "rule": "LB.LBCAT"
+  },
+  {
+   "name": "LBTESTCD",
+   "label": "Lab Test or Examination Short Name",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.adlb_from_lb",
+   "rule": "LB.LBTESTCD"
+  },
+  {
+   "name": "LBTEST",
+   "label": "Lab Test or Examination Name",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.adlb_from_lb",
+   "rule": "LB.LBTEST"
+  },
+  {
+   "name": "LBCAT",
+   "label": "Category for Lab Test",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.adlb_from_lb",
+   "rule": "LB.LBCAT"
+  },
+  {
+   "name": "VISITNUM",
+   "label": "Visit Number",
+   "type": "float",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.adlb_from_lb",
+   "rule": "LB.VISITNUM"
+  },
+  {
+   "name": "VISIT",
+   "label": "Visit Name",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.adlb_from_lb",
+   "rule": "LB.VISIT"
+  },
+  {
+   "name": "LBDTC",
+   "label": "Date/Time of Specimen Collection",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.adlb_from_lb",
+   "rule": "LB.LBDTC"
+  },
+  {
+   "name": "ADT",
+   "label": "Analysis Date",
+   "type": "date",
+   "core": "Perm",
+   "origin": "Derived",
+   "derived_by": "adam.derive_lb_dates",
+   "rule": "the date of LBDTC (a partial date is missing)"
+  },
+  {
+   "name": "ADY",
+   "label": "Analysis Relative Day",
+   "type": "integer",
+   "core": "Perm",
+   "origin": "Derived",
+   "derived_by": "adam.derive_lb_dates",
+   "rule": "ADT - TRTSDT + 1 on or after TRTSDT, ADT - TRTSDT before (no day 0)"
+  },
+  {
+   "name": "AVISIT",
+   "label": "Analysis Visit",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived",
+   "derived_by": "adam.derive_lb_dates",
+   "rule": "the window of ADY: BASELINE (day 1 or before), WEEK 2 (2-21), WEEK 4 (22-42), WEEK 8 (43-70), WEEK 12 (71-126), WEEK 24 (127-210), WEEK 36 (211-294), WEEK 48 (295-378); missing after",
+   "codelist": [
+    "BASELINE",
+    "WEEK 2",
+    "WEEK 4",
+    "WEEK 8",
+    "WEEK 12",
+    "WEEK 24",
+    "WEEK 36",
+    "WEEK 48"
+   ]
+  },
+  {
+   "name": "AVISITN",
+   "label": "Analysis Visit (N)",
+   "type": "integer",
+   "core": "Perm",
+   "origin": "Derived",
+   "derived_by": "adam.derive_lb_dates",
+   "rule": "0 for BASELINE, the week number of the others"
+  },
+  {
+   "name": "LBORRES",
+   "label": "Result or Finding in Original Units",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.adlb_from_lb",
+   "rule": "LB.LBORRES"
+  },
+  {
+   "name": "LBORRESU",
+   "label": "Original Units",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.adlb_from_lb",
+   "rule": "LB.LBORRESU"
+  },
+  {
+   "name": "LBSTRESN",
+   "label": "Numeric Result/Finding in Standard Units",
+   "type": "float",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.adlb_from_lb",
+   "rule": "LB.LBSTRESN"
+  },
+  {
+   "name": "LBSTRESU",
+   "label": "Standard Units",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.adlb_from_lb",
+   "rule": "LB.LBSTRESU"
+  },
+  {
+   "name": "LBSTNRLO",
+   "label": "Normal Range Lower Limit-Std Units",
+   "type": "float",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.adlb_from_lb",
+   "rule": "LB.LBSTNRLO"
+  },
+  {
+   "name": "LBSTNRHI",
+   "label": "Normal Range Upper Limit-Std Units",
+   "type": "float",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.adlb_from_lb",
+   "rule": "LB.LBSTNRHI"
+  },
+  {
+   "name": "LBNRIND",
+   "label": "Reference Range Indicator",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.adlb_from_lb",
+   "rule": "LB.LBNRIND"
+  },
+  {
+   "name": "LBSTAT",
+   "label": "Completion Status",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.adlb_from_lb",
+   "rule": "LB.LBSTAT"
+  },
+  {
+   "name": "LBBLFL",
+   "label": "Baseline Flag",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.adlb_from_lb",
+   "rule": "LB.LBBLFL"
+  },
+  {
+   "name": "AVAL",
+   "label": "Analysis Value",
+   "type": "float",
+   "core": "Cond",
+   "origin": "Derived",
+   "derived_by": "adam.derive_param",
+   "rule": "LB.LBSTRESN"
+  },
+  {
+   "name": "ANRLO",
+   "label": "Analysis Normal Range Lower Limit",
+   "type": "float",
+   "core": "Perm",
+   "origin": "Derived",
+   "derived_by": "adam.derive_param",
+   "rule": "LB.LBSTNRLO"
+  },
+  {
+   "name": "ANRHI",
+   "label": "Analysis Normal Range Upper Limit",
+   "type": "float",
+   "core": "Perm",
+   "origin": "Derived",
+   "derived_by": "adam.derive_param",
+   "rule": "LB.LBSTNRHI"
+  },
+  {
+   "name": "ANRIND",
+   "label": "Analysis Reference Range Indicator",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived",
+   "derived_by": "adam.derive_anrind",
+   "rule": "LOW if AVAL < ANRLO, HIGH if AVAL > ANRHI, else NORMAL (a value on a limit is NORMAL); missing if AVAL or the range is",
+   "codelist": [
+    "LOW",
+    "NORMAL",
+    "HIGH"
+   ]
+  },
+  {
+   "name": "ATOXGR",
+   "label": "Analysis Toxicity Grade",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived",
+   "derived_by": "adam.derive_lb_toxgr",
+   "rule": "simplified NCI-CTCAE v5: ALT, AST above 1/3/5/20 x ANRHI: 1/2/3/4; BILI 1/1.5/3/10 x; CREAT 1/1.5/3/6 x; HGB below ANRLO/100/80 g/L: -1/-2/-3; else 0",
+   "codelist": [
+    "-3",
+    "-2",
+    "-1",
+    "0",
+    "1",
+    "2",
+    "3",
+    "4"
+   ]
+  },
+  {
+   "name": "ABLFL",
+   "label": "Baseline Record Flag",
+   "type": "text",
+   "core": "Cond",
+   "origin": "Derived",
+   "derived_by": "adam.derive_lb_baseline",
+   "rule": "Y on the latest record with AVAL and ADT <= TRTSDT of each USUBJID, PARAMCD (ties: the higher LBSEQ)",
+   "codelist": [
+    "Y"
+   ]
+  },
+  {
+   "name": "BASE",
+   "label": "Baseline Value",
+   "type": "float",
+   "core": "Cond",
+   "origin": "Derived",
+   "derived_by": "adam.derive_lb_baseline",
+   "rule": "AVAL of the ABLFL record of the USUBJID, PARAMCD"
+  },
+  {
+   "name": "BNRIND",
+   "label": "Baseline Reference Range Indicator",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived",
+   "derived_by": "adam.derive_lb_baseline",
+   "rule": "ANRIND of the ABLFL record",
+   "codelist": [
+    "LOW",
+    "NORMAL",
+    "HIGH"
+   ]
+  },
+  {
+   "name": "BTOXGR",
+   "label": "Baseline Toxicity Grade",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived",
+   "derived_by": "adam.derive_lb_baseline",
+   "rule": "ATOXGR of the ABLFL record",
+   "codelist": [
+    "-3",
+    "-2",
+    "-1",
+    "0",
+    "1",
+    "2",
+    "3",
+    "4"
+   ]
+  },
+  {
+   "name": "CHG",
+   "label": "Change from Baseline",
+   "type": "float",
+   "core": "Cond",
+   "origin": "Derived",
+   "derived_by": "adam.derive_chg",
+   "rule": "AVAL - BASE when ADT > TRTSDT"
+  },
+  {
+   "name": "PCHG",
+   "label": "Percent Change from Baseline",
+   "type": "float",
+   "core": "Cond",
+   "origin": "Derived",
+   "derived_by": "adam.derive_chg",
+   "rule": "CHG / BASE x 100 when ADT > TRTSDT and BASE is not 0"
+  },
+  {
+   "name": "SHIFT1",
+   "label": "Shift 1",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived",
+   "derived_by": "adam.derive_shift",
+   "rule": "'BNRIND to ANRIND' when ADT > TRTSDT and both are present"
+  },
+  {
+   "name": "ONTRTFL",
+   "label": "On Treatment Record Flag",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived",
+   "derived_by": "adam.derive_ontrtfl",
+   "rule": "Y if TRTSDT < ADT <= TRTEDT + 30 days (the block's window)",
+   "codelist": [
+    "Y"
+   ]
+  },
+  {
+   "name": "ANL01FL",
+   "label": "Analysis Flag 01",
+   "type": "text",
+   "core": "Cond",
+   "origin": "Derived",
+   "derived_by": "adam.derive_lb_anl01fl",
+   "rule": "Y on one record per USUBJID, PARAMCD, AVISIT with AVAL: at BASELINE the latest with ADT <= TRTSDT, later the nearest the window's target day (15, 29, 57, 85, 169, 253, 337; ties: the later, then the higher LBSEQ)",
+   "codelist": [
+    "Y"
+   ]
+  }
+ ]
+}

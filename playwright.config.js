@@ -15,6 +15,12 @@ module.exports = defineConfig({
   workers: 1,
   reporter: [["list"], ["json", { outputFile: "build/playwright.json" }]],
   use: { browserName: "chromium", viewport: { width: 1600, height: 1000 }, baseURL: `http://127.0.0.1:${PORT}` },
+  // the suite in Chromium's headless shell; then the canvas's drag and drop (chrome.spec.js) and the specs that drag
+  // (the board's, the canvas harness's) again in the full Chrome engine, new headless mode (channel "chromium")
+  projects: [
+    { name: "chromium", testIgnore: /chrome\.spec\.js/ },
+    { name: "chrome", testMatch: /(chrome|board|canvas)\.spec\.js/, use: { channel: "chromium" } },
+  ],
   // two hosts: the app as one person uses it (no account: open), and a team's (accounts, logins, roles:
   // tests/js/team.spec.js); each with a fresh state directory (its accounts and tracker)
   webServer: [

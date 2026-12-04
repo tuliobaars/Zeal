@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Synthetic SDTM: a small, fictitious study to build and test ADaM from.
 
-``make_sdtm(seed)`` returns DM, SUPPDM, EX, DS, AE and VS as pandas data
+``make_sdtm(seed)`` returns DM, SUPPDM, EX, DS, AE, VS and LB as pandas data
 frames; ``write_sdtm()`` writes them as CSV to ``fixtures/sdtm/`` with a
 manifest of row counts and SHA-256 checksums.
 
@@ -386,6 +386,7 @@ def make_sdtm(seed: int = SEED, n: int = N_RANDOMISED, n_screen_fail: int | None
                 kept.append(a_)
         ae = kept
     _ae_enrich(ae)
+    lb = _labs(seed, dm)
 
     def frame(rows, domain, seq, order):
         df = pd.DataFrame(rows)
@@ -405,6 +406,7 @@ def make_sdtm(seed: int = SEED, n: int = N_RANDOMISED, n_screen_fail: int | None
         "DS": frame(ds, "DS", "DSSEQ", spec["DS"]["vars"]),
         "AE": frame(ae, "AE", "AESEQ", spec["AE"]["vars"]),
         "VS": frame(vs, "VS", "VSSEQ", spec["VS"]["vars"]),
+        "LB": frame(lb, "LB", "LBSEQ", spec["LB"]["vars"]),
     }
     return out
 
@@ -475,6 +477,151 @@ def _extra_aes(seed, dm_rows, ex_rows):
     return out
 
 
+# ---- LB: laboratory results -----------------------------------------------------------------------------
+# (LBTESTCD, LBTEST, LBCAT, standard unit, collected unit, collected -> standard factor, standard digits,
+#  mean, sd, normal range low, high (standard units))
+LAB_TESTS = [
+    ("ALT", "Alanine Aminotransferase", "CHEMISTRY", "U/L", "U/L", 1.0, 0, 24.0, 8.0, 7.0, 40.0),
+    ("AST", "Aspartate Aminotransferase", "CHEMISTRY", "U/L", "U/L", 1.0, 0, 23.0, 7.0, 8.0, 40.0),
+    ("BILI", "Bilirubin", "CHEMISTRY", "umol/L", "mg/dL", 17.1, 1, 10.0, 3.5, 3.0, 21.0),
+    ("CREAT", "Creatinine", "CHEMISTRY", "umol/L", "mg/dL", 88.4, 0, 80.0, 14.0, 53.0, 106.0),
+    ("HGB", "Hemoglobin", "HEMATOLOGY", "g/L", "g/dL", 10.0, 0, 138.0, 12.0, 115.0, 165.0),
+]
+# the scheduled visits: (VISITNUM, VISIT, days after the first dose; None: at consent)
+LAB_VISITS = [(1, "SCREENING", None), (2, "DAY 1", 0), (3, "WEEK 2", 14), (4, "WEEK 4", 28), (5, "WEEK 8", 56),
+              (6, "WEEK 12", 84), (7, "WEEK 24", 168)]
+GOLDEN_LB = {
+    "0001": "ALT not done at DAY 1: the baseline is the screening value; ALT exactly at the upper limit at WEEK 4 "
+            "(NORMAL); 3.2 times the upper limit at WEEK 8 (HIGH, grade 2)",
+    "0002": "WEEK 4 done on day 33 and an unscheduled visit on day 28 (nearer the target day 29): ANL01FL on the unscheduled one",
+    "0005": "DAY 1 labs with a time (08:00, before the first dose at 09:30): the baseline (dates compared as dates)",
+    "0009": "HGB normal at baseline, 95 g/L at WEEK 4: ANRIND LOW, grade -2, SHIFT1 'NORMAL to LOW'",
+}
+
+
+def _labs(seed, dm_rows):
+    """LB for every subject: the screening labs, then the scheduled visits while on treatment (before the data cut,
+    the end of study and death), a follow-up 28 days after the last dose, a few unscheduled repeats and tests not
+    done. A stream of its own (seed + 2): the other domains do not move. The golden records are written."""
+    r = random.Random(seed + 2)
+    out = []
+
+    def rec(u, test, visitnum, visit, dtc, std=None, not_done=False):
+        cd, name, cat, su, ou, f, dg, _, _, lo, hi = test
+        row = dict(USUBJID=u, LBTESTCD=cd, LBTEST=name, LBCAT=cat, LBORRESU=ou, LBSTRESU=su,
+                   LBORNRLO=_num(lo / f, 2), LBORNRHI=_num(hi / f, 2), LBSTNRLO=lo, LBSTNRHI=hi,
+                   VISITNUM=visitnum, VISIT=visit, LBDTC=dtc, LBBLFL="", LBSTAT="", LBREASND="")
+        if not_done or std is None:
+            row.update(LBORRES="", LBSTRESC="", LBSTRESN=None, LBNRIND="", LBSTAT="NOT DONE", LBREASND="SAMPLE NOT RECEIVED",
+                       LBORRESU="", LBSTRESU="")
+        else:
+            orig = std / f
+            std = round(orig * f, dg) if dg else float(int(round(orig * f)))
+            row.update(LBORRES=_num(orig, 2 if f != 1 else 0), LBSTRESC=_num(std, dg), LBSTRESN=std,
+                       LBNRIND="LOW" if std < lo else "HIGH" if std > hi else "NORMAL")
+        out.append(row)
+        return row
+
+    for d in dm_rows:
+        u, subjid = d["USUBJID"], d["SUBJID"]
+        if d["ARMCD"] == "SCRNFAIL":
+            continue
+        consent = dt.date.fromisoformat(d["RFICDTC"])
+        first = dt.date.fromisoformat(d["RFXSTDTC"][:10]) if d["RFXSTDTC"] else None
+        last = dt.date.fromisoformat(d["RFXENDTC"][:10]) if d["RFXENDTC"] else None
+        stop = min([x for x in (CUTOFF, dt.date.fromisoformat(d["RFENDTC"]) if d["RFENDTC"] else None,
+                                dt.date.fromisoformat(d["DTHDTC"]) if len(d["DTHDTC"]) == 10 else None) if x])
+        active = d["ARMCD"] in ("ARM A", "ARM C")
+        level = {t[0]: max(t[9] * 0.6, r.gauss(t[7], t[8] * 0.8)) for t in LAB_TESTS}
+        subj = []
+        for vn, visit, after in LAB_VISITS:
+            if after is None:
+                day = consent + dt.timedelta(days=1)
+            elif first is None:
+                break
+            else:
+                day = first + dt.timedelta(days=after)
+                if after and (day > last or day > stop):
+                    break
+            subj.append((vn, visit, day, after or 0))
+        if first is not None and last + dt.timedelta(days=28) <= stop:
+            subj.append((99, "FOLLOW-UP", last + dt.timedelta(days=28), (last - first).days + 28))
+        for vn, visit, day, after in subj:
+            weeks = after / 7
+            for t in LAB_TESTS:
+                cd, sd, lo, hi = t[0], t[8], t[9], t[10]
+                v = level[cd] + r.gauss(0, sd * 0.35)
+                if active and cd in ("ALT", "AST"):
+                    v += 0.15 * weeks * (1.6 if d["ARMCD"] == "ARM C" else 1.0)
+                if d["ARMCD"] == "ARM C" and cd == "HGB":
+                    v -= 0.25 * weeks
+                if cd in ("ALT", "AST") and after and r.random() < 0.02:
+                    v *= r.uniform(2.5, 4.5)  # a spike
+                v = max(v, lo * 0.3)
+                rec(u, t, vn, visit, _d(day), std=v, not_done=r.random() < 0.015)
+            # an unscheduled repeat now and then (a result to confirm), a few days later
+            if after and vn < 99 and r.random() < 0.05:
+                t = LAB_TESTS[r.randrange(len(LAB_TESTS))]
+                rec(u, t, vn + 0.1, f"UNSCHEDULED {vn}.1", _d(day + dt.timedelta(days=r.randrange(2, 6))),
+                    std=level[t[0]] + r.gauss(0, t[8] * 0.35))
+        if subjid in GOLDEN_LB:
+            _golden_labs(subjid, u, first, last, out, rec)
+    # the baseline flag of SDTM: the last non-missing result on or before the first dose day
+    firsts = {d["USUBJID"]: d["RFXSTDTC"][:10] for d in dm_rows if d["RFXSTDTC"]}
+    out.sort(key=lambda x: (x["USUBJID"], x["LBDTC"], x["VISITNUM"], x["LBTESTCD"]))
+    best = {}
+    for x in out:
+        f0 = firsts.get(x["USUBJID"])
+        if f0 and x["LBSTRESN"] is not None and x["LBDTC"][:10] <= f0:
+            best[(x["USUBJID"], x["LBTESTCD"])] = x
+    for x in best.values():
+        x["LBBLFL"] = "Y"
+    for x in out:
+        x["VISITNUM"] = _num(x["VISITNUM"], 1) if x["VISITNUM"] % 1 else int(x["VISITNUM"])
+    return out
+
+
+def _golden_labs(subjid, u, first, last, out, rec):
+    """The golden LB records (GOLDEN_LB): the drawn ones of the visit replaced."""
+    T = {t[0]: t for t in LAB_TESTS}
+
+    def drop(test, visit):
+        out[:] = [x for x in out if not (x["USUBJID"] == u and x["LBTESTCD"] == test and x["VISIT"] == visit)]
+
+    def at(days):
+        return _d(first + dt.timedelta(days=days))
+    if subjid == "0001":
+        drop("ALT", "DAY 1")
+        rec(u, T["ALT"], 2, "DAY 1", at(0), not_done=True)
+        drop("ALT", "WEEK 4")
+        rec(u, T["ALT"], 4, "WEEK 4", at(28), std=40.0)
+        drop("ALT", "WEEK 8")
+        rec(u, T["ALT"], 5, "WEEK 8", at(56), std=128.0)
+    elif subjid == "0002":
+        for t in LAB_TESTS:
+            drop(t[0], "WEEK 4")
+        rec(u, T["ALT"], 4.1, "UNSCHEDULED 4.1", at(27), std=33.0)
+        for t in LAB_TESTS:
+            rec(u, t, 4, "WEEK 4", at(32), std=t[7])
+    elif subjid == "0005":
+        for t in LAB_TESTS:
+            drop(t[0], "DAY 1")
+            rec(u, t, 2, "DAY 1", at(0) + "T08:00", std=t[7])
+    elif subjid == "0009":
+        drop("HGB", "DAY 1")
+        rec(u, T["HGB"], 2, "DAY 1", at(0), std=140.0)
+        drop("HGB", "WEEK 4")
+        rec(u, T["HGB"], 4, "WEEK 4", at(28), std=95.0)
+
+
+def _num(x, digits):
+    """A number as SDTM's character results write it: fixed digits, no trailing zeros, no '-0'."""
+    s = f"{x:.{digits}f}"
+    if "." in s:
+        s = s.rstrip("0").rstrip(".")
+    return "0" if s in ("-0", "") else s
+
+
 def ex_first_dtc(ex_rows, usubjid):
     """RFXSTDTC: the first EX start of the subject (any dose, as SDTM defines it)."""
     starts = [e["EXSTDTC"] for e in ex_rows if e["USUBJID"] == usubjid]
@@ -500,7 +647,8 @@ def write_sdtm(outdir: Path, seed: int = SEED) -> dict:
     data = make_sdtm(seed)
     manifest = {"study": STUDYID, "seed": seed, "cutoff": CUTOFF.isoformat(), "generator": "zeal.fixtures.make_sdtm",
                 "golden": {f"{STUDYID}-101-{k}": v for k, v in GOLDEN.items()},
-                "golden_ae": {f"{STUDYID}-101-{k}": v for k, v in GOLDEN_AE.items()}, "files": {}}
+                "golden_ae": {f"{STUDYID}-101-{k}": v for k, v in GOLDEN_AE.items()},
+                "golden_lb": {f"{STUDYID}-101-{k}": v for k, v in GOLDEN_LB.items()}, "files": {}}
     for name, df in data.items():
         b = to_csv_bytes(df)
         (outdir / f"{name.lower()}.csv").write_bytes(b)
@@ -515,7 +663,8 @@ def read_sdtm(indir: Path) -> dict[str, pd.DataFrame]:
     numeric SDTM variables (--SEQ, AGE, EXDOSE, VSSTRESN, VISITNUM) as numbers."""
     indir = Path(indir)
     manifest = json.loads((indir / "manifest.json").read_text())
-    numeric = {"AGE", "EXDOSE", "VSSTRESN", "VISITNUM", "EXSEQ", "DSSEQ", "AESEQ", "VSSEQ"}
+    numeric = {"AGE", "EXDOSE", "VSSTRESN", "VISITNUM", "EXSEQ", "DSSEQ", "AESEQ", "VSSEQ", "LBSEQ", "LBSTRESN", "LBSTNRLO",
+               "LBSTNRHI"}
     out = {}
     for name, meta in manifest["files"].items():
         df = pd.read_csv(indir / meta["file"], dtype=str, keep_default_na=False, na_values=[])

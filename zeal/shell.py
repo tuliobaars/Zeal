@@ -91,12 +91,15 @@ def menu() -> list[dict]:
                    {"kind": "pipeline", "label": "ADSL: older population", "id": "ZEAL_ADSL_65"},
                    {"kind": "pipeline", "label": "ADSL: every screened subject", "id": "ZEAL_ADSL_SCREENED"},
                    {"kind": "pipeline", "label": "ADAE: adverse events", "id": "ZEAL_ADAE"},
-                   {"kind": "pipeline", "label": "ADAE: treatment-emergent on treatment only", "id": "ZEAL_ADAE_ONTRT"}]},
+                   {"kind": "pipeline", "label": "ADAE: treatment-emergent on treatment only", "id": "ZEAL_ADAE_ONTRT"},
+                   {"kind": "pipeline", "label": "ADLB: laboratory results", "id": "ZEAL_ADLB"},
+                   {"kind": "pipeline", "label": "Safety study with labs: ADSL, ADAE and ADLB", "id": "ZEAL_STUDY_LAB"}]},
         {"id": "flows", "label": "From SDTM to Outputs", "icon": "arrow", "sub": "A pipeline, then a table: the whole flow",
          "items": [{"kind": "pipeline", "label": label, "id": tid} for tid, label in (
              ("ZEAL_SDTM_DMT01", "Demographics (DMT01) from SDTM"), ("ZEAL_SDTM_DST01", "Disposition (DST01) from SDTM"),
              ("ZEAL_SDTM_AET01", "Safety summary (AET01) from SDTM"), ("ZEAL_SDTM_AET02", "AEs by SOC and term (AET02) from SDTM"),
-             ("ZEAL_SDTM_AET02_ARD", "AET02 as an ARD (cards) from SDTM"), ("ZEAL_SDTM_AEL02", "Listing of AEs (AEL02) from SDTM"))]},
+             ("ZEAL_SDTM_AET02_ARD", "AET02 as an ARD (cards) from SDTM"), ("ZEAL_SDTM_AEL02", "Listing of AEs (AEL02) from SDTM"),
+             ("ZEAL_SDTM_LBT01", "Laboratory summary (LBT01) from SDTM"))]},
         {"id": "exploratory", "label": "Exploratory", "icon": "search", "sub": "Any variable, any dataset",
          "items": [_m("Data Table", "Every dataset, row by row"), _m("Variable Browser", "Each variable: its distribution"),
                    _m("File viewer", "The datasets as files"), _m("Missing Data", "The share of missing values"),
@@ -237,7 +240,16 @@ def header(mode: str = "host", key: str | None = None, tools: str = "", titles: 
     study = ('<button type="button" class="zl-study" id="zl-study" title="The study the pages run on: click to change the data"></button>'
              '<button type="button" class="zl-btn zl-data-btn" id="zl-data-btn" title="The data: a sample study, the bundled or a fresh synthetic study, your study\'s ADaM files">Data</button>')
     brand_href = esc(link("board" if board else "canvas", mode, key))
-    team = "" if mode == "offline" else (
+    team = (
+        # offline: the copy of the tracker the page carries, its dashboard, and how its changes go back to the host
+        '<div class="zl-menu zl-menu-team" data-menu="team" data-offline="1"><button type="button" class="zl-btn zl-team-btn" aria-haspopup="true" aria-expanded="false" '
+        f'title="The team\'s tracker: a copy, kept in this page" aria-label="Team">{icon("users", 15)}<span class="zl-team-label">Team</span></button>'
+        '<div class="zl-drop zl-drop-right" role="menu" aria-label="Team" hidden><div class="zl-team-who"><span><b>An offline copy</b>'
+        '<small>The tracker as the host had it when this page was built; your changes stay in this browser until the host takes them</small></span></div>'
+        f'<a role="menuitem" href="{L("tracker")}" data-nav="tracker"><b>Tracker</b><small>Edit the copy: your changes are kept in this browser</small></a>'
+        f'<a role="menuitem" href="{L("dashboard")}" data-nav="dashboard"><b>Dashboard</b><small>The copy in charts, your changes included</small></a>'
+        f'<a role="menuitem" href="{L("tracker")}" data-nav="tracker" data-sync="1"><b>Sync with the host</b><small>Save your changes as a file; load the host\'s newer copy: a card per change, A or B</small></a>'
+        '</div></div>') if mode == "offline" else (
         '<div class="zl-menu zl-menu-team" data-menu="team"><button type="button" class="zl-btn zl-team-btn" aria-haspopup="true" aria-expanded="false" '
         f'title="The team: the tracker, the dashboard, your account" aria-label="Team">{icon("users", 15)}<span class="zl-team-label">Team</span></button>'
         '<div class="zl-drop zl-drop-right" role="menu" aria-label="Team" hidden><div class="zl-team-who" data-team="who"></div>'
@@ -295,6 +307,8 @@ HEAD_SCRIPT = """<script>
     if (t === "light" || t === "dark") { d.setAttribute("data-zl-theme", t); d.setAttribute("data-bs-theme", t); }
     var a = JSON.parse(localStorage.getItem("zeal:appearance") || "{}");
     if (a.text) d.setAttribute("data-zl-text", a.text);
+    if (a.font) d.setAttribute("data-zl-font", a.font);
+    if (a.weights) d.setAttribute("data-zl-weights", a.weights);
     if (a.canvas) d.setAttribute("data-tn-canvas", a.canvas);
     if (a.tips) d.setAttribute("data-tn-tips", a.tips);
     if (a.motion === "off") d.classList.add("tn-still");

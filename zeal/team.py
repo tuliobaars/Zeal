@@ -83,7 +83,7 @@ def admin_page(key=None) -> str:
 def tracker_page(key=None) -> str:
     from .host import _page
     body = '<div class="zt-page zt-tracker-page" id="zt-tracker"><div class="zt-boot">Opening the tracker\u2026</div></div>'
-    return _page("Tracker", body, ["/static/zeal/zeal_tracker.js"], _pages_css(), {"page": "tracker", "team": "tracker"}, key)
+    return _page("Tracker", body, ["/static/zeal/zeal_sync.js", "/static/zeal/zeal_tracker.js"], _pages_css(), {"page": "tracker", "team": "tracker"}, key)
 
 
 def dashboard_page(key=None) -> str:
@@ -215,6 +215,13 @@ def _api(method, path, query, body, user, s, client, token):
             return 200, A.settings(s), {}
         return 404, {"error": "not found"}, {}
 
+    # ---- who is here (the same page, a cell): kept in memory, for seconds
+    if path == "/api/presence":
+        _need(user, "read", s)
+        if method == "POST":
+            return 200, presence_beat(user, body), {}
+        return 200, {"online": present(user, None)}, {}
+
     # ---- the tracker
     if path.startswith("/api/tracker") or path == "/api/dashboard":
         _need(user, "read", s)
@@ -226,6 +233,10 @@ def _api(method, path, query, body, user, s, client, token):
             return 200, T.changes(s, int(query.get("since", 0))), {}
         if path == "/api/tracker/history":
             return 200, {"history": T.history(s, int(query["row"]) if query.get("row") else None, int(query.get("limit", 200)))}, {}
+        if path == "/api/tracker/snapshot":
+            snap = T.export_snapshot(s, user)
+            return 200, (json_body(snap), "application/json; charset=utf-8"), {
+                "Content-Disposition": f'attachment; filename="zeal-tracker-{snap["instance"]}-r{snap["rev"]}.json"'}
         if path == "/api/tracker/export":
             data, ctype, name = T.export(s, query.get("format", "csv"))
             return 200, (data, ctype), {"Content-Disposition": f'attachment; filename="{name}"'}
@@ -263,6 +274,13 @@ def _api(method, path, query, body, user, s, client, token):
             if act == "restore":
                 return 200, T.restore_column(s, user, str(body.get("key", ""))), {}
             raise A.AccessError(f"Unknown action {act}.", 400)
+        if path == "/api/tracker/sync":
+            payload = body.get("payload", body)
+            if not isinstance(payload, dict):
+                raise A.AccessError("Not a file of changes (the offline page's Save my changes).", 400)
+            if body.get("dry"):
+                return 200, T.sync_plan(s, user, payload), {}
+            return 200, T.sync_apply(s, user, payload, body.get("choices") if isinstance(body.get("choices"), dict) else None), {}
         if path == "/api/tracker/import":
             if body.get("file"):
                 raw = base64.b64decode(body["file"], validate=True)  # binascii.Error (a ValueError): 400
@@ -278,8 +296,50 @@ def _api(method, path, query, body, user, s, client, token):
 
 
 def is_team_api(path: str) -> bool:
-    return path in ("/api/session", "/api/login", "/api/logout", "/api/setup") or path.startswith(
+    return path in ("/api/session", "/api/login", "/api/logout", "/api/setup", "/api/presence") or path.startswith(
         ("/api/account", "/api/admin", "/api/tracker", "/api/dashboard"))
+
+
+# ---- presence: who has which page open, which cell selected or in edit (the tracker shows them) ---------
+import threading as _threading
+import time as _time
+
+PRESENCE_TTL = 20.0  # seconds: a page that stopped beating is gone
+_PRESENCE: dict = {}
+_PLOCK = _threading.Lock()
+
+
+def _purge(now):
+    for k in [k for k, v in _PRESENCE.items() if now - v["seen"] > PRESENCE_TTL]:
+        del _PRESENCE[k]
+
+
+def presence_beat(user: dict | None, body: dict) -> dict:
+    """A page says it is there (every few seconds): its tab, page, the cell selected and whether it is in edit.
+    Returns the others on the same page ("here") and everyone on a page of the host ("online")."""
+    tab = str(body.get("tab") or "")[:40] or "tab"
+    page = str(body.get("page") or "")[:40]
+    cell = body.get("cell") if isinstance(body.get("cell"), dict) else None
+    if cell is not None:
+        cell = {"row": cell.get("row"), "col": str(cell.get("col") or "")[:40]}
+    who = (user or {}).get("username") or "guest"
+    now = _time.time()
+    with _PLOCK:
+        _purge(now)
+        _PRESENCE[(who, tab)] = {"username": who, "name": (user or {}).get("name") or ("Guest" if who == "guest" else who),
+                                 "tab": tab, "page": page, "cell": cell, "editing": bool(body.get("editing")) and cell is not None,
+                                 "seen": now}
+    return {"here": present(user, page, tab), "online": present(user, None, tab)}
+
+
+def present(user: dict | None, page: str | None, tab: str | None = None) -> list[dict]:
+    """The others (not this tab) on `page` (None: on any page), one entry per person and tab, newest first."""
+    now = _time.time()
+    with _PLOCK:
+        _purge(now)
+        out = [dict({k: v for k, v in p.items() if k != "seen"}, ago=round(now - p["seen"], 1))
+               for (who, t), p in _PRESENCE.items() if t != tab and (page is None or p["page"] == page)]
+    return sorted(out, key=lambda p: p["ago"])
 
 
 def json_body(obj) -> bytes:

@@ -1,6 +1,6 @@
 {
   "name": "zeal",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "description": "Zeal (Gen 5): ADaM blocks for the canvas, Python runtime (3.9+), JS/Node contract tests",
   "license": "MIT",

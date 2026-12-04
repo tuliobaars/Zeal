@@ -23,7 +23,7 @@ def derives_of(spec, graph_node=None):
     return list(d)
 
 
-PIPELINES = {"ADSL": pipelines.adsl_graph, "ADAE": pipelines.adae_graph}
+PIPELINES = {"ADSL": pipelines.adsl_graph, "ADAE": pipelines.adae_graph, "ADLB": pipelines.adlb_graph}
 
 
 def pipeline_derives(dataset):
@@ -36,7 +36,7 @@ def pipeline_derives(dataset):
     return out
 
 
-@pytest.fixture(params=["ADSL", "ADAE"])
+@pytest.fixture(params=["ADSL", "ADAE", "ADLB"])
 def ds_spec(request):
     from zeal import adam
     return request.param, adam.spec_of(request.param)
@@ -100,7 +100,7 @@ def test_block_matches_its_implementation(fn):
     for i in spec.get("insert", []):
         if "value" in i:
             rlit.read(i["value"])
-    assert set(spec["zeal"]["dataset"]) <= {"ADSL", "ADAE"}
+    assert set(spec["zeal"]["dataset"]) <= {"ADSL", "ADAE", "ADLB"}
     assert spec.get("icon") in registry.icons()
 
 

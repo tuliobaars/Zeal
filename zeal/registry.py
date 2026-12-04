@@ -78,7 +78,8 @@ STAGE_IDS = [s_["id"] for s_ in STAGES]
 
 # Dataset labels: Gen 4's ADaM names (R: dataset_labels()) + SDTM domains
 SDTM_LABELS = {"DM": "Demographics (SDTM)", "SUPPDM": "Supplemental DM (SDTM)", "EX": "Exposure (SDTM)",
-               "DS": "Disposition (SDTM)", "AE": "Adverse events (SDTM)", "VS": "Vital signs (SDTM)"}
+               "DS": "Disposition (SDTM)", "AE": "Adverse events (SDTM)", "VS": "Vital signs (SDTM)",
+               "LB": "Laboratory results (SDTM)"}
 
 # Gen 4's categories get Zeal's icons (the canvas keeps its own when a
 # category names none)
@@ -185,7 +186,7 @@ def reads(arg_name: str, domain: str, vars: list[str]) -> dict:
 
 
 def zeal_blocks() -> dict[str, Block]:
-    from . import adae, adam  # noqa: F401  (declares the blocks)
+    from . import adae, adam, adlb  # noqa: F401  (declares the blocks)
     return dict(_BLOCKS)
 
 

@@ -28,6 +28,9 @@ FLOWS = [
      "ADSL and ADAE built from SDTM, then AET02 written with {cards} + {gtsummary}: every number a row of an ARD."),
     ("ZEAL_SDTM_AEL02", "AEL02", "study", "From SDTM to the listing of adverse events (AEL02)", "query",
      "ADSL and ADAE built from SDTM, then the listing of the adverse events, one row each."),
+    ("ZEAL_SDTM_LBT01", "LBT01", "lab", "From SDTM to the laboratory summary (LBT01)", "lab",
+     "ADSL, ADAE and ADLB built from SDTM (LB), then the laboratory values and their change from baseline by visit, "
+     "on ADLB's analysis records."),
 ]
 
 
@@ -58,6 +61,14 @@ def _build() -> list[dict]:
                          "the window of a strict on-treatment analysis.",
              graph=pipelines.adae_graph(window=0, template="ZEAL_ADAE_ONTRT",
                                         title="ADAE: treatment-emergent on treatment only (no days after the last dose)")),
+        dict(id="ZEAL_ADLB", title="ADLB: laboratory results", icon="lab", kind="pipeline",
+             description="One row per laboratory result with the subject's data from ADSL: parameters in standard units, "
+                         "analysis visits by windows, baseline, change, reference range, toxicity grade, shift, analysis flags.",
+             graph=pipelines.adlb_graph()),
+        dict(id="ZEAL_STUDY_LAB", title="Safety study with labs: ADSL, ADAE and ADLB", icon="board", kind="pipeline",
+             description="Subjects (ADSL) from SDTM, then adverse events (ADAE) and laboratory results (ADLB), both "
+                         "reading the ADSL above: three lanes.",
+             graph=pipelines.lab_study_graph()),
         dict(id="ZEAL_BLANK_ADSL", title="Empty ADSL board", icon="template", kind="pipeline",
              description="Only where ADSL starts (DM) and where it ends: drag the blocks you need into their regions.",
              graph=pipelines.blank_graph("ADSL")),
@@ -66,9 +77,15 @@ def _build() -> list[dict]:
              graph=pipelines.blank_graph("ADAE")),
     ]
     for tid, out_id, base, title, icon, desc in FLOWS:
-        g = pipelines.with_output(pipelines.study_graph() if base == "study" else pipelines.adsl_graph(), out_id, tid, title)
+        provides = {}
+        if base == "lab":
+            g0, anl = pipelines.lab_analysis_records(pipelines.lab_study_graph())
+            provides = {"ADLB": anl}
+        else:
+            g0 = pipelines.study_graph() if base == "study" else pipelines.adsl_graph()
+        g = pipelines.with_output(g0, out_id, tid, title, provides)
         out.append(dict(id=tid, title=title, icon=icon, kind="flow", output=out_id, featured=tid == "ZEAL_SDTM_AET02",
-                        description=desc, graph=g))
+                        description=desc, graph=g, provides=provides))
     blocks = zeal_blocks()
     for t in out:
         calls = [n for n in t["graph"]["nodes"] if n.get("type") == "call"]

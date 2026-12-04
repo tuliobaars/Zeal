@@ -67,7 +67,7 @@ def test_config(server):
     c = json.loads(body)
     assert schema.errors("zeal-registry", c["registry"]) == []
     assert [s["id"] for s in c["registry"]["zeal"]["stages"]][0] == "source"
-    sdtm = {"DM", "SUPPDM", "EX", "DS", "AE", "VS"}
+    sdtm = {"DM", "SUPPDM", "EX", "DS", "AE", "VS", "LB"}  # LB: round 7 (ADLB)
     adams = {"ADSL", "ADAE", "ADTTE", "ADRS", "ADLB", "ADLBPCA", "ADVS", "ADEG", "ADQS", "ADCM", "ADEX", "ADAETTE"}
     assert {d["name"] for d in c["datasets"]} == sdtm | adams
     assert c["study"] == {"id": "ZEAL-001", "subjects": 400, "screened": 420, "cutoff": "2025-06-30"}
@@ -272,3 +272,12 @@ def test_a_client_that_leaves_is_not_an_error(server, capfd):
     st, _, _ = get(server + "/api/health")
     assert st == 200
     assert "Traceback" not in capfd.readouterr().err
+
+
+def test_the_tour_is_served(server):
+    """demo.html (python -m zeal demo-page) at /demo, when it is built."""
+    from zeal.paths import ZEAL
+    if not (ZEAL / "demo.html").exists():
+        pytest.skip("demo.html not built")
+    st, h, body = get(server + "/demo")
+    assert st == 200 and b"Zeal</b> \xc2\xb7 a tour" in body and h["Content-Type"].startswith("text/html")

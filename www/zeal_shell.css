@@ -28,13 +28,19 @@ button { font: inherit; color: inherit; }
 
 .zl-btn {
   display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 8px;
-  border: 1px solid var(--zl-line); background: var(--zl-panel); color: var(--zl-ink-2); cursor: pointer; font-weight: 500; white-space: nowrap;
+  border: 1px solid var(--zl-btn-line); background: var(--zl-btn); color: var(--zl-ink-2); cursor: pointer; font-weight: 500; white-space: nowrap;
 }
-.zl-btn:hover { border-color: var(--zl-line-2); color: var(--zl-ink); background: var(--zl-panel-2); }
+.zl-btn:hover { border-color: var(--zl-accent-line); color: var(--zl-ink); background: var(--zl-row-hover); }
 .zl-btn:disabled { opacity: .45; cursor: default; }
 .zl-btn-primary { background: var(--zl-accent); border-color: var(--zl-accent-line); color: var(--zl-on-accent); }
 .zl-btn-primary:hover { background: var(--zl-mint-400); color: var(--zl-on-accent); border-color: var(--zl-mint-500); }
 .zl-btn-quiet { border-color: transparent; background: transparent; }
+.zl-btn-teal { background: var(--zl-data-soft); border-color: color-mix(in srgb, var(--zl-data) 40%, transparent); color: var(--zl-data-ink); }
+.zl-btn-teal:hover { background: color-mix(in srgb, var(--zl-data) 22%, var(--zl-panel)); color: var(--zl-data-ink); border-color: var(--zl-data); }
+.zl-btn-violet { background: var(--zl-derive-soft); border-color: color-mix(in srgb, var(--zl-derive) 40%, transparent); color: var(--zl-derive-ink); }
+.zl-btn-violet:hover { background: color-mix(in srgb, var(--zl-derive) 22%, var(--zl-panel)); color: var(--zl-derive-ink); border-color: var(--zl-derive); }
+.zl-btn-crimson { background: var(--zl-danger-soft); border-color: color-mix(in srgb, var(--zl-danger) 35%, transparent); color: var(--zl-danger-ink); }
+.zl-btn-crimson:hover { background: color-mix(in srgb, var(--zl-danger) 18%, var(--zl-panel)); color: var(--zl-danger-ink); border-color: var(--zl-danger); }
 .zl-iconbtn {
   display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; border: 1px solid transparent;
   background: transparent; color: var(--zl-ink-3); cursor: pointer;
@@ -227,7 +233,7 @@ html[data-zl-theme="dark"] .zl-theme-moon { color: var(--zl-on-accent); }
 .zl-view-catalog { overflow: auto; }
 .zl-view-canvas .zl-canvas-page { flex: 1; min-height: 0; }
 /* ---- Appearance ------------------------------------------------------------------------------------- */
-.zl-appear { position: fixed; z-index: 50; width: 360px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--zl-line); background: var(--zl-panel);
+.zl-appear { position: fixed; z-index: 50; width: 410px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--zl-line); background: var(--zl-panel);
   box-shadow: 0 18px 48px rgba(0, 33, 19, .18); display: grid; gap: 10px; }
 .zl-appear-head { display: flex; align-items: baseline; gap: 8px; }
 .zl-appear-head span { color: var(--zl-ink-3); font-size: 12px; }
@@ -283,3 +289,31 @@ select.zl-select { padding: .32rem 1.8rem .32rem .55rem; border-radius: 8px; bor
   background: var(--zl-panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%235E6561' stroke-width='1.6' stroke-linecap='round' d='m4 6 4 4 4-4'/%3E%3C/svg%3E") no-repeat right .5rem center / 14px; appearance: none; max-width: 100%; }
 .za-toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 70; padding: 9px 16px; border-radius: 10px;
   background: var(--zl-neutral-900); color: var(--zl-neutral-50); font-size: 13px; box-shadow: 0 12px 32px rgba(20, 29, 24, .25); display: flex; gap: 10px; align-items: center; }
+
+/* ---- tables everywhere: a tinted header, alternate rows, the row under the pointer (round 7) -------- */
+.zl-data-report th, .zl-catalog table th { background: var(--zl-head); color: var(--zl-head-ink); }
+.zl-data-report tbody tr:nth-child(even) td { background: var(--zl-zebra); }
+.zl-data-report tbody tr:hover td { background: var(--zl-row-hover); }
+.zl-tlg li[data-tlg]:nth-child(even) { background: var(--zl-zebra); }
+/* the Data button and the study: teal (the data); the Report: violet */
+.zl-data-btn { background: var(--zl-data-soft); border-color: color-mix(in srgb, var(--zl-data) 35%, transparent); color: var(--zl-data-ink); }
+.zl-data-btn:hover { background: color-mix(in srgb, var(--zl-data) 20%, var(--zl-panel)); color: var(--zl-data-ink); }
+
+/* ---- typefaces and the weights of the hierarchy (Appearance: Typeface, Headings) -------------------- */
+/* Helvetica Neue is not in the page (its licence): the typeface installed on this computer (macOS has it;
+   Helvetica Neue LT Std / Pro where a design team installed it), else Helvetica or Arial */
+html[data-zl-font="helvetica"] { --zl-font: "Helvetica Neue LT Std", "HelveticaNeueLTStd", "Helvetica Neue LT Pro", "Helvetica Neue", Helvetica, Arial, sans-serif; }
+html[data-zl-font="system"] { --zl-font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif; }
+html[data-zl-font="serif"] { --zl-font: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif; }
+:root { --zl-w-h1: 700; --zl-w-h2: 600; --zl-w-h3: 600; --zl-w-h4: 600; --zl-w-kpi: 700; --zl-ls-h1: -.01em; }
+/* by weight: the title thin and large, the sections light, the sub-sections medium; numbers of a dashboard thin */
+html[data-zl-weights="contrast"] { --zl-w-h1: 200; --zl-w-h2: 300; --zl-w-h3: 500; --zl-w-h4: 600; --zl-w-kpi: 250; --zl-ls-h1: -.025em; }
+html[data-zl-weights="contrast"] h1, html[data-zl-weights="contrast"] .zt-title h1, html[data-zl-weights="contrast"] .zd-head h1,
+html[data-zl-weights="contrast"] .zt-head h1, html[data-zl-weights="contrast"] .zt-card h1 { font-weight: var(--zl-w-h1); letter-spacing: var(--zl-ls-h1); font-size: 1.75em; }
+html[data-zl-weights="contrast"] h2, html[data-zl-weights="contrast"] .bk-title { font-weight: var(--zl-w-h2); letter-spacing: -.015em; }
+html[data-zl-weights="contrast"] h3, html[data-zl-weights="contrast"] .zd-card h3, html[data-zl-weights="contrast"] .zl-mm-head b { font-weight: var(--zl-w-h3); }
+html[data-zl-weights="contrast"] h4, html[data-zl-weights="contrast"] .zs-card header b { font-weight: var(--zl-w-h4); }
+html[data-zl-weights="contrast"] .zd-kpi b { font-weight: var(--zl-w-kpi); font-size: 30px; }
+html[data-zl-weights="contrast"] .zl-nav > a, html[data-zl-weights="contrast"] .zl-nav-btn { font-weight: 400; }
+html[data-zl-font="helvetica"] body, html[data-zl-font="helvetica"] .zl-header { letter-spacing: .005em; }
+.zl-seg-wrap { flex-wrap: wrap; }

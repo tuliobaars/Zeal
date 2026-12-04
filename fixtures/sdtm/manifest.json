@@ -23,6 +23,12 @@
     "ZEAL-001-101-0005": "an AE on the first dose day when TRTSDTM has a time (09:30): dates are compared as dates, TEAE",
     "ZEAL-001-101-0009": "the same preferred term twice and a second term of the same SOC: occurrence flags only on the first"
   },
+  "golden_lb": {
+    "ZEAL-001-101-0001": "ALT not done at DAY 1: the baseline is the screening value; ALT exactly at the upper limit at WEEK 4 (NORMAL); 3.2 times the upper limit at WEEK 8 (HIGH, grade 2)",
+    "ZEAL-001-101-0002": "WEEK 4 done on day 33 and an unscheduled visit on day 28 (nearer the target day 29): ANL01FL on the unscheduled one",
+    "ZEAL-001-101-0005": "DAY 1 labs with a time (08:00, before the first dose at 09:30): the baseline (dates compared as dates)",
+    "ZEAL-001-101-0009": "HGB normal at baseline, 95 g/L at WEEK 4: ANRIND LOW, grade -2, SHIFT1 'NORMAL to LOW'"
+  },
   "files": {
     "DM": {
       "file": "dm.csv",
@@ -59,6 +65,12 @@
       "rows": 1930,
       "cols": 14,
       "sha256": "88b5231d01659fa3ec19cd59bb92d19434a5abeab95f135c0a64ff2b6133c146"
+    },
+    "LB": {
+      "file": "lb.csv",
+      "rows": 14099,
+      "cols": 23,
+      "sha256": "eeab177fce5c900f181a4d664e226c94eb6d07a4e8847a512b8fafde6f5e18df"
     }
   }
 }

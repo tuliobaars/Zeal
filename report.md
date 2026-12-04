@@ -1,5 +1,176 @@
 # Zeal (Gen 5): report
 
+Round 7 adds **ADLB** to the ADaM layer: synthetic SDTM LB, ten new blocks and an
+independent QC program that agrees with them on all 817,742 values. One
+command now checks the whole ADaM layer: **`pytest tests/test_adam.py`**
+(229 tests: derivations, contract and QC compares). The QC and the pipeline
+now read padded or lower-case SDTM codes the same way; on QC's side this is a
+regular expression.
+
+The tracker works **on one page for several people at once**: you see who is
+there and which cell they are on. If two people edit the same cell, the
+second gets a card and chooses which version to keep (A or B); both edits are
+kept in the history. It also works **offline**. The offline page carries a
+copy of the tracker, read from the team's database when the page is built.
+Changes made there go back to the host as a file, and the host shows them
+one card per change.
+
+Logins were already stored in the database; a test now proves they survive a
+restart of the host. The host can serve **HTTPS** itself. There is a **demo**:
+six accounts (one per role, several programmers), twenty tasks and five
+weeks of history. **`demo.html`** is a one-file tour of every feature.
+
+Appearance changes:
+- a choice of **typeface** (Helvetica Neue among them);
+- headings set apart **by weight**, not only by size;
+- **tinted buttons**, coloured by what they do;
+- **tables** with a tinted header and alternate rows;
+- the code tabs' names are never cut off.
+
+The **drag-and-drop tests also run in Chrome's full engine**. The review of
+the suite found eight more bugs, all fixed. Nothing was removed.
+
+Earlier rounds are in the appendices (A: round 6, B: round 5, C: round 4,
+D: round 3, E: round 2, F: round 1). "Gen 4" is the R/Shiny generation Zeal
+replaces.
+
+## 1. Summary
+
+| Asked | Done | Evidence |
+|---|---|---|
+| Revise and crosscheck the whole test suite for every use case, breakpoint and fail point; keep every feature | `tests/USE_CASES.md` updated: 8 areas, now **58 use cases** (9 new, marked **(r7)**; 404 references to 372 tests), each with what can go wrong and the tests that cover it; `tests/test_use_cases.py` checks every reference. New test files: `tests/test_adam.py`, `test_demo.py`, `test_offline_tracker.py` (the offline page's JavaScript checked against the host's Python in node), `tests/js/chrome.spec.js`, plus new tests in `test_team.py`, `test_failpoints.py`, `team.spec.js`, `zeal_offline.spec.js`, `layout.spec.js`, `board.spec.js`. The new tests found **eight bugs** (section 5) | section 6 |
+| 20 sample tasks across 6 users with different levels of access, so the dashboard has more to show | **`python -m zeal demo`** creates its own state directory (`demo-state/`, git-ignored; the team's `instance/` is never touched). It holds 6 accounts: ada (administrator), lee (lead), pat, sam and kim (programmers) and val (viewer), all with the password `zeal demo 2026`. It holds 20 tasks: tasks, QC tasks, risks, an issue and a milestone, all 7 statuses, FL and SL among the programmers, due dates around today (2 late, 7 this week), outputs that open on the canvas, a Work package column and an Effort (days) column, and five weeks of history: 7 rows done on 7 different days. `--serve` starts the host on it; `--reset` starts it over | `test_demo.py` checks that every chart of the dashboard has something in it: status (all 7), type (all 5), QC need, priority, the risk × priority matrix (13 open items), 7 points of "done over time", the load of 4 people as FL and as SL, what is yours. It also checks that the demo refuses to write over an existing team (`docs/demo/dashboard.png`) |
+| A demo.html showcasing all features | **`demo.html`** at the project's root (`python -m zeal demo-page`): **15 features**, each with what it does, how to try it, a link to it on a demo host and its screenshot. The screenshots are embedded, so it is one 4.6 MB file to send. The page also lists the demo accounts and uses Zeal's fonts and colours. `tools/demo_shots.js` takes the screenshots from a demo host; the host also serves the page at `/demo` | `test_demo.py`; Playwright `demo.html` (every image loads, the contents links work, no horizontal scroll at 760 to 1,440 px) |
+| Be able to run `pytest tests/test_adam.py` to check all derivation, contract and QC diff tests | **`tests/test_adam.py`** gathers the ADaM tests from the files they live in: ADSL's golden subjects, ADAE's golden records, units, the graph runtime, the fixtures, the study's data, the contracts (Zeal's and Gen 4's apps'), the R and SAS code, the QC compare and its mutations. It adds ADLB's own tests (golden results, rules checked on every record, sensible values, QC, what the compare catches) and the QC of padded / lower-case SDTM. 229 tests, 80 s. In a whole run, `tests/conftest.py` drops the gathered copies, so each test runs once | `pytest tests/test_adam.py`: 229 passed |
+| Check whether we can produce sensible synthetic ADaM data (ADSL, ADAE, ADLB) | Yes. **ADLB is new**: an SDTM **LB** domain, generated as a separate random stream so the other domains did not change by a byte. It has 5 tests (ALT, AST, bilirubin, creatinine, haemoglobin), collected and standard units, screening to week 24 plus follow-up, unscheduled repeats and tests not done. Four golden subjects cover its edge cases. **Ten ADLB blocks** cover parameters, analysis windows, on-treatment, the analysis record per visit, the reference range, the toxicity grade, baseline, change, shift and the finish against `specs/adlb.json` (58 variables). They come with R and SAS translations and an independent `qc_adlb()`. Section 2 has the numbers | `test_adam.py::test_adlb_values_are_sensible`, `test_adlb_rules_hold_on_every_record`, `test_the_studys_adlb_is_sensible`; `python -m zeal build`: QC PASS on ADSL, ADAE, ADLB |
+| Check that the canvas works in Chrome, drag and drop | A second Playwright project, **"chrome"**, runs `chrome.spec.js` and the drag-heavy `board.spec.js` and `canvas.spec.js` again in Chrome's full engine. That means Chromium 141, the same engine as Chrome 141, in new headless mode, rather than the headless shell the rest of the suite uses. `chrome.spec.js` drags as a person does: a dataset from the palette to where it is dropped; a block onto a stack (it joins it); a wire from a block's output to a socket; a block off its stack (a stack of its own; Undo puts it back); panning by dragging the background; zooming with the buttons and Ctrl+wheel. Google's branded Chrome cannot be installed here: there is no root and no access to Google's downloads | 30 tests in the "chrome" project, all pass |
+| Canvas, the right panel (Result, Block, Code): the lower text of each language is messy; add a third line if needed | Each code tab shows the language on one line, then what it is written with (e.g. "DATA step, PROC SQL, MEANS, REPORT") on up to three more lines, whole. The four tabs sit in a grid: two per row in a narrow panel, four in a wide one | Playwright: at 1,440 px none of the four names is cut (`layout.spec.js`) |
+| Tweak the colour scheme: alternate row colours in tables (subtle), buttons with subtle contrast (too white, too few coloured), one palette per category of component | New tokens (`zeal/theme.py`): alternate row, the row under the pointer, a table header tint and ink, and a button tint and border, for light and dark mode. All 90 contrast pairings pass WCAG AA. **Tables** (results, listings, data frames, the tracker, the administration, the app's tables, the data report, the catalog): a tinted header, alternate rows and a highlighted row under the pointer. **Buttons** by category: mint for the main action; teal for opening things and data (Canvas templates, Templates, Data, Import, Deliverables, Sync, Column); violet for exports and views of data (TXT, HTML, CSV, XLSX, JSON, RTF, Export, Dashboard); teal for code files (.py, .R, .sas); crimson for removing (Delete, Discard); the others a light mint tint instead of white | `test_theme.py` (90 pairings); Playwright `tables: a tinted header and alternate rows; buttons coloured by what they do` |
+| Changing fonts, e.g. Helvetica Neue (LT Std), with its weights for the hierarchy (h1, h2, ...), in the Appearance menu | **Appearance › Typeface**: Lexend (default), Helvetica Neue, System, Serif. Helvetica Neue is not bundled in the page because of its licence: Zeal uses it where it is installed ("Helvetica Neue LT Std", then "Helvetica Neue", as on macOS), else Helvetica or Arial. **Appearance › Headings**: Bold (as before) or **By weight**: the title thin (200) and larger, sections light (300), sub-sections medium (500), a dashboard's numbers thin. Both choices are kept in the browser and applied before the page paints | Playwright `Appearance`: the face and the weights, kept after a reload, Reset (`docs/demo/appearance.png`) |
+| Logins held in memory, so a restart logs everyone out; users, tracker and log on disk; use a small database | Checked: Zeal already keeps **sessions in its SQLite database** (as digests), alongside the users, the tracker and the log. A restarted host knows every login | `test_team.py::test_sessions_survive_a_restart_of_the_host` |
+| No HTTPS or single sign-on; for a networked team, use a TLS proxy | **HTTPS by Zeal itself**: `serve --cert c.pem --key k.pem` (TLS 1.2 or later, and the cookie is then Secure). Without those, it still works behind a TLS proxy with `ZEAL_COOKIE_SECURE=1`. A certificate that is not valid stops the host with a one-line error. Single sign-on is not done (section 7) | `test_the_host_speaks_https_with_a_certificate`, `test_https_with_a_certificate_that_is_not_one` |
+| Two edits of one tracker cell within 4 s: the later wins, both in the log. Show who else is on the page | Zeal never let the later edit overwrite silently: each edit carries the value it was read with. Now: **a card** shows the second person's edit (A) and the first's (B, with who and when); they keep either. **Both edits are in the row's history** (the refused one as "conflict"). **Presence**: the tracker shows the initials of who else has it open; the cell each one is on has an outline in their colour and their name; a pencil means they are editing it. Starting to edit a cell someone else is editing warns you. Presence is a heartbeat every few seconds, held in memory (it is meant to disappear) | `test_team.py::test_two_edits_of_one_cell_are_both_in_the_history`, `test_presence_says_who_else_is_on_the_page_and_where`; Playwright `two people, one cell` and `together on one page` (`docs/demo/together.png`) |
+| The offline page has no tracker or users; read from the database and sync, choosing which version to keep change by change (A or B, like little cards) | **The offline page carries the tracker.** `python -m zeal offline` reads the team's database: columns, rows, the team's names and roles (no e-mail, no password) and the status history. Use `--state` for another state directory, `--no-tracker` for an empty one. The offline page gets a **Tracker** and a **Dashboard**. Changes are kept in that browser as a list: cells, new rows, deleted rows. **Save my changes** writes them as a file. On the host, **Tracker › Sync › Bring in an offline copy's changes** shows one **card** per change: A (the copy's) or B (the host's). Changes only the copy made default to A; changes both sides made must be chosen; already-equal, gone and not-permitted changes are shown and skipped. Going the other way, **A copy for the offline page** downloads the host's newer copy, and **Load the host's copy** in the offline page re-applies your changes onto it, with a card for each change the host also made | `test_team.py::test_an_offline_copys_changes_come_in_card_by_card`; `test_offline_tracker.py` (the offline JavaScript reads values and counts the dashboard exactly like the host's Python, in node; an edit made offline comes back as the page showed it); Playwright `the tracker in the offline page` (the whole round trip: a conflict, A kept; the host's copy loaded back, B kept) (`docs/demo/sync.png`) |
+| The independent QC (zeal/qc.py) reads ARMCD and SEX exactly as written; on padded or lower-case SDTM it disagrees with the pipeline, which trims them. Use a grep regular expression | There was a gap on **both sides**: the pipeline did not trim either. A padded `' scrnfail '` let screen failures into ADSL, and `'f'` or `'arm a'` were carried as written. Now **both read DM trimmed, with the codes (ARMCD, ACTARMCD, SEX) upper-cased**. QC uses its own regular expression, like `grep -E '^[[:space:]]+\|[[:space:]]+$'` (`_EDGE`, non-breaking spaces included); the pipeline's `adsl_from_dm` uses its own. On a DM where a third of the rows are padded, lower-case, tab-ended or NBSP-prefixed, ADSL, ADAE and ADLB are identical to those from the clean data, and QC passes on all three | `test_adam.py::test_padded_or_lower_case_sdtm_gives_the_same_adam_on_both_sides`, `test_qc_reads_codes_with_a_regular_expression` |
+
+Screens: `docs/demo/` holds the 15 pictures in demo.html, taken from the demo
+host at 1,440 × 900.
+
+## 2. ADLB, and whether the synthetic data are sensible
+
+**SDTM LB** (`zeal/fixtures.py`, `_labs`, seed + 2) has 14,099 records:
+- **Tests**: ALT, AST (U/L), bilirubin and creatinine (collected in mg/dL, standard in µmol/L) and haemoglobin (g/dL collected, g/L standard), each with its normal range.
+- **Visits**: screening, day 1 (before the first dose), weeks 2, 4, 8, 12 and 24 while on treatment, and a follow-up 28 days after the last dose. Every visit stops at the data cut, the end of study or death.
+- **Extras**: about 5 % of visits have an unscheduled repeat a few days later; 1.3 % of results are NOT DONE.
+- **Drug effect**: ALT and AST rise with time on the active arms (more on the combination); haemoglobin falls on the combination; 2 % of results are spikes of 2.5 to 4.5 times the value.
+- **SDTM's baseline flag**: the last non-missing value on or before the first exposure.
+
+Golden subjects:
+- **0001**: ALT not done at day 1, so its baseline is the screening value. ALT at week 4 is exactly the upper limit (NORMAL); at week 8 it is 3.2 × the upper limit (HIGH, grade 2).
+- **0002**: an unscheduled visit on day 28 is nearer the week 4 target (day 29) than the scheduled week 4 visit on day 33.
+- **0005**: day-1 labs at 08:00, before the first dose at 09:30. Dates are compared as dates, so these are the baseline.
+- **0009**: haemoglobin is 140 at baseline and 95 at week 4, so LOW, grade −2, shift NORMAL to LOW.
+
+**The pipeline** (`zeal/adlb.py`; `pipelines.adlb_graph`, `lab_study_graph`) runs:
+- **ADLB from LB**, then **Parameters** (PARAMCD, PARAM with its unit, PARAMN, PARCAT1, AVAL and the range);
+- the shared **Subject data from ADSL** and **Treatment of the record** blocks;
+- **Analysis dates and visits**: ADT, ADY and AVISIT set by the study-day windows (BASELINE, then WEEK 2 … WEEK 48 with target days);
+- **On treatment**: after the first dose day, up to the last dose plus a window (30 days by default);
+- **Analysis record per visit**: ANL01FL at baseline is the latest non-missing value; elsewhere it is the value nearest the target day (ties: the later one, then the higher LBSEQ);
+- **Reference range**, then **Toxicity grade** (simplified NCI-CTCAE: ALT and AST, bilirubin and creatinine by multiples of the upper limit; haemoglobin by 100 and 80 g/L);
+- **Baseline** (ABLFL, BASE, BNRIND, BTOXGR), **Change** (CHG and PCHG after the first dose day), **Shift** ("NORMAL to HIGH");
+- **Finish** (`specs/adlb.json`).
+
+Every block has its R (dplyr) and SAS translation. There are canvas templates for ADLB alone, for a study with labs (three lanes, as on the board) and a flow from SDTM to LBT01. In that flow, the lab table reads ADLB's analysis records with the visits in order.
+
+**On the fixtures**:
+
+| | |
+|---|---|
+| ADSL | 400 × 54; 134 / 133 / 133 by arm; SAFFL Y 399 (one never dosed), ITTFL Y 400 |
+| ADAE | 1,024 × 68; 966 treatment-emergent events in 314 subjects |
+| ADLB | 14,099 × 58; 1,995 baselines (5 per treated subject); 11,794 analysis records; ANRIND 97.8 % NORMAL, 1.4 % HIGH, 0.9 % LOW; 11 results of grade ≥ 2, 2 of grade ≤ −2 |
+| Mean change from baseline (analysis records) | ALT: A +3.0, B (placebo) +1.8, C +4.1; AST: +2.8, +1.2, +4.3; haemoglobin: +0.1, +0.1, −2.6 g/L; bilirubin and creatinine flat |
+| QC compare | ADSL 21,600 values, ADAE 69,632, ADLB 817,742: PASS |
+
+The tests check these rules on every record, not only the golden ones:
+- one baseline per treated subject and parameter, on or before the first dose day, and the latest such value;
+- BASE constant within a subject and parameter; CHG = AVAL − BASE and PCHG after the first dose day only;
+- ANRIND from the value and its range; no study day 0; AVISIT from ADY's window;
+- one analysis record per subject, parameter and visit; ONTRTFL within its window.
+
+Reading the data as a reviewer would, the tests also check:
+- units and ranges per parameter; no negative values; about 1.5 % not done; mostly normal, with some high and some low;
+- the drug's effect where it was drawn;
+- one record per test and scheduled visit.
+
+One difference is by design. SDTM's baseline flag uses the first exposure; ADaM's uses the first valid dose. They disagree only for subject 0004, whose first dose was held. The study's separately drawn ADLB (the one the TLG Catalog uses) gets the same sanity checks.
+
+## 3. Together, offline and in sync
+
+- **Two edits of one cell.** An edit carries the value it was read from. If the cell changed since, the edit is refused; the host returns the current value and who set it, and logs the refused edit in the row's history as "conflict". The page shows a card: A (yours) and B (theirs, with who and when), plus "Keep all of theirs". Keeping A sends it again as an edit of what you now see.
+- **Presence.** Every 4 s, and soon after a selection changes, the page sends which cell it is on and whether it is editing (`POST /api/presence`). The host keeps this in memory for 20 s and returns the others on the same page; your own other tabs are not counted as another person. Initials appear at the top and an outline in the person's colour on their cell, with "✎ Name" when they are editing. In open mode (no accounts), guests are each shown as someone.
+- **The copy.** `GET /api/tracker/snapshot` and `offline.tracker_copy()` give the columns, rows, users (username, name, role, active), the status history, the revision and an instance id, made once per database.
+- **The offline page.** `www/zeal_offline_team.js` answers the tracker's and the dashboard's requests from the copy plus your changes, kept in `localStorage`:
+  - values are read as the host reads them; a test runs the same 57 cases through both and they agree;
+  - the dashboard counts as the host's does, also checked against the host in node;
+  - columns, imports, the deliverables and moving rows are left to the host, which says so.
+- **Bringing changes in.** `POST /api/tracker/sync` with `dry` returns the cards. Without it, it applies A or B for each: cell changes go through the normal cell update (a programmer can still only change their own rows), new rows are added, deleted rows are deleted, and the activity log records one `tracker.sync`.
+
+## 4. The look
+
+- **Typefaces.** Tokens for the face and for the weight of each heading level (`--zl-w-h1` …) sit on `html[data-zl-font]` and `html[data-zl-weights]`. Lexend is a variable font from 100 to 900, so the "By weight" hierarchy works with it too; the screenshot uses it.
+- **Colours.** New theme tokens `zebra`, `row-hover`, `head`, `head-ink`, `btn` and `btn-line` in both modes, all checked for contrast. Tables and buttons use them by name; there are no new hex values.
+- **The code tabs.** A grid of tabs whose second line wraps to at most three lines.
+- **The tracker's toolbar.** Labels of secondary buttons hide below 1,720 px (the icons stay, with their names in their titles), so the toolbar fits on one line at 1,440 px.
+
+## 5. The review of the suite: bugs found and fixed
+
+1. **Bringing in a new row whose data was not an object** crashed the host (500).
+2. **A sync request whose payload was not an object** was read as no changes (200) instead of being refused.
+3. **An empty socket on the canvas** showed `TypeError: object of type 'NoneType' has no len()`. It now says to connect a block.
+4. **The pipeline board** started a lane at every Start block, so ADLB's Parameters became a lane of its own. A lane now starts only where the rows come from.
+5. **The code tabs' names** ended in "…" at 1,440 px.
+6. **The offline dashboard** counted "late" and "this week" by UTC's date, while the host used its local date.
+7. **SDTM's and ADaM's baseline flags** disagree for a subject whose first dose was held. This is not a bug; the test now states the rule.
+8. **Padded or lower-case DM** let screen failures into ADSL, and codes were carried as written, on both the pipeline and the QC side.
+
+Each bug has its test (`tests/USE_CASES.md`, "Bugs the round-7 review found"). Smaller fixes found while testing:
+- the tracker toolbar wrapped to two lines at 1,440 px;
+- your own second tab was shown as another person;
+- a row added offline was numbered "-2" (now "new");
+- the sync dialog said "1 new rows".
+
+## 6. How to run, environment, checks
+
+```sh
+cd zeal
+python3 -m pip install -r requirements.txt
+python3 -m zeal demo --serve                       # the demo host: ada / lee / pat / sam / kim / val, password "zeal demo 2026"
+python3 -m zeal offline --state demo-state         # index.html with a copy of the demo's tracker
+python3 -m pytest tests/test_adam.py               # the ADaM layer
+npm install && npx playwright install chromium && npm test
+```
+
+- Python 3.12.3 (pandas 2.3.3, numpy 2.3.5) and Python 3.9.2 (pandas 2.3.3, numpy 2.0.2), Node 22, Playwright 1.56.1 with Chromium 141 (headless shell, and the full browser for the "chrome" project). No R.
+- Baseline this round: round 6's suite, 2,264 pytest and 83 Playwright, all green.
+- Final, Python 3.12: `npm test`: **2,329 pytest (24 min)** and **119 Playwright (9 min: 89 in the headless shell, 30 in the "chrome" project)**, all green. That is 65 pytest and 36 Playwright tests more than round 6. **Python 3.9.2: 2,329 passed.** One timing test (MMRMT01 within 4 s) failed once at 4.2 s while three suites ran on the machine at once; it passed on its own. After the run, one line of the header's script changed (its redirect to the login page writes `next=/canvas` as the host does); the whole Playwright suite ran again: 119 passed. One pytest test was added after the full run (the host serving demo.html at `/demo`); it passed on its own.
+- `index.html` (2.1 MB) now carries the demo's tracker (it was built with `--state demo-state`); rebuild it with your own state for your team. `demo.html`: 4.6 MB.
+
+## 7. Known gaps and next steps
+
+- **Single sign-on** (LDAP, OIDC) is not there. It would go in `accounts.py` behind `login()`; the rest (roles, sessions) would not change.
+- **Presence polls** every 4 s rather than being pushed. That is fine for a team; server-sent events would be the next step.
+- **Offline, columns and imports** stay on the host. The offline page edits cells, adds and deletes rows. The host checks every change against the role of whoever brings the file in.
+- **The TLG Catalog's ADLB** is still the drawn one: its lab templates (LBT07, LBT14, LBT13) need its worst-grade flags, which Zeal's ADLB does not derive yet. Zeal's ADLB feeds LBT01, LBT04 and MNG01 already. The worst-grade flags are next.
+- **Helvetica Neue** is used only where it is installed; its licence keeps it out of the page.
+- **Google's branded Chrome** could not be installed here. The tests run in Chromium 141 (Chrome 141's engine), both as the headless shell and in full.
+- From round 6, still open: one tracker per host; `pip install .` is not a full installation (Zeal runs from its folder).
+
+---
+
+## Appendix A. Round 6
+
 Round 6 gives Zeal a team. **Accounts with four roles, a login and an
 administration page**; a **study tracker**, a spreadsheet the team shares
 (tasks, risks, QC needs, FL / SL assignments, status, due dates and any
@@ -14,10 +185,7 @@ case** (`tests/USE_CASES.md`, checked by a test): the new tests of fail
 points and screen widths found **fifteen bugs**, all fixed. Nothing was
 removed.
 
-Earlier rounds are in the appendices (A: round 5, B: round 4, C: round 3,
-D: round 2, E: round 1). "Gen 4" is the R/Shiny generation Zeal replaces.
-
-## 1. Summary
+### A.1 Summary
 
 | Asked | Done | Evidence |
 |---|---|---|
@@ -38,7 +206,7 @@ administration (`r6-admin.png`, `r6-admin-activity.png`), the Team menu
 `r6-canvas-flow-sdtm-aet02.png`), the gallery (`r6-gallery.png`) and the
 Modules menu's flows (`r6-modules-flows.png`).
 
-## 2. The team
+### A.2 The team
 
 **Storage.** One SQLite file, `zeal.db`, in the state directory (`instance/`
 at the project's root, or `ZEAL_STATE_DIR`; git-ignored), in WAL mode, with
@@ -99,7 +267,7 @@ Limits: 20,000 cells, 5,000 rows, 60 new columns at once.
 `/api/dashboard`. The terminal: `python -m zeal admin list | create NAME
 [--role R] [--password P] | reset NAME | role NAME ROLE | access login|open`.
 
-## 3. The flow layout
+### A.3 The flow layout
 
 `www/zeal_editor.js`: with lanes on (Zeal's blocks on the canvas, or the
 host's and offline page's `flow` setting; never in the Tutorial; off when
@@ -117,7 +285,7 @@ top; lanes their name; an empty ADaM step a "+ step" place. Arrange resets
 the positions to the layout; fit keeps the canvas at 45 % at least (55 %
 with ADaM lanes). Lines from column to column are drawn as "flow".
 
-## 4. The test suite, reviewed
+### A.4 The test suite, reviewed
 
 `tests/USE_CASES.md` lists every use case by area (the data; ADaM blocks and
 QC; the graph runtime; TLGs and ARDs; the canvas and the board; the app's
@@ -158,14 +326,14 @@ synthetic source, the eviction of old data keys; covered by
 `tests/r_suite/`, `test_app_pages.py` and the browser tests). Coverage of the whole suite was
 not measured: under `coverage` the TLG suite runs for hours.
 
-## 5. Findings
+### A.5 Findings
 
 - **Two pages of one team is a concurrency problem first.** The tracker's conflict rule (a cell carries the value it was read with) is what makes a shared spreadsheet safe without locks; bugs 3 and 4 were both in how the page kept that value and its revision.
 - **What people paste is rarely what a program expects**: headers named after a team's habits, dates in three orders, decimal commas, the first row of data taken for a header, a column twice. Each has a rule and a test; what does not fit is kept and marked rather than refused.
 - **The header is a shared resource.** Each round adds a button; the breakpoints that hide labels are now tested at 14 widths on every page, logged in or not.
 - **A class name shared by two components** (`zl-drop`) had been wrong since round 5 without a failing test; only a screenshot showed it. The new assertions check the layout, not only the presence.
 
-## 6. How to run, environment, checks
+### A.6 How to run, environment, checks
 
 ```sh
 cd zeal
@@ -180,7 +348,7 @@ npm install && npx playwright install chromium && npm test
 - Baseline this round: round 5's suite, 2,157 pytest and 59 Playwright, all green.
 - Final, Python 3.12: `npm test`: **2,264 pytest (18 min) and 83 Playwright (7 min)**, all green (107 pytest and 24 Playwright tests more than round 5). **Python 3.9.2**: **2,264 passed** (20 min). After the last fix (bug 15, a script of the header) the browser suite and the page, theme, offline and use-case tests ran again: green.
 
-## 7. Known gaps and next steps
+### A.7 Known gaps and next steps
 
 - **One tracker per host** (per state directory): a study per Zeal host. Several studies on one host need a study column (any team can add one now) or trackers by study (next).
 - **The page polls** every 4 s (the dashboard every 15 s); no push. Fine for a team; a larger one would want server-sent events.
@@ -189,9 +357,7 @@ npm install && npx playwright install chromium && npm test
 - **`pip install .` installs the `zeal` package without its subpackages and the `www/` assets**: Zeal runs from its folder (`python -m zeal ...`), as the README says. A wheel with the assets is a packaging task of its own.
 - From round 5, still open: the lanes are wide (an ADaM pipeline is about 2,500 px at 100 %); the offline canvas shows what the build ran and runs nothing new.
 
----
-
-## Appendix A. Round 5
+## Appendix B. Round 5
 
 Round 5 puts back what the offline page had lost and gives every page one
 shell. **The old offline app is ported**: the Modules menu, Learn ARD, Why
@@ -205,7 +371,7 @@ to right, one column per step**, and has a **Canvas templates** gallery.
 Zeal now **runs on Python 3.9**: the whole suite passes on 3.9.2, and
 `pip install -r requirements.txt` is the installation.
 
-### A.1 Summary
+### B.1 Summary
 
 | Asked | Done | Evidence |
 |---|---|---|
@@ -224,7 +390,7 @@ Zeal now **runs on Python 3.9**: the whole suite passes on 3.9.2, and
 | Keep the project strictly R-free; document what is still R-shaped | No R file, no R runtime, no R package. What keeps R's syntax, and why, is in section 4 | `test_look.py::test_the_package_mit_license_no_r_no_junk` |
 | Do not remove features; check visually; keep `npm test` green | Every page and feature of round 4 is where it was (board, canvas, catalog, Data dialog, exports, Tutorial); screenshots of every page (`docs/r5-*.png`) | **`npm test`: 2,157 pytest and 59 Playwright, all green** (section 6) |
 
-### A.2 The app's pages and tools, on the host and offline
+### B.2 The app's pages and tools, on the host and offline
 
 | Page or tool | What it does | Code |
 |---|---|---|
@@ -259,7 +425,7 @@ the canvas (`r5-offline-canvas.png`), Learn ARD (`r5-offline-learn-ard.png`), th
 the sample studies (`r5-offline-data.png`), the Tutorial (`r5-offline-tutorial.png`), a module
 (`r5-offline-module.png`).
 
-### A.3 Python 3.9
+### B.3 Python 3.9
 
 Zeal was written on 3.12. To test 3.9 without a package manager for it,
 Debian bullseye's python3.9 (3.9.2) packages were unpacked and a virtual
@@ -272,7 +438,7 @@ it, hence the marker in `requirements.txt`).
 - **What only 3.9's library versions hit**: converting a date column with missing values to pandas raised `FloatingPointError: overflow` inside pandas 2.3's unit conversion with numpy 2.0 (the missing slots hold garbage, and pandas multiplies before it masks). The conversion now computes nanoseconds itself and masks first (`zeal/tlg/frame.py`).
 - **Result**: `python -m pytest` on Python 3.9.2: **2,140 passed in 12 min** (round 4's suite with the fix), then **2,157 passed in 11 min** with this round's code and tests.
 
-### A.4 What is still R-shaped, and why
+### B.4 What is still R-shaped, and why
 
 There is no R runtime, no R file and no R package in the project. What keeps R's *syntax*:
 
@@ -286,7 +452,7 @@ There is no R runtime, no R file and no R package in the project. What keeps R's
 | `tests/r_suite/` | The R app's 230 tests, one Python counterpart each |
 | The app pages' "Show code" | Python first; R as the second tab (as teal wrote it) |
 
-### A.5 Findings
+### B.5 Findings
 
 - **The offline page in build/ was a stale round 3 build.** It still carried the old name on its canvas, asked for fonts from files (blocked by its own content policy) and had the misaligned bar you saw. It is gone; `index.html` is built from the current code.
 - **The Lines legend never opened**, on the host or offline: the canvas started a pan on pointer-down and took the click. The legend, the lanes' bar and the empty steps are now left alone by the pan.
@@ -297,7 +463,7 @@ There is no R runtime, no R file and no R package in the project. What keeps R's
 - **Learn ARD counts 33 cardinal templates**, Gen 4 said 37: Zeal's `cardinal.json` has 33 (the list Gen 4 shipped; the four others came from the installed R package).
 - **Licence holder**: still "Zeal authors" (round 4's question stands).
 
-### A.6 How to run, environment, checks
+### B.6 How to run, environment, checks
 
 ```sh
 cd zeal
@@ -311,7 +477,7 @@ npm install && npx playwright install chromium && npm test
 - Baseline this round: round 4's suite, 2,140 pytest and 48 Playwright, all green.
 - Final, Python 3.12: `npm test`: **2,157 pytest (11 min) and 59 Playwright (3 min)**, all green. Python 3.9.2 (pandas 2.3.3, numpy 2.0.2): **2,157 passed** (11 min).
 
-### A.7 Known gaps and next steps
+### B.7 Known gaps and next steps
 
 - **The canvas's lanes are wide**: eight columns need about 2,500 px at 100 %. The canvas opens at 55 % on the sources; the bar of steps stays readable and pans. The full-screen button (or the board) gives the whole pipeline at once.
 - **The offline canvas runs nothing new**: a changed block says that Zeal's host runs it (as in round 4). The app's pages offline compute what the browser can (the four {cards} outputs, the modules, the visualizations); other tables' ARDs and results are those of the build.
@@ -319,7 +485,7 @@ npm install && npx playwright install chromium && npm test
 - **Text size** applies to the app's pages and the catalog, not to the canvas (its own zoom).
 - **Gen 4's TLG Catalog page** showed each output's result in the page; Zeal's TLG Catalog opens each output on the canvas (its result pane has the result, every export and the code), and the module pages show the classic analyses' results.
 
-## Appendix B. Round 4
+## Appendix C. Round 4
 
 Round 4 makes Zeal stand on its own. The old name is gone from every file, the
 R app's last subjects (its data sources, caches, sample studies, app modules)
@@ -330,7 +496,7 @@ sample studies are data sources; all 172 templates are committed as Python.
 
 (Its earlier rounds: appendices B, C and D.)
 
-### B.1 Summary
+### C.1 Summary
 
 | Asked | Done | Evidence |
 |---|---|---|
@@ -347,7 +513,7 @@ sample studies are data sources; all 172 templates are committed as Python.
 
 **Tests: 2,188 pass** with `npm test`: **2,140 pytest** (1,165 in round 3) and **48 Playwright** (44), in about 10 minutes.
 
-### B.2 What the R tests asked for, and what it took
+### C.2 What the R tests asked for, and what it took
 
 Of the R app's 230 tests, 51 had been "retired" in round 3 because Zeal had no
 such subject. Writing a counterpart for each meant building these subjects.
@@ -381,7 +547,7 @@ such subject. Writing a counterpart for each meant building these subjects.
 7. **Date columns with garbage in their missing slots** could overflow when converted to pandas (a flaky failure). Missing values are now taken from the NA mask.
 8. **The study build** took 8.9 s (iterrows, MultiIndex look-ups, per-value schema strings). It now takes 5.9 s cold and 0.1 s from the disk cache.
 
-### B.3 The rename
+### C.3 The rename
 
 | Old (‹old›: the former package name) | New |
 |---|---|
@@ -404,7 +570,7 @@ in docstrings lose the old prefix (`html_source()` rather than the prefixed
 name). Eight R test names that contained the old name are quoted the same way
 in the inventory and the docstrings.
 
-### B.4 Findings
+### C.4 Findings
 
 - **R-faithful factors show data edges R's data never had.** Zeal's study has a randomised, never-dosed subject (ACTARM "Not Treated"). Now that ADSL columns are factors, as in R, ACTARM-split safety tables show an empty **"Not Treated (N=0)"** column, as R would with these data. A `droplevels()` step, or splitting on the planned arm, removes it.
 - **Native ARDs and tern tables agree where values are present.** DST01_ARD, and DMT01_ARD for BMRKR2, count N over non-missing values (cards). tern shows a "<Missing>" row with N over all patients. Zeal's study has one missing BMRKR2 and a missing EOTSTT (the never-dosed subject); R's data had none. The cell-by-cell parity tests compare these variables on the present values and say so.
@@ -414,7 +580,7 @@ in the inventory and the docstrings.
 - **Licence holder.** The MIT notice names "Zeal authors". This assumes Gen 4's authors are Zeal's; **please confirm** (the MIT licence asks copies to keep the original notice).
 - **Speed.** The full pytest suite takes 7.5 to 10 min (was 4). The R ports run all 139 templates three more times: blocks vs catalog, the SAS and ARD translations, catalog rendering. `ZEAL_TEST_SCENARIOS=bundled` shortens the data tests.
 
-### B.5 How to run
+### C.5 How to run
 
 ```sh
 cd zeal
@@ -426,14 +592,14 @@ python3 tools/r_suite_mapping.py                   # rewrite tests/r_suite/MAPPI
 npm test                                           # build, pytest, Playwright
 ```
 
-### B.6 Environment and checks run this round
+### C.6 Environment and checks run this round
 
 - Python 3.12 (pandas, numpy, scipy, statsmodels, matplotlib, pyarrow, pyreadstat, openpyxl, jsonschema, pytest), Node 22, Playwright 1.56.1 with Chromium. No R.
 - Baseline before any change: 1,165 pytest in 3 min 58 s, 44 Playwright in 3.9 min (round 3's suite, all green).
 - After the rename, before the new features: 1,165 pytest and 44 Playwright, all green.
 - Final: `npm test` gives 2,140 pytest in 7 min 34 s and 48 Playwright in 2.1 min, all green. `grep -ril` for the old name returns nothing (node_modules and .git aside).
 
-### B.7 Known gaps and next steps
+### C.7 Known gaps and next steps
 
 - **The offline page** is the canvas with every template, plus the studies as data sources. The R app's other offline modules (Visualizations, Learn ARD, Why ARD) are not rebuilt. Their JavaScript (pages, charts) was not kept.
 - **Exploratory modules** of teal.modules.general (file viewer, distributions, PCA, regression) have no Zeal page. ADLBPCA is there for when one is built.
@@ -444,11 +610,11 @@ npm test                                           # build, pytest, Playwright
 
 ---
 
-## Appendix C. Round 3
+## Appendix D. Round 3
 
 Round 3 took Zeal off R: the 139 TLG Catalog templates and the 33 cardinal templates run in Python, the code deck writes R v1, R v2.0, SAS and Python, the offline page and the R test suite were rewritten. File names are as they were then (round 4 renamed them: see section 3).
 
-### C.1 Summary
+### D.1 Summary
 
 | Asked | Done | Evidence |
 |---|---|---|
@@ -462,7 +628,7 @@ Round 3 took Zeal off R: the 139 TLG Catalog templates and the 33 cardinal templ
 
 **Tests: 1,209 pass** with `npm test` (build, **1,165 pytest**, **44 Playwright**) in about 6 minutes. Round 2 had 306.
 
-### C.2 The TLG runtime (`zeal/tlg/`)
+### D.2 The TLG runtime (`zeal/tlg/`)
 
 **Why an interpreter.** The templates are R code: 108 distinct node functions and 69 more inside arguments. Their graphs keep R on the wire, and the canvas lets users write R arguments and paste R code. Hand-porting 172 templates would have frozen them. Instead, Zeal interprets the R they are written in. A new template, or an edit on the canvas, runs with no new Python.
 
@@ -533,7 +699,7 @@ Round 3 took Zeal off R: the 139 TLG Catalog templates and the 33 cardinal templ
 | Graphs | drawn by matplotlib: the same content, in Zeal's style | not pixel-identical to ggplot2 |
 | Not supported | `while` / `repeat`, file and system functions, `eval(parse())` (refused by design); a few gtsummary cosmetics (footnotes, alignment) are accepted and ignored | — |
 
-### C.3 The study's data
+### D.3 The study's data
 
 `zeal/tlg/data.py` builds every dataset the templates read, for Zeal's ADSL subjects:
 
@@ -548,14 +714,14 @@ Its properties are tested in the spirit of Gen 4's `test-preprocess.R`: the cont
 
 **A study's own files** are read by `zeal/tlg/io.py` and loaded through the Data dialog, with `/api/data/files`, `/api/data/path` and `/api/data/reset` behind it. The synthetic ADaMs of the same name are replaced; the SDTM stay for the ADaM pipelines. The cache is keyed by the data's signature, so everything re-runs. `z.datasets(..., source=path)` gives scripts the same files.
 
-### C.4 Code outputs
+### D.4 Code outputs
 
 - **The code deck** (`zeal/codegen/deck.py`): R v1 (tern), R v2.0 ({cards} + {gtsummary}) and SAS, as Gen 4 writes them (byte-identical for the 139 templates), plus **Python**. The card appears in Gen 4's deck UI when the app runs Python (patched).
 - **Canvas status.** `code` is now the **R** (the canvas's own card, as in Gen 4), `code_python` is the Python ("Show Python") and `code_sas` is the SAS.
 - **Zeal's ADaM blocks in R and SAS** (`zeal/codegen/adam_code.py`). The R uses dplyr/tidyr plus three helpers (ISO 8601 with time imputation and flags, partial dates, study day without day 0). The SAS uses `INPUT()` informats, `PROC SORT`/`TRANSPOSE`/`SQL`, and `INTNX` for month ends. Both follow each block's Python rules: valid doses, last DS record by DSSEQ, treatment-emergence window, first occurrences, half-away rounding of BMI, and the spec's variable order, labels and key check.
 - **Mixed graphs** (ADaM blocks, then R blocks) give the ADaM code followed by Gen 4's code of the R blocks, with each ADaM result standing in as a dataset.
 
-### C.5 Lines
+### D.5 Lines
 
 - **Canvas** (patch to `zeal_editor.js`/`.css`):
   - The role is computed from the formal the wire feeds:
@@ -574,7 +740,7 @@ Its properties are tested in the spirit of Gen 4's `test-preprocess.R`: the cont
   - A dash-dot violet line shows ADSL brought into ADAE.
   - The legend sits in the first lane's header.
 
-### C.6 The offline page in Python (`zeal/offline.py`)
+### D.6 The offline page in Python (`zeal/offline.py`)
 
 This is a port of `R/html_app.R` for the canvas:
 
@@ -585,7 +751,7 @@ This is a port of `R/html_app.R` for the canvas:
 
 The teal frame (modules menu, Learn ARD, Visualizations, the teal-module stand-ins) is not ported; it was R/bslib UI. The page is Zeal's header and canvas.
 
-### C.7 R removed; the R test suite in Python
+### D.7 R removed; the R test suite in Python
 
 - **Removed** (100 files): `R/` (36), `tests/testthat` (22), `man/` (20), `vignettes/` (3), `inst/templates/` (2), `app.R`, `DESCRIPTION`, `NAMESPACE`, `renv.lock`, `Gen 4.Rproj`, `.Rbuildignore`.
 - **Kept:**
@@ -600,7 +766,7 @@ The teal frame (modules menu, Learn ARD, Visualizations, the teal-module stand-i
   - 5 on Gen 4's six teaching studies;
   - 3 R app caches.
 
-### C.8 Tests
+### D.8 Tests
 
 | Suite | Tests | Covers |
 |---|---|---|
@@ -623,7 +789,7 @@ The teal frame (modules menu, Learn ARD, Visualizations, the teal-module stand-i
 | Playwright | 44 | + a TLG template on the canvas (table, graph), lines and legend, the Data dialog, the board's lines, the offline page from `file://` |
 | **Total** | **1,209** | `npm test`, about 6 min |
 
-### C.9 Findings
+### D.9 Findings
 
 1. **Gen 4's own page showed 3 of 139 TLG results.** tern, rtables and gtsummary were not installed where it was built. Zeal now shows all 139 (and the 33 cardinal ones) with no R at all.
 2. **Three cardinal templates fail on a study's real ADaM, in R as in Python**, because they assume pharmaverseadam's data:
@@ -645,7 +811,7 @@ The teal frame (modules menu, Learn ARD, Visualizations, the teal-module stand-i
 6. **R's RNG can be reproduced exactly in Python** (set.seed/sample/runif). The simulated columns of LBT05 and of FDA Tables 3, 11, 13, 17, 29, 33, 34, 43, 44 and 45 are R's draws.
 7. **A code deck needs R code for ADaM pipelines.** Before this round, the canvas's "R" card showed Python for Zeal graphs. It now shows R, and SAS is available for double programming.
 
-### C.10 Known gaps and next steps
+### D.10 Known gaps and next steps
 
 1. **Kenward–Roger** (mmrm's other option) is not implemented; Satterthwaite is.
 2. **gtsummary and rtables cosmetics.** Footnotes, column alignment, `modify_missing_symbol`, and paging (`paginate_table`) are accepted but not rendered. RTF/DOCX export (rtables `export_as_rtf`) would be next for submissions.
@@ -654,7 +820,7 @@ The teal frame (modules menu, Learn ARD, Visualizations, the teal-module stand-i
 5. **Studies.** Gen 4's six teaching studies (R/studies.R reshaping random.cdisc.data) were retired, not ported. `studies.json` keeps their metadata.
 6. **Host scope** is unchanged: local, single user, no authentication. Uploads are held in memory, up to 256 MB per request.
 
-### C.11 How to run
+### D.11 How to run
 
 ```sh
 cd zeal
@@ -667,7 +833,7 @@ npm test                                      # build + pytest (1,165) + Playwri
 git apply zeal/upstream/Gen 4-canvas-fixes.patch   # Gen 4's JS changes, on another checkout
 ```
 
-### C.12 Files added or changed in this round
+### D.12 Files added or changed in this round
 
 ```
 zeal/r/                      R parser (+ :=), deparser, graphs (first part of the round)
@@ -688,7 +854,7 @@ Gen 4/                    R sources removed (R_REMOVED.md); inst/www/Gen 4_canva
 upstream/                    Gen 4-canvas-fixes.patch regenerated (all JS/CSS changes)
 ```
 
-## Appendix D. Round 2
+## Appendix E. Round 2
 
 ### R2.1. Summary
 
@@ -947,7 +1113,7 @@ Gen 4/ (applied)                    inst/www/zeal_editor.js, _engine.js, _highli
                                        inst/offline/zeal_standin.js, NEWS.md
 ```
 
-## Appendix E. Round 1, in brief (baseline)
+## Appendix F. Round 1, in brief (baseline)
 
 - **Environment.** Node 22.21, Playwright 1.56.1 with Chromium 141, Python 3.12, pandas 2.3.3. pytest was installed in round 1. **R is not installed**, so Gen 4's 230 testthat tests can't run here.
 - **Names.** The brief's `blockr_canvas.js` is `inst/www/zeal_editor.js`, and `r/blocks_registry.R` is `R/blocks_registry.R`.

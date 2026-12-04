@@ -73,7 +73,7 @@ def _qc_ard(graph):
     by_ds = {}
     for n, a, inp, refs, var in steps:
         b = blocks[n["fn"]]
-        if n["fn"] in ("adam.finalize", "adam.adsl_from_dm", "adam.adae_from_ae", "adam.merge_adsl"):
+        if n["fn"] in ("adam.finalize", "adam.adsl_from_dm", "adam.adae_from_ae", "adam.adlb_from_lb", "adam.merge_adsl"):
             continue
         try:
             d = _derives(b.spec, a)
@@ -82,7 +82,7 @@ def _qc_ard(graph):
         by_ds.setdefault(var, []).extend(d)
     from ..adam import spec_of
     types = {}
-    for ds in ("adsl", "adae"):
+    for ds in ("adsl", "adae", "adlb"):
         types.update({v["name"]: v["type"] for v in spec_of(ds)["variables"]})
     for var, cols in by_ds.items():
         cats = [c for c in cols if types.get(c, "text") == "text"]

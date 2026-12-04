@@ -39,11 +39,17 @@
     if (!dataKey) return path;
     return path + (path.indexOf("?") >= 0 ? "&" : "?") + "data=" + encodeURIComponent(dataKey);
   }
+  // the offline page: the tracker's copy answers the team's requests (zeal_offline_team.js)
+  function offlineTeam(path) { return OFFLINE && window.ZealOfflineTeam && window.ZealOfflineTeam.handles(path) ? window.ZealOfflineTeam : null; }
   function post(path, body) {
+    var ot = offlineTeam(path);
+    if (ot) return ot.call("POST", path, body);
     return fetch(url(path), { method: "POST", headers: { "Content-Type": "application/json", "X-Zeal": "1" }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) { var e = new Error(j.error || r.statusText); e.status = r.status; e.data = j; throw e; } return j; }); });
   }
   function get(path) {
+    var ot = offlineTeam(path);
+    if (ot) return ot.call("GET", path);
     return fetch(url(path), { headers: { "X-Zeal": "1" } })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) { var e = new Error(j.error || r.statusText); e.status = r.status; throw e; } return j; }); });
   }
@@ -372,6 +378,10 @@
   var APPEARANCE = [
     { id: "mode", label: "Mode", options: [["light", "Light"], ["dark", "Dark"], ["auto", "System"]] },
     { id: "text", label: "Text size of the pages", attr: "data-zl-text", def: "m", options: [["s", "S"], ["m", "M"], ["l", "L"], ["xl", "XL"]] },
+    { id: "font", label: "Typeface", attr: "data-zl-font", def: "lexend", options: [["lexend", "Lexend"], ["helvetica", "Helvetica Neue"], ["system", "System"], ["serif", "Serif"]],
+      faces: { lexend: "'Lexend', sans-serif", helvetica: "'Helvetica Neue LT Std', 'Helvetica Neue', Helvetica, Arial, sans-serif", system: "system-ui, sans-serif", serif: "'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif" } },
+    { id: "weights", label: "Headings", attr: "data-zl-weights", def: "classic", options: [["classic", "Bold"], ["contrast", "By weight"]],
+      help: "By weight: thin large titles, light sections, medium sub-sections: the hierarchy in the weights, not only the size" },
     { id: "canvas", label: "Canvas", attr: "data-tn-canvas", def: "dots", options: [["dots", "Dot grid"], ["plain", "Plain"]] },
     { id: "motion", label: "Motion", def: "on", options: [["on", "On"], ["off", "Off"]] },
     { id: "tips", label: "\u201cWhat is this?\u201d tips", attr: "data-tn-tips", def: "on", options: [["on", "Show"], ["off", "Hide"]] }
@@ -404,8 +414,9 @@
     p.setAttribute("role", "dialog");
     p.setAttribute("aria-label", "Appearance");
     p.innerHTML = '<div class="zl-appear-head"><b>Appearance</b><span>kept in this browser</span></div>' + APPEARANCE.map(function (a) {
-      return '<div class="zl-appear-row"><span>' + esc(a.label) + '</span><div class="zl-seg" role="radiogroup" aria-label="' + esc(a.label) + '">' + a.options.map(function (o) {
-        return '<button type="button" role="radio" data-set="' + a.id + '" data-value="' + o[0] + '" aria-checked="false">' + esc(o[1]) + "</button>";
+      return '<div class="zl-appear-row"' + (a.help ? ' title="' + esc(a.help) + '"' : "") + '><span>' + esc(a.label) + '</span><div class="zl-seg' + (a.options.length > 3 ? " zl-seg-wrap" : "") + '" role="radiogroup" aria-label="' + esc(a.label) + '">' + a.options.map(function (o) {
+        var face = a.faces && a.faces[o[0]] ? ' style="font-family: ' + esc(a.faces[o[0]]) + '"' : "";
+        return '<button type="button" role="radio" data-set="' + a.id + '" data-value="' + o[0] + '" aria-checked="false"' + face + ">" + esc(o[1]) + "</button>";
       }).join("") + "</div></div>";
     }).join("") + '<div class="zl-appear-foot"><button type="button" class="zl-btn zl-btn-sm" data-set="reset">Reset</button></div>';
     var paint = function () {
@@ -536,7 +547,7 @@
   }
   function teamMenu(cfg) {
     var m = doc.querySelector('.zl-menu[data-menu="team"]');
-    if (cfg && cfg.login && window.Zeal.boot.page !== "login") { location.href = "/login?next=" + encodeURIComponent(location.pathname + location.search + location.hash); return; }
+    if (cfg && cfg.login && window.Zeal.boot.page !== "login") { location.href = "/login?next=" + encodeURIComponent(location.pathname + location.search + location.hash).replace(/%2F/g, "/"); return; }
     get("/api/session").then(function (ses) {
       window.Zeal.session = ses;
       doc.dispatchEvent(new CustomEvent("zeal:session", { detail: ses }));

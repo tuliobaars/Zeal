@@ -4,7 +4,7 @@ PROC SORT / TRANSPOSE / SQL): the "R" and "SAS" cards of the code deck for
 an ADaM pipeline, for double programming and review.
 
 Each block's translation follows the rules of its Python implementation
-(zeal/adam.py, zeal/adae.py): the same records, imputations and flags. The
+(zeal/adam.py, zeal/adae.py, zeal/adlb.py): the same records, imputations and flags. The
 R code defines its few date helpers once (ISO 8601 with time imputation,
 partial dates, study days); the SAS code uses the same rules with
 INPUT() informats and macro-free DATA steps, so both read top to bottom.
@@ -98,9 +98,11 @@ def r_block(fn, a, inp, refs):
     if fn == "adam.adsl_from_dm":
         keep = ", ".join(["STUDYID", "USUBJID", "SUBJID", "SITEID", "INVID", "AGE", "AGEU", "SEX", "RACE", "ETHNIC",
                           "COUNTRY", "ARM", "ARMCD", "ACTARM", "ACTARMCD", "RFSTDTC", "RFENDTC", "RFICDTC", "DTHDTC", "DTHFL"])
-        flt = "" if g("screen_failures") else '  filter(ARMCD != "SCRNFAIL") %>%\n'
-        return (f"{{out}} <- {inp} %>%\n{flt}  select({keep}) %>%\n"
-                "  mutate(across(where(is.character), ~ na_if(trimws(.x), \"\")), AGE = as.integer(AGE))"), False
+        flt = "" if g("screen_failures") else ' %>%\n  filter(ARMCD != "SCRNFAIL")'
+        return (f"{{out}} <- {inp} %>%\n  select({keep}) %>%\n"
+                "  # values trimmed; the coded ones upper-cased (\" arm a\" is \"ARM A\")\n"
+                "  mutate(across(where(is.character), ~ na_if(trimws(.x), \"\")), AGE = as.integer(AGE),\n"
+                f"         across(c(ARMCD, ACTARMCD, SEX), toupper)){flt}"), False
     if fn == "adam.merge_supp":
         q = g("qnams", ["STRATA1", "STRATA2", "BMRKR1", "BMRKR2"])
         q = [q] if isinstance(q, str) else list(q)
@@ -247,6 +249,73 @@ def r_block(fn, a, inp, refs):
         terms = [terms] if isinstance(terms, str) else list(terms)
         sc = f",\n    {p}SC = if_else(AEDECOD %in% {_rvec(terms)}, {json.dumps(g('scope', 'BROAD'))}, NA_character_)" if fn == "adam.derive_smq" else ""
         return (f"{{out}} <- {inp} %>%\n  mutate(\n    {p}NAM = if_else(AEDECOD %in% {_rvec(terms)}, {json.dumps(name)}, NA_character_){sc}\n  )"), False
+    if fn == "adam.adlb_from_lb":
+        from ..adlb import LB_KEEP
+        return (f"{{out}} <- {inp} %>%\n  select({', '.join(LB_KEEP)}) %>%\n"
+                "  mutate(across(where(is.character), ~ na_if(trimws(.x), \"\")), LBSEQ = as.integer(LBSEQ),\n"
+                "         across(c(LBSTRESN, LBSTNRLO, LBSTNRHI, VISITNUM), as.numeric))"), False
+    if fn == "adam.derive_param":
+        from ..adlb import PARAM_ORDER
+        order = g("order", list(PARAM_ORDER))
+        order = [order] if isinstance(order, str) else list(order)
+        return (f"param_order <- {_rvec(order)}\n"
+                f"param_order <- c(param_order, setdiff(sort(unique({inp}$LBTESTCD)), param_order))\n"
+                f"units <- {inp} %>% filter(!is.na(LBSTRESU)) %>% distinct(LBTESTCD, LBSTRESU)\n"
+                "stopifnot(!anyDuplicated(units$LBTESTCD))  # one standard unit per test\n"
+                f"{{out}} <- {inp} %>%\n  left_join(rename(units, .unit = LBSTRESU), by = \"LBTESTCD\") %>%\n"
+                "  mutate(PARAMCD = LBTESTCD, PARAM = if_else(is.na(.unit), LBTEST, paste0(LBTEST, \" (\", .unit, \")\")),\n"
+                "         PARAMN = match(LBTESTCD, param_order), PARCAT1 = LBCAT,\n"
+                "         AVAL = LBSTRESN, ANRLO = LBSTNRLO, ANRHI = LBSTNRHI) %>%\n  select(-.unit)"), False
+    if fn == "adam.derive_lb_dates":
+        from ..adlb import WINDOWS
+        cases = ",\n      ".join(f"ADY >= {lo} & ADY <= {hi} ~ \"{nm}\"" for nm, n, lo, hi, tg in WINDOWS)
+        nums = ", ".join(f"\"{nm}\" = {n}" for nm, n, lo, hi, tg in WINDOWS)
+        return (f"{{out}} <- {inp} %>%\n  mutate(\n"
+                "    ADT = as.Date(if_else(nchar(LBDTC) >= 10, substr(LBDTC, 1, 10), NA_character_)),\n"
+                "    ADY = as.integer(zeal_study_day(ADT, TRTSDT)),\n"
+                f"    AVISIT = case_when(\n      ADY <= 1 ~ \"BASELINE\",\n      {cases}\n    ),\n"
+                f"    AVISITN = unname(c(BASELINE = 0, {nums})[AVISIT])\n  )"), True
+    if fn == "adam.derive_ontrtfl":
+        w = g("window", 30)
+        return (f"{{out}} <- {inp} %>%\n  mutate(ONTRTFL = if_else(!is.na(ADT) & !is.na(TRTSDT) & ADT > TRTSDT &\n"
+                f"                             ADT <= as.Date(TRTEDT) + {w}, \"Y\", NA_character_))"), False
+    if fn == "adam.derive_lb_anl01fl":
+        from ..adlb import WINDOWS
+        tg = ", ".join(f"\"{nm}\" = {t_}" for nm, n, lo, hi, t_ in WINDOWS)
+        return (f"targets <- c({tg})\n"
+                f"keep <- {inp} %>% mutate(.row = row_number()) %>%\n"
+                "  filter(!is.na(AVAL), !is.na(ADT), !is.na(AVISIT)) %>%\n"
+                "  filter(AVISIT != \"BASELINE\" | ADT <= TRTSDT)\n"
+                "base_rows <- keep %>% filter(AVISIT == \"BASELINE\") %>% arrange(USUBJID, PARAMCD, ADT, LBSEQ) %>%\n"
+                "  group_by(USUBJID, PARAMCD) %>% slice_tail(n = 1) %>% pull(.row)\n"
+                "visit_rows <- keep %>% filter(AVISIT != \"BASELINE\") %>%\n"
+                "  arrange(USUBJID, PARAMCD, AVISIT, abs(ADY - targets[AVISIT]), desc(ADY), desc(LBSEQ)) %>%\n"
+                "  group_by(USUBJID, PARAMCD, AVISIT) %>% slice_head(n = 1) %>% pull(.row)\n"
+                f"{{out}} <- {inp} %>%\n  mutate(ANL01FL = if_else(row_number() %in% c(base_rows, visit_rows), \"Y\", NA_character_))"), False
+    if fn == "adam.derive_anrind":
+        return (f"{{out}} <- {inp} %>%\n  mutate(ANRIND = case_when(\n    is.na(AVAL) | is.na(ANRLO) | is.na(ANRHI) ~ NA_character_,\n"
+                "    AVAL < ANRLO ~ \"LOW\",\n    AVAL > ANRHI ~ \"HIGH\",\n    TRUE ~ \"NORMAL\"\n  ))"), False
+    if fn == "adam.derive_lb_toxgr":
+        return (f"{{out}} <- {inp} %>%\n  mutate(.r = AVAL / ANRHI, ATOXGR = case_when(\n"
+                "    is.na(AVAL) ~ NA_character_,\n"
+                "    PARAMCD %in% c(\"ALT\", \"AST\") ~ as.character(findInterval(.r, c(1, 3, 5, 20), left.open = TRUE)),\n"
+                "    PARAMCD == \"BILI\" ~ as.character(findInterval(.r, c(1, 1.5, 3, 10), left.open = TRUE)),\n"
+                "    PARAMCD == \"CREAT\" ~ as.character(findInterval(.r, c(1, 1.5, 3, 6), left.open = TRUE)),\n"
+                "    PARAMCD == \"HGB\" & AVAL < 80 ~ \"-3\",\n    PARAMCD == \"HGB\" & AVAL < 100 ~ \"-2\",\n"
+                "    PARAMCD == \"HGB\" & AVAL < ANRLO ~ \"-1\",\n    PARAMCD == \"HGB\" ~ \"0\"\n  )) %>%\n  select(-.r)"), False
+    if fn == "adam.derive_lb_baseline":
+        return (f"base <- {inp} %>% mutate(.row = row_number()) %>%\n"
+                "  filter(!is.na(AVAL), !is.na(ADT), !is.na(TRTSDT), ADT <= TRTSDT) %>%\n"
+                "  arrange(USUBJID, PARAMCD, ADT, LBSEQ) %>% group_by(USUBJID, PARAMCD) %>% slice_tail(n = 1) %>% ungroup()\n"
+                f"{{out}} <- {inp} %>%\n  mutate(ABLFL = if_else(row_number() %in% base$.row, \"Y\", NA_character_)) %>%\n"
+                "  left_join(select(base, USUBJID, PARAMCD, BASE = AVAL, BNRIND = ANRIND, BTOXGR = ATOXGR),\n"
+                "            by = c(\"USUBJID\", \"PARAMCD\"))"), False
+    if fn == "adam.derive_chg":
+        return (f"{{out}} <- {inp} %>%\n  mutate(CHG = if_else(ADT > TRTSDT, AVAL - BASE, NA_real_),\n"
+                "         PCHG = if_else(BASE != 0, CHG / BASE * 100, NA_real_))"), False
+    if fn == "adam.derive_shift":
+        return (f"{{out}} <- {inp} %>%\n  mutate(SHIFT1 = if_else(ADT > TRTSDT & !is.na(BNRIND) & !is.na(ANRIND),\n"
+                "                          paste(BNRIND, \"to\", ANRIND), NA_character_))"), False
     raise KeyError(fn)
 
 
@@ -254,8 +323,12 @@ def r_block(fn, a, inp, refs):
 def sas_block(fn, a, inp, refs, out):
     g = lambda k, d=None: a.get(k, d)  # noqa: E731
     if fn == "adam.adsl_from_dm":
-        where = "" if g("screen_failures") else '  where ARMCD ne "SCRNFAIL";\n'
-        return (f"data {out};\n  set {inp};\n{where}"
+        where = "" if g("screen_failures") else '  if ARMCD ne "SCRNFAIL";\n'
+        return (f"data {out};\n  set {inp};\n"
+                "  /* values trimmed; the coded ones upper-cased */\n"
+                "  array _c _character_;\n  do over _c; _c = strip(_c); end;\n"
+                "  ARMCD = upcase(ARMCD); ACTARMCD = upcase(ACTARMCD); SEX = upcase(SEX);\n"
+                f"{where}"
                 "  keep STUDYID USUBJID SUBJID SITEID INVID AGE AGEU SEX RACE ETHNIC COUNTRY ARM ARMCD ACTARM ACTARMCD\n"
                 "       RFSTDTC RFENDTC RFICDTC DTHDTC DTHFL;\nrun;")
     if fn == "adam.merge_supp":
@@ -430,6 +503,76 @@ def sas_block(fn, a, inp, refs, out):
         sc = f'; {p}SC = "{g("scope", "BROAD")}"' if fn == "adam.derive_smq" else ""
         return (f"data {out};\n  set {inp};\n  length {p}NAM $200{' ' + p + 'SC $8' if sc else ''};\n"
                 f"  if AEDECOD in ({_svec(terms)}) then do; {p}NAM = {json.dumps(name)}{sc}; end;\nrun;")
+    if fn == "adam.adlb_from_lb":
+        from ..adlb import LB_KEEP
+        return f"data {out};\n  set {inp};\n  keep {' '.join(LB_KEEP)};\nrun;"
+    if fn == "adam.derive_param":
+        from ..adlb import PARAM_ORDER
+        order = g("order", list(PARAM_ORDER))
+        order = [order] if isinstance(order, str) else list(order)
+        whens = "\n".join(f'    when ("{c}") PARAMN = {i + 1};' for i, c in enumerate(order))
+        return ("proc sql;\n  create table _units as select distinct LBTESTCD, LBSTRESU from "
+                f"{inp} where not missing(LBSTRESU);\nquit;\n"
+                f"proc sort data={inp} out=_in; by LBTESTCD; run;\n"
+                f"data {out}(drop=_u);\n  merge _in _units(rename=(LBSTRESU=_u));\n  by LBTESTCD;\n  length PARAMCD $8 PARAM $200 PARCAT1 $40;\n"
+                "  PARAMCD = LBTESTCD; PARCAT1 = LBCAT;\n  if missing(_u) then PARAM = LBTEST; else PARAM = cats(LBTEST, \" (\", _u, \")\");\n"
+                f"  select (LBTESTCD);\n{whens}\n    otherwise PARAMN = .;  /* a test not in the list: add it above */\n  end;\n"
+                "  AVAL = LBSTRESN; ANRLO = LBSTNRLO; ANRHI = LBSTNRHI;\nrun;")
+    if fn == "adam.derive_lb_dates":
+        from ..adlb import WINDOWS
+        lines = "\n".join(f'  else if {lo} <= ADY <= {hi} then do; AVISIT = "{nm}"; AVISITN = {n}; end;' for nm, n, lo, hi, tg in WINDOWS)
+        return (f"data {out};\n  set {inp};\n  length AVISIT $20;\n"
+                "  if length(strip(LBDTC)) >= 10 then ADT = input(substr(LBDTC, 1, 10), ?? yymmdd10.);\n  format ADT yymmdd10.;\n"
+                "  if n(ADT, TRTSDT) = 2 then ADY = ADT - TRTSDT + (ADT >= TRTSDT);\n"
+                '  if missing(ADY) then AVISIT = "";\n  else if ADY <= 1 then do; AVISIT = "BASELINE"; AVISITN = 0; end;\n'
+                f"{lines}\nrun;")
+    if fn == "adam.derive_ontrtfl":
+        w = g("window", 30)
+        return (f"data {out};\n  set {inp};\n  length ONTRTFL $1;\n"
+                f'  if n(ADT, TRTSDT, TRTEDT) = 3 and TRTSDT < ADT <= TRTEDT + {w} then ONTRTFL = "Y";\nrun;')
+    if fn == "adam.derive_lb_anl01fl":
+        from ..adlb import WINDOWS
+        tg = "\n".join(f'    when ("{nm}") _dist = abs(ADY - {t_});' for nm, n, lo, hi, t_ in WINDOWS)
+        return (f"data _in; set {inp}; _row = _n_; run;\n"
+                "data _b; set _in; where n(AVAL, ADT) = 2 and AVISIT = \"BASELINE\" and ADT <= TRTSDT; run;\n"
+                "proc sort data=_b; by USUBJID PARAMCD ADT LBSEQ; run;\n"
+                "data _b; set _b; by USUBJID PARAMCD; if last.PARAMCD; keep _row; run;\n"
+                "data _v; set _in; where n(AVAL, ADT) = 2 and not missing(AVISIT) and AVISIT ne \"BASELINE\";\n"
+                f"  select (AVISIT);\n{tg}\n    otherwise;\n  end;\n  _negady = -ADY; _negseq = -LBSEQ;\nrun;\n"
+                "proc sort data=_v; by USUBJID PARAMCD AVISIT _dist _negady _negseq; run;\n"
+                "data _v; set _v; by USUBJID PARAMCD AVISIT; if first.AVISIT; keep _row; run;\n"
+                "proc sql;\n  create table _anl as select a.*,\n"
+                "    case when a._row in (select _row from _b) or a._row in (select _row from _v) then \"Y\" else \"\" end as ANL01FL\n"
+                "  from _in a order by _row;\nquit;\n"
+                f"data {out}(drop=_row); set _anl; run;")
+    if fn == "adam.derive_anrind":
+        return (f"data {out};\n  set {inp};\n  length ANRIND $8;\n"
+                '  if n(AVAL, ANRLO, ANRHI) = 3 then do;\n    if AVAL < ANRLO then ANRIND = "LOW";\n'
+                '    else if AVAL > ANRHI then ANRIND = "HIGH";\n    else ANRIND = "NORMAL";\n  end;\nrun;')
+    if fn == "adam.derive_lb_toxgr":
+        return (f"data {out}(drop=_r);\n  set {inp};\n  length ATOXGR $2;\n  if not missing(AVAL) then do;\n"
+                "    if ANRHI > 0 then _r = AVAL / ANRHI;\n"
+                '    if PARAMCD in ("ALT" "AST") then ATOXGR = ifc(_r > 20, "4", ifc(_r > 5, "3", ifc(_r > 3, "2", ifc(_r > 1, "1", "0"))));\n'
+                '    else if PARAMCD = "BILI" then ATOXGR = ifc(_r > 10, "4", ifc(_r > 3, "3", ifc(_r > 1.5, "2", ifc(_r > 1, "1", "0"))));\n'
+                '    else if PARAMCD = "CREAT" then ATOXGR = ifc(_r > 6, "4", ifc(_r > 3, "3", ifc(_r > 1.5, "2", ifc(_r > 1, "1", "0"))));\n'
+                '    else if PARAMCD = "HGB" then ATOXGR = ifc(AVAL < 80, "-3", ifc(AVAL < 100, "-2", ifc(AVAL < ANRLO, "-1", "0")));\n'
+                "  end;\nrun;")
+    if fn == "adam.derive_lb_baseline":
+        return (f"data _in; set {inp}; _row = _n_; run;\n"
+                "data _b; set _in; where n(AVAL, ADT, TRTSDT) = 3 and ADT <= TRTSDT; run;\n"
+                "proc sort data=_b; by USUBJID PARAMCD ADT LBSEQ; run;\n"
+                "data _b; set _b; by USUBJID PARAMCD; if last.PARAMCD;\n"
+                "  keep USUBJID PARAMCD _row AVAL ANRIND ATOXGR; rename _row = _brow AVAL = BASE ANRIND = BNRIND ATOXGR = BTOXGR;\nrun;\n"
+                "proc sort data=_in; by USUBJID PARAMCD; run;\n"
+                f"data {out}(drop=_row _brow);\n  merge _in(in=a) _b;\n  by USUBJID PARAMCD;\n  if a;\n  length ABLFL $1;\n"
+                '  if _row = _brow then ABLFL = "Y";\nrun;\n'
+                f"proc sort data={out}; by USUBJID LBSEQ; run;")
+    if fn == "adam.derive_chg":
+        return (f"data {out};\n  set {inp};\n  if n(ADT, TRTSDT, AVAL, BASE) = 4 and ADT > TRTSDT then do;\n"
+                "    CHG = AVAL - BASE;\n    if BASE ne 0 then PCHG = CHG / BASE * 100;\n  end;\nrun;")
+    if fn == "adam.derive_shift":
+        return (f"data {out};\n  set {inp};\n  length SHIFT1 $20;\n"
+                '  if n(ADT, TRTSDT) = 2 and ADT > TRTSDT and not missing(BNRIND) and not missing(ANRIND) then SHIFT1 = catx(" ", BNRIND, "to", ANRIND);\nrun;')
     raise KeyError(fn)
 
 
@@ -455,7 +598,7 @@ def _walk(graph):
             inp = var.get(a[b.params[0]][1])
         refs = {k: var.get(v[1], "") for k, v in a.items() if isinstance(v, tuple) and v[0] == "ref"}
         a = {k: v for k, v in a.items() if not isinstance(v, tuple)}
-        end = n.get("name") or (b.spec.get("hint") if n["fn"] in ("adam.adsl_from_dm", "adam.adae_from_ae") else None)
+        end = n.get("name") or (b.spec.get("hint") if n["fn"] in ("adam.adsl_from_dm", "adam.adae_from_ae", "adam.adlb_from_lb") else None)
         out = end or var.get(n.get("input")) or "data"
         if n["fn"] == "adam.finalize":
             out = n.get("name") or str(a.get("dataset", "ADSL")).lower()
@@ -492,7 +635,7 @@ def sas_code(graph, head="") -> str:
         note = n.get("note") or b.spec.get("label", "")
         body.append(f"/* {note} */\n" + sas_block(n["fn"], a, inp or "data", refs, out))
     lines = [head or f"/* Zeal: {graph.get('title') or 'an ADaM pipeline'} · the same rules, in SAS */",
-             "/* The SDTM datasets (DM, SUPPDM, EX, DS, AE, VS) in WORK, e.g. PROC IMPORT of the CSV files. */", SAS_HELPERS]
+             "/* The SDTM datasets (DM, SUPPDM, EX, DS, AE, VS, LB) in WORK, e.g. PROC IMPORT of the CSV files. */", SAS_HELPERS]
     lines.append("\n\n".join(body))
     return "\n".join(lines).rstrip() + "\n"
 

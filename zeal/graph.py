@@ -240,7 +240,7 @@ def run(graph: dict, datasets: dict[str, pd.DataFrame], rev: int = 0, labels: di
     order, cycle = topo_order(graph)
     if labels is None:
         labels = {}
-        for ds in ("adae", "adsl"):  # ADSL's labels win for the variables ADAE carries
+        for ds in ("adlb", "adae", "adsl"):  # ADSL's labels win for the variables ADAE and ADLB carry
             labels.update({v["name"]: v["label"] for v in adam.spec_of(ds)["variables"]})
     st: dict[str, dict] = {}
     values: dict[str, Any] = {}
@@ -331,7 +331,14 @@ def run(graph: dict, datasets: dict[str, pd.DataFrame], rev: int = 0, labels: di
         fn = n.get("fn")
         b = blocks.get(fn) if typ == "call" else None
         if typ in ("expr", "code") or (b is None and not n.get("off")):
-            # not one of Zeal's ADaM blocks: R, run by Zeal's interpreter
+            # not one of Zeal's ADaM blocks: R, run by Zeal's interpreter; an empty socket is said as such
+            # (not the error the function would give on NULL)
+            # (the browser's empty socket: ref null, which graph_from_json reads as Gen 4 did, a value NULL)
+            empty = [a.get("name") or f"#{k + 1}" for k, a in enumerate(n.get("args") or [])
+                     if ("ref" in a and a.get("ref") is None) or ("value" in a and a.get("value") is None)]
+            if empty:
+                st[i] = {"state": "error", "error": f"Connect a block to {', '.join(empty)}: its wire is empty (drag a block's output onto the socket)."}
+                continue
             try:
                 out = evaluator().eval_node(n, values)
                 if typ == "code":  # a code block defines variables; it gives no value of its own

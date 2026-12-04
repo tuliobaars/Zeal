@@ -13,6 +13,7 @@
   var COLOR = { teal: "var(--zl-teal-600)", mint: "var(--zl-mint-500)", violet: "var(--zl-violet-700)", crimson: "var(--zl-crimson-700)", grey: "var(--zl-neutral-400)", "": "var(--zl-teal-400)" };
   var PALETTE = ["var(--zl-teal-600)", "var(--zl-violet-700)", "var(--zl-crimson-700)", "var(--zl-mint-600)", "var(--zl-teal-800)", "var(--zl-violet-500)", "var(--zl-crimson-500)", "var(--zl-mint-400)"];
   var S = { by: null, split: null, fl: "fl" };
+  function trackerHref() { return Z() && Z().href ? Z().href("tracker") : "/tracker"; }
 
   function kpi(n, label, sub, cls) { return '<div class="zd-kpi ' + (cls || "") + '"><b>' + esc(n) + "</b><span>" + esc(label) + "</span>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</div>"; }
   function bars(title, items, total) {
@@ -30,7 +31,7 @@
   }
   function list(title, items, empty) {
     return '<section class="zd-card"><h3>' + esc(title) + " <small>" + items.length + "</small></h3>" + (items.length ? '<ul class="zd-list">' + items.slice(0, 12).map(function (x) {
-      return '<li><a href="/tracker"><b>#' + x.id + "</b> " + esc(x.title || "(no title)") + "</a><small>" + esc([x.status, x.due, x.fl && "FL " + x.fl, x.sl && "SL " + x.sl].filter(Boolean).join(" \u00b7 ")) + "</small></li>";
+      return '<li><a href="' + esc(trackerHref()) + '"><b>#' + x.id + "</b> " + esc(x.title || "(no title)") + "</a><small>" + esc([x.status, x.due, x.fl && "FL " + x.fl, x.sl && "SL " + x.sl].filter(Boolean).join(" \u00b7 ")) + "</small></li>";
     }).join("") + (items.length > 12 ? "<li><small>and " + (items.length - 12) + " more</small></li>" : "") + "</ul>" : '<p class="zd-empty">' + esc(empty) + "</p>") + "</section>";
   }
   function load(d, key, users) {
@@ -93,7 +94,7 @@
   function paint(root, d, t) {
     var mine = d.mine || [];
     root.innerHTML = '<div class="zd-head"><h1>Dashboard</h1><span class="zd-muted">From the tracker: ' + d.total + " rows \u00b7 " + esc(new Date().toLocaleTimeString()) +
-      '</span><span class="zt-grow"></span><a class="zl-btn" href="/tracker">Open the tracker</a></div>' +
+      '</span><span class="zt-grow"></span><a class="zl-btn zl-btn-teal" href="' + esc(trackerHref()) + '">Open the tracker</a></div>' +
       '<div class="zd-top"><div class="zd-ringbox">' + ring(d.percent) + "<span>done</span></div>" +
       '<div class="zd-kpis">' + kpi(d.total, "Rows", "tasks, risks, QC, ...") + kpi(d.done, "Done", d.percent + "%", "zd-good") + kpi(d.open, "Open") +
       kpi(d.late.length, "Late", "past their due date", d.late.length ? "zd-bad" : "") + kpi(d.week.length, "Due in 7 days") + kpi(d.waiting_qc.length, "Waiting for QC", "ready for / in QC", "zd-qc") +

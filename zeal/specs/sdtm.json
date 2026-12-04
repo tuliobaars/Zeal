@@ -1,5 +1,5 @@
 {
-  "$comment": "SDTM domains Zeal's fixtures provide and the ADSL pipeline reads. A subset of SDTMIG 3.4: required and expected variables only, plus the keys that make a record unique. 'ct' lists controlled terms the fixtures must stay within (sponsor-extensible lists are marked open).",
+  "$comment": "SDTM domains Zeal's fixtures provide and the ADSL, ADAE and ADLB pipelines read. A subset of SDTMIG 3.4: required and expected variables only, plus the keys that make a record unique. 'ct' lists controlled terms the fixtures must stay within (sponsor-extensible lists are marked open).",
   "standard": "SDTMIG 3.4 (subset)",
   "domains": {
     "DM": {
@@ -272,6 +272,78 @@
           "kg"
         ],
         "VSBLFL": [
+          "Y",
+          ""
+        ]
+      }
+    },
+    "LB": {
+      "label": "Laboratory Test Results",
+      "keys": [
+        "STUDYID",
+        "USUBJID",
+        "LBSEQ"
+      ],
+      "vars": [
+        "STUDYID",
+        "DOMAIN",
+        "USUBJID",
+        "LBSEQ",
+        "LBTESTCD",
+        "LBTEST",
+        "LBCAT",
+        "LBORRES",
+        "LBORRESU",
+        "LBORNRLO",
+        "LBORNRHI",
+        "LBSTRESC",
+        "LBSTRESN",
+        "LBSTRESU",
+        "LBSTNRLO",
+        "LBSTNRHI",
+        "LBNRIND",
+        "LBSTAT",
+        "LBREASND",
+        "LBBLFL",
+        "VISITNUM",
+        "VISIT",
+        "LBDTC"
+      ],
+      "ct": {
+        "LBTESTCD": [
+          "ALT",
+          "AST",
+          "BILI",
+          "CREAT",
+          "HGB"
+        ],
+        "LBCAT": [
+          "CHEMISTRY",
+          "HEMATOLOGY"
+        ],
+        "LBSTRESU": [
+          "U/L",
+          "umol/L",
+          "g/L",
+          ""
+        ],
+        "LBORRESU": [
+          "U/L",
+          "mg/dL",
+          "g/dL",
+          ""
+        ],
+        "LBNRIND": [
+          "LOW",
+          "NORMAL",
+          "HIGH",
+          ""
+        ],
+        "LBSTAT": [
+          "NOT DONE",
+          ""
+        ],
+        "LBBLFL": [
           "Y",
           ""
         ]

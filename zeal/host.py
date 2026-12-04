@@ -54,6 +54,7 @@ import base64
 import hashlib
 import html as _html
 import json
+import os
 import logging
 import mimetypes
 import threading
@@ -72,7 +73,7 @@ from .paths import FIXTURES, WWW, ZEAL
 MAX_BODY = 4 << 20
 KEEP_DATA = 6  # the data of this many ?data= keys are kept in memory
 MAX_UPLOAD = 256 << 20  # the study's ADaM files (base64 in JSON)
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 
 
 class LRU(OrderedDict):
@@ -142,7 +143,7 @@ def _study_info(sdtm: dict, sdtm_dir, adsl, study) -> dict:
             "title": (study or {}).get("title")}
 
 
-SDTM_DOMAINS = {"DM", "SUPPDM", "EX", "DS", "AE", "VS"}
+SDTM_DOMAINS = {"DM", "SUPPDM", "EX", "DS", "AE", "VS", "LB"}
 
 
 class Zeal:
@@ -784,6 +785,8 @@ def make_handler(H: "Host | Zeal"):
                 return self._send(200, H.page("catalog", u.query).encode(), "text/html; charset=utf-8")
             if path == "/app":
                 return self._send(200, H.page("app", u.query).encode(), "text/html; charset=utf-8")
+            if path in ("/demo", "/demo.html") and (ZEAL / "demo.html").exists():
+                return self._send(200, (ZEAL / "demo.html").read_bytes(), "text/html; charset=utf-8")  # the tour (python -m zeal demo-page)
             if path.startswith("/api/app/"):
                 from urllib.parse import parse_qs
                 q = parse_qs(u.query)
@@ -888,10 +891,20 @@ def make_handler(H: "Host | Zeal"):
     return Handler
 
 
-def serve(host="127.0.0.1", port=8765, sdtm=FIXTURES, ready=None):
+def serve(host="127.0.0.1", port=8765, sdtm=FIXTURES, ready=None, cert=None, key=None):
+    """Zeal's host. With `cert` (and `key`: a PEM certificate and its private key) it speaks HTTPS itself (the
+    session cookie is then Secure); else plain HTTP, for this machine or behind a TLS proxy."""
     H = Host(Path(sdtm))
     httpd = ThreadingHTTPServer((host, port), make_handler(H))
     httpd.daemon_threads = True
+    if cert:
+        import ssl
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+        ctx.load_cert_chain(cert, key)
+        httpd.socket = ctx.wrap_socket(httpd.socket, server_side=True)
+        os.environ["ZEAL_COOKIE_SECURE"] = "1"
+        httpd.zeal_tls = True
     httpd.zeal_host = H
     if ready:
         ready(httpd)
@@ -906,15 +919,25 @@ def main(argv=None):
     ap.add_argument("--source", choices=["bundled", "synthetic", "parquet", "files"], help="the data the app starts with (option data_source)")
     ap.add_argument("--study", help="a sample study: oncology, cardiology, neurology, immunology, infectious_disease, metabolic")
     ap.add_argument("--data-dir", help="the folder of the files source")
+    ap.add_argument("--cert", help="HTTPS: a PEM certificate (chain) file; with --key, Zeal speaks TLS itself")
+    ap.add_argument("--key", help="HTTPS: the certificate's private key (PEM)")
+    ap.add_argument("--state", help="the team's state directory (accounts, tracker, log; default instance/ or ZEAL_STATE_DIR)")
     a = ap.parse_args(argv)
+    if a.state:
+        options.set(state_dir=a.state)
     if a.source:
         options.set(data_source=a.source)
     if a.study:
         options.set(study=a.study)
     if a.data_dir:
         options.set(data_dir=a.data_dir)
-    httpd = serve(a.host, a.port, a.sdtm)
-    print(f"Zeal {VERSION}: http://{a.host}:{httpd.server_address[1]}/  (pipeline board)  /canvas  /catalog  /app (Learn ARD, Why ARD, Visualizations, modules)", flush=True)
+    if a.key and not a.cert:
+        raise SystemExit("HTTPS needs --cert (the certificate) with --key")
+    try:
+        httpd = serve(a.host, a.port, a.sdtm, cert=a.cert, key=a.key)
+    except (OSError, ValueError) as e:  # ssl.SSLError is an OSError: a certificate that is not one, a key that does not fit
+        raise SystemExit(f"Zeal could not start: {e}") from None
+    print(f"Zeal {VERSION}: {'https' if a.cert else 'http'}://{a.host}:{httpd.server_address[1]}/  (pipeline board)  /canvas  /catalog  /app (Learn ARD, Why ARD, Visualizations, modules)", flush=True)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

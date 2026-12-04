@@ -13,6 +13,10 @@ ADSL   DM > ADSL from DM > Supplemental qualifiers (SUPPDM) > Treatment
 ADAE   AE > ADAE from AE > Subject data from ADSL > Treatment of the record >
        Event dates > Treatment-emergent > Analysis flag > First occurrences >
        SMQ01 > SMQ02 > CQ01 > Finish the dataset
+ADLB   LB > ADLB from LB > Parameters > Subject data from ADSL > Treatment of
+       the record > Analysis dates and visits > On treatment > Analysis record
+       per visit > Reference range indicator > Toxicity grade > Baseline >
+       Change from baseline > Shift from baseline > Finish the dataset
 """
 from __future__ import annotations
 
@@ -96,6 +100,40 @@ def _adae_stack(g: _Graph, adsl_id, window=30, queries=True):
     return g.call("adam.finalize", x, var="adae", dataset="ADAE")
 
 
+def _adlb_stack(g: _Graph, adsl_id, window=30):
+    from .adlb import ADSL_CARRY_LB, PARAM_ORDER
+    lb = g.dataset("LB")
+    x = g.call("adam.adlb_from_lb", lb, note="ADLB: one row per laboratory result, from LB")
+    x = g.call("adam.derive_param", x, order=list(PARAM_ORDER))
+    x = g.call("adam.merge_adsl", x, adsl=_Ref(adsl_id), vars=list(ADSL_CARRY_LB))
+    x = g.call("adam.derive_trt_period", x)
+    x = g.call("adam.derive_lb_dates", x)
+    x = g.call("adam.derive_ontrtfl", x, window=window)
+    x = g.call("adam.derive_lb_anl01fl", x)
+    x = g.call("adam.derive_anrind", x)
+    x = g.call("adam.derive_lb_toxgr", x)
+    x = g.call("adam.derive_lb_baseline", x)
+    x = g.call("adam.derive_chg", x)
+    x = g.call("adam.derive_shift", x)
+    return g.call("adam.finalize", x, var="adlb", dataset="ADLB")
+
+
+def adlb_graph(window=30, template="ZEAL_ADLB", title="ADLB: Laboratory Analysis Dataset, from LB and ADSL") -> dict:
+    """ADLB alone: ADSL is a dataset of the runtime (built by the ADSL pipeline)."""
+    g = _Graph(title, template)
+    adsl = g.dataset("ADSL")
+    return g.graph(_adlb_stack(g, adsl, window))
+
+
+def lab_study_graph(age_cutoffs=45, window=30, template="ZEAL_STUDY_LAB",
+                    title="A study's subjects, adverse events and labs: ADSL, ADAE and ADLB from SDTM") -> dict:
+    """ADSL, then ADAE and ADLB reading it: three lanes, one graph (its result: ADLB)."""
+    g = _Graph(title, template)
+    adsl = _adsl_stack(g, age_cutoffs)
+    _adae_stack(g, adsl, window)
+    return g.graph(_adlb_stack(g, adsl, window))
+
+
 def adsl_graph(age_cutoffs=45, death_days=30, regions=None, template="ZEAL_ADSL",
                title="ADSL: Subject-Level Analysis Dataset, from SDTM", screen_failures=False) -> dict:
     g = _Graph(title, template)
@@ -129,7 +167,27 @@ def blank_graph(dataset="ADSL") -> dict:
     return g.graph(g.call("adam.finalize", x, var="adae", dataset="ADAE"))
 
 
-def with_output(base: dict, tid: str, template: str, title: str) -> dict:
+def lab_analysis_records(base: dict) -> tuple[dict, str]:
+    """A lab study graph with ADLB's analysis records after its Finish block: the records ANL01FL marks (one per
+    subject, parameter and visit window), the visits a factor in their order (BASELINE, WEEK 2, ...), as a lab
+    table reads them. (graph, the node giving them)."""
+    import copy
+    from .adlb import WINDOWS
+    g = copy.deepcopy(base)
+    fin = next(n["id"] for n in g["nodes"] if n.get("fn") == "adam.finalize" and any(
+        a["name"] == "dataset" and a.get("value") == '"ADLB"' for a in n["args"]))
+    levels = ", ".join(f'"{w}"' for w in ["BASELINE"] + [x[0] for x in WINDOWS])
+    k = len(g["nodes"])
+    f = {"id": f"n{k + 1}", "order": k + 1, "type": "call", "fn": "filter", "input": fin, "op": "%>%",
+         "args": [{"name": "", "value": 'ANL01FL == "Y"'}], "note": "The analysis records: one per subject, parameter and visit"}
+    m = {"id": f"n{k + 2}", "order": k + 2, "type": "call", "fn": "mutate", "input": f["id"], "op": "%>%",
+         "args": [{"name": "AVISIT", "value": f"factor(AVISIT, levels = c({levels}))"}], "name": "adlb_anl",
+         "note": "The analysis visits in their order"}
+    g["nodes"] += [f, m]
+    return g, m["id"]
+
+
+def with_output(base: dict, tid: str, template: str, title: str, provides: dict | None = None) -> dict:
     """A pipeline and an output read from what it builds: the TLG Catalog's
     template `tid`, its ADSL and ADAE the pipeline's (their datasets replaced
     by the pipeline's Finish blocks); its other datasets (ADTTE, ...) as they
@@ -142,6 +200,7 @@ def with_output(base: dict, tid: str, template: str, title: str) -> dict:
     for n in g["nodes"]:
         if n.get("fn") == "adam.finalize":
             fin[next(a["value"].strip('"') for a in n["args"] if a["name"] == "dataset")] = n["id"]
+    fin.update(provides or {})  # a dataset read from another node than its Finish block (e.g. its analysis records)
     idmap = {}
     for n in t["nodes"]:
         idmap[n["id"]] = fin[n["dataset"]] if n.get("type") == "dataset" and n.get("dataset") in fin else f"n{len(g['nodes']) + len(idmap) + 1}"

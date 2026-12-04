@@ -53,13 +53,14 @@ def adae_from_ae(data):
 
 @block(
     "adam.merge_adsl", "Subject data from ADSL", "adam",
-    "Adds each subject's variables from ADSL (arm, treatment dates, populations, demographics) to every event, "
-    "matching on USUBJID. Events of subjects not in ADSL keep missing values (with a warning).",
+    "Adds each subject's variables from ADSL (arm, treatment dates, populations, demographics) to every record "
+    "(an event of ADAE, a result of ADLB), matching on USUBJID. Records of subjects not in ADSL keep missing values "
+    "(with a warning).",
     summary="Add {vars} from {adsl}",
     args=[arg("adsl", "From (ADSL)", "data", main=True), arg("vars", "Variables", "strings", main=True)],
     insert=insert(adsl=REF, vars=ADSL_CARRY),
     reads=[reads("adsl", "ADSL", ["USUBJID"])],
-    requires=["USUBJID"], derives={"arg": "vars"}, dataset=("ADAE",), stage="merge", icon="link",
+    requires=["USUBJID"], derives={"arg": "vars"}, dataset=("ADAE", "ADLB"), stage="merge", icon="link",
 )
 def merge_adsl(data, adsl, vars=tuple(ADSL_CARRY)):
     vars = [vars] if isinstance(vars, str) else list(vars)
@@ -82,7 +83,7 @@ def merge_adsl(data, adsl, vars=tuple(ADSL_CARRY)):
     "The planned and actual treatment each record is analysed under: with a single treatment period, the "
     "subject's TRT01P and TRT01A.",
     summary="TRTP and TRTA from TRT01P, TRT01A",
-    requires=["TRT01P", "TRT01A"], derives=["TRTP", "TRTA"], dataset=("ADAE",), stage="merge", icon="treatment",
+    requires=["TRT01P", "TRT01A"], derives=["TRTP", "TRTA"], dataset=("ADAE", "ADLB"), stage="merge", icon="treatment",
 )
 def derive_trt_period(data):
     out = data.copy()

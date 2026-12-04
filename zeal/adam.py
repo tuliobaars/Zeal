@@ -140,6 +140,14 @@ def adsl_spec() -> dict:
     return json.loads((SPECS / "adsl.json").read_text())
 
 
+_EDGE = re.compile(r"^[\s\u00a0]+|[\s\u00a0]+$")  # what surrounds a value: spaces, tabs, non-breaking spaces
+CODED_DM = ("ARMCD", "ACTARMCD", "SEX")  # compared as codes: upper case
+
+
+def _trim(s: pd.Series) -> pd.Series:
+    return s.map(lambda v: _EDGE.sub("", v) if isinstance(v, str) else v)
+
+
 DM_KEEP = ["STUDYID", "USUBJID", "SUBJID", "SITEID", "INVID", "AGE", "AGEU", "SEX", "RACE", "ETHNIC", "COUNTRY",
            "ARM", "ARMCD", "ACTARM", "ACTARMCD", "RFSTDTC", "RFENDTC", "RFICDTC", "DTHDTC", "DTHFL"]
 
@@ -149,7 +157,8 @@ DM_KEEP = ["STUDYID", "USUBJID", "SUBJID", "SITEID", "INVID", "AGE", "AGEU", "SE
 @block(
     "adam.adsl_from_dm", "ADSL from DM", "adam",
     "Starts ADSL from the demographics (DM): one row per subject, with its identifiers, age, sex, race, country and arms. "
-    "Screen failures are left out unless you keep them.",
+    "Values are trimmed (ARMCD, ACTARMCD and SEX also upper-cased: ' arm a' is 'ARM A'). Screen failures are left out "
+    "unless you keep them.",
     summary="Subjects of DM{screen_failures?, with screen failures}",
     args=[arg("screen_failures", "Keep screen failures", "bool", main=True)],
     insert=insert(screen_failures=False),
@@ -158,14 +167,17 @@ DM_KEEP = ["STUDYID", "USUBJID", "SUBJID", "SITEID", "INVID", "AGE", "AGEU", "SE
 )
 def adsl_from_dm(data, screen_failures=False):
     _need(data, DM_KEEP, "DM")
-    _one_per_subject(data, "DM")
-    out = data.copy()
-    if not screen_failures:
-        out = out[out["ARMCD"] != "SCRNFAIL"]
-    out = out[DM_KEEP].reset_index(drop=True)
+    out = data[DM_KEEP].copy()
+    # values as delivered may be padded or in lower case: trimmed, and the coded ones upper-cased
     for c in DM_KEEP:
         if c != "AGE":
-            out[c] = _blank_to_none(out[c])
+            out[c] = _blank_to_none(_trim(out[c]))
+    for c in CODED_DM:
+        out[c] = out[c].map(lambda v: v.upper() if isinstance(v, str) else v)
+    _one_per_subject(out, "DM")
+    if not screen_failures:
+        out = out[out["ARMCD"] != "SCRNFAIL"]
+    out = out.reset_index(drop=True)
     out["AGE"] = pd.to_numeric(out["AGE"]).astype("Int64")
     return out
 
@@ -485,9 +497,9 @@ _PD_TYPES = {"text": object, "integer": "Int64", "float": "float64", "date": "da
     "and label, in the spec's order; one record per key; values within their codelists; required values present. "
     "Other columns (helpers) are dropped.",
     summary="{dataset} as specified",
-    args=[arg("dataset", "Dataset", "choice", choices=['"ADSL"', '"ADAE"'], main=True)],
+    args=[arg("dataset", "Dataset", "choice", choices=['"ADSL"', '"ADAE"', '"ADLB"'], main=True)],
     insert=insert(dataset="ADSL"),
-    requires=["STUDYID", "USUBJID"], derives=[], hint="adsl", dataset=("ADSL", "ADAE"), stage="finish", icon="finish",
+    requires=["STUDYID", "USUBJID"], derives=[], hint="adsl", dataset=("ADSL", "ADAE", "ADLB"), stage="finish", icon="finish",
 )
 def finalize(data, dataset="ADSL"):
     path = SPECS / f"{str(dataset).lower()}.json"
@@ -537,13 +549,18 @@ def spec_of(dataset: str) -> dict:
 
 # Every ADaM block is reachable as adam.<name>, as the canvas names it
 # (fn "adam.merge_adsl"): the generated code only imports this module.
-# The ADAE blocks live in zeal/adae.py (which imports this module): looked up lazily.
+# The ADAE and ADLB blocks live in zeal/adae.py and zeal/adlb.py (which import this module): looked up lazily.
 _ADAE_BLOCKS = {"adae_from_ae", "merge_adsl", "derive_trt_period", "derive_ae_dates", "derive_trtemfl",
                 "derive_anl01fl", "derive_occurrence", "derive_smq", "derive_cq"}
+_ADLB_BLOCKS = {"adlb_from_lb", "derive_param", "derive_lb_dates", "derive_ontrtfl", "derive_lb_anl01fl", "derive_anrind",
+                "derive_lb_toxgr", "derive_lb_baseline", "derive_chg", "derive_shift"}
 
 
 def __getattr__(name):
     if name in _ADAE_BLOCKS:
         from . import adae
         return getattr(adae, name)
+    if name in _ADLB_BLOCKS:
+        from . import adlb
+        return getattr(adlb, name)
     raise AttributeError(f"module 'zeal.adam' has no attribute {name!r}")
