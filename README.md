@@ -1,55 +1,97 @@
 # Zeal
 
-Zeal is generation 5 of the clinical analysis deck: ADaM pipelines (ADSL, ADAE)
-built from SDTM in Python, the 139 TLG Catalog templates and the 33 cardinal
-(FDA) templates run in Python, on a structured pipeline board, a block canvas
-(in sections, left to right) and the app's pages (TLG Catalog, Learn ARD, Why
-ARD, Visualizations, the classic modules, the report). No R, no Shiny. MIT
-licensed.
+Zeal is generation 5 of the clinical analysis deck: ADaM pipelines (ADSL,
+ADAE) built from SDTM in Python, the 139 TLG Catalog templates and the 33
+cardinal (FDA) templates run in Python, on a pipeline board, a block canvas
+(every module's blocks in a left-to-right flow of categories; ADaM pipelines
+in lanes), a TLG Catalog, and the app's pages: the Modules menu, Learn ARD,
+Why ARD, the Visualizations, the exploratory and TLG modules, the report;
+and for a team: accounts with roles, a login, an administration page, a
+study tracker (a spreadsheet: tasks, risks, QC needs, FL / SL, status,
+anything) and its dashboard. No R, no Shiny. MIT licensed.
 
 Brand: mint `#91E0B7` with teal `#39909B`, violet `#84579B` and crimson
 `#9B3A43`; Lexend and IBM Plex Mono.
 
-**Open [`index.html`](index.html)** (in this folder) in a browser: the whole app in
-one file, no server, no install (every template with its result and code, the
-board, the pages, the six sample studies, the tutorial).
+## Install
 
-## Setup
-
-Python **3.9 or later** (macOS's Command Line Tools Python 3.9 works) and, for the
-browser tests, Node 18 or later. Tested with Python 3.9 (pandas 2.2, numpy 2.0) and
-Python 3.12 (pandas 2.3 with numpy 2.3, and pandas 3.1 with numpy 2.5).
+Python 3.9 or later (macOS's system Python 3.9 works) and, for the browser
+tests only, Node 18+.
 
 ```sh
-./setup.sh                   # .venv with Zeal and its dependencies (pip install -e ".[dev]"), then npm install + Chromium
-. .venv/bin/activate
+python3 -m pip install -r requirements.txt        # pandas, numpy, scipy, statsmodels, matplotlib, pyarrow, openpyxl, jsonschema, pyreadstat, pytest
+python3 -m pytest -q                               # the Python tests
+npm install && npx playwright install chromium     # the browser tests (optional)
+npm test                                           # build, pytest, Playwright
 ```
 
-or by hand:
-
-```sh
-python3 -m venv .venv && . .venv/bin/activate
-python -m pip install --upgrade pip        # macOS's Python 3.9 comes with pip 21: too old for pyproject.toml
-python -m pip install -e ".[dev]"          # or: python -m pip install -r requirements.txt
-npm install && npx playwright install chromium
-```
-
-`python3 -m pytest` needs pytest: it is in `requirements.txt` and in the `test` /
-`dev` extras (`pyproject.toml`). Run the commands below inside the activated
-environment (`npm test` calls `python3`: the environment's).
+On a Python where `pip` installs into the system (a managed Python, or
+macOS's without a virtual environment), use a virtual environment first:
+`python3 -m venv .venv && . .venv/bin/activate`.
 
 ## Run
 
 ```sh
-python -m zeal serve                    # http://127.0.0.1:8765/  board · /canvas · /catalog · /app (the pages)
-python -m zeal serve --study oncology   # start on a sample study (also: --source synthetic|parquet|files, --data-dir)
-python -m zeal offline                  # index.html: the whole app in one file (--templates, --studies, --no-results)
-python -m zeal tlg AET02                # a TLG template, run by its Python script (--code: the script; --r: its R source)
-python -m zeal templates-py             # every template as a Python script: zeal/library/templates_py/
-python -m zeal build                    # ADSL + ADAE from fixtures/sdtm into build/, the QC compare, build/index.html
-python -m pytest -q                     # the Python tests (incl. tests/parity)
-npm test                                # build, pytest, Playwright
+python3 -m zeal serve                    # http://127.0.0.1:8765/ : the pipeline board
+                                         #   /canvas  the canvas   /catalog  the TLG Catalog
+                                         #   /app     Learn ARD, Why ARD, Visualizations, modules, report
+python3 -m zeal serve --study oncology   # start on a sample study (also: --source synthetic|parquet|files, --data-dir)
+python3 -m zeal offline                  # index.html at the project's root: the app in one file, no server
+python3 -m zeal tlg AET02                # a TLG template run by Zeal's interpreter (--python: its Python)
+python3 -m zeal ard my_table.R           # the {cards} code of an rtables program (or of a TLG output: AET02)
+python3 -m zeal templates-py             # every template as a Python script: zeal/library/templates_py/
+python3 -m zeal build                    # ADSL + ADAE from fixtures/sdtm into build/, with the QC compare
+python3 -m zeal admin create ada --role admin    # the team's first administrator, from a terminal (or /login in a browser)
+python3 -m zeal admin list | reset NAME | role NAME lead | access login|open
 ```
+
+### A team on one host
+
+With no account, the host is one person's: every page is open, the tracker
+too. The first account is the **administrator** (made on `/login` from the
+machine Zeal runs on, or with `python -m zeal admin create`); from then on
+everyone logs in. The administrator adds accounts (`/admin`: a password, or a
+temporary one shown once and changed at the first login), gives each a
+**role** and chooses **access**:
+
+| Role | May |
+|---|---|
+| administrator | everything: accounts, roles, access, the activity log; all a lead may |
+| lead | the tracker's columns and rows, every cell, the assignments (FL, SL), imports; loading other data |
+| programmer | the cells of the tracker's rows assigned to them (FL or SL), not the assignments; the analysis pages, the canvas; loading other data |
+| viewer | reads everything, changes nothing |
+
+Access: **every page** behind the login (the default), or **the team's pages
+only** (the tracker, the dashboard, the administration; the analysis pages
+stay open). `ZEAL_ACCESS=login|open` where Zeal runs wins over the setting.
+
+- **`/tracker`**: a spreadsheet the team shares: type, title, output (a
+  template: a link to it on the canvas), FL, SL, QC need, status, priority,
+  risk, due, notes, and any column a lead adds (text, number, date, choice,
+  person, yes / no, link, output). Arrows, Enter, Tab, Delete, Ctrl+C / V /
+  Z as in a spreadsheet; **paste from Excel, Google Sheets, LibreOffice** (a
+  header row maps its columns by name: *Programmer* → FL, *QC programmer* →
+  SL, ...; those the tracker lacks become new columns), or import a CSV /
+  Excel file; the tracker's own export, edited in Excel, comes back as
+  updates of its rows. Search, "Mine", filters, sorting, each row's history,
+  Export (CSV, Excel with the history). A value that does not fit its column
+  is kept and marked, never lost; a cell someone changed since you read it is
+  not overwritten (you see theirs). The page follows the team's changes
+  every few seconds.
+- **`/dashboard`**: done, open, late, due this week, waiting for QC, open
+  risks; by status, type, QC need, priority; a risk × priority matrix;
+  progress over time; everyone's load as FL and as SL; any column by any
+  other; what is yours.
+- **`/admin`**: the accounts, access and the session's length, the activity
+  log (logins, accounts, the tracker's changes).
+
+The accounts and the tracker are one SQLite file in the state directory
+(`instance/` at the project's root, or `ZEAL_STATE_DIR`). Passwords:
+PBKDF2-SHA256 (240,000 iterations, salted); sessions: an HttpOnly,
+SameSite=Lax cookie whose token the host keeps only as a digest; five wrong
+passwords lock a name for five minutes; changes need the header `X-Zeal: 1`
+(a form of another site cannot send it). Behind HTTPS (a proxy in front
+of Zeal), `ZEAL_COOKIE_SECURE=1` marks the cookie Secure.
 
 ```python
 import zeal
@@ -59,71 +101,79 @@ print(data.code)                                     # the Python that draws the
 data.join_keys["ADSL", "ADAE"]                       # ['STUDYID', 'USUBJID']
 ```
 
-## The app
+## What is on the pages
 
-The top bar (the same on every page of the host and in `index.html`): the three
-views, **Pipeline board**, **Canvas**, **TLG Catalog**; **Modules**, every output
-by class (Demographics, Adverse Events, Labs, Vital Signs & ECG, Exposure &
-Medications, Efficacy, Graphs, Exploratory, Data, ADaM pipelines), each class a
-flyout of its outputs: a click opens the output's template on the canvas as
-blocks, *module* opens its classic page (filters in the sidebar, Add to Report,
-Show code); **Learn** (Learn ARD, Why ARD, the Tutorial); **Report**; then the
-command bar (Ctrl K), the Tutorial, the data, Appearance and the light / dark
-switch (T).
-
-- **Pipeline board**: an ADaM pipeline as regions left to right (Sources, Start,
-  Bring in, Dates, Flags, Events, Baseline & groups, Output), a lane per dataset;
-  a block snaps into the region of its task; block templates and canvas templates.
-- **Canvas**: blocks, wires and the code deck (Python, R v1, R v2.0, SAS). With
-  *Sections* on (the default) a TLG template reads left to right, **Data →
-  Layout & analyses → Output**, and a stack snaps into the column of its task;
-  an ADaM pipeline gets its steps as columns (*Regions*) and *Open on the board*.
-  The inspector says where a block sits, what it reads, gives and who uses it.
-- **The pages** (`/app` on the host): the TLG Catalog (every output, its result,
-  code and ARD), Learn ARD (the ARD inspector, lessons, cheat sheet, cardinal),
-  Why ARD, the Visualizations, Data Table, Variable Browser, the exploratory,
-  safety and efficacy modules, the report.
+- **The header** (every page, host and offline): the logo; **Modules**, a
+  nested menu of the analyses by class (Demographics, Adverse Events, Labs,
+  Vital Signs & ECG, Exposure & Medications, Efficacy, ARD, ADaM Pipelines,
+  Exploratory, Visualizations) whose items open the canvas with the
+  template's blocks (or the module's page); the views (Pipeline board,
+  Canvas, TLG Catalog, Visualizations, Learn: Learn ARD, Why ARD, Tutorial);
+  the **Jump** bar (Ctrl/Cmd+K); the study and its Data dialog; **Team**
+  (host only: who is logged in, the tracker, the dashboard, the
+  administration, log out); the Report; Appearance; the light / dark switch.
+- **The canvas**: blocks and templates, laid out as a **flow**, left to
+  right: any module's blocks in the columns of their category (Data,
+  Prepare, Layout, Analyze, Output; only those it uses), Zeal's ADaM blocks
+  in **lanes**, one column per step (Sources, Start, Bring in, Dates, Flags,
+  Events, Baseline & groups, Output), one lane per dataset, a block snapping
+  into its step's column; a table's chain goes on the row of the ADaM it
+  reads (the lanes button turns it off: free positions); **Canvas
+  templates**: eight whole ADaM pipelines and six flows from SDTM to an
+  output (DMT01, DST01, AET01, AET02, AET02 as an ARD, AEL02); the code deck
+  (R v1, R v2.0 {cards}, SAS, Python); the result with every export; the
+  Tutorial.
+- **The app's pages** (`/app` on the host): Learn ARD (the inspector, the
+  lessons, the cheat sheet, the cardinal catalog), Why ARD (the story),
+  the Visualizations, the Data Table, the Variable Browser, twelve exploratory
+  modules, each TLG module's page (its table computed in the browser with
+  the sidebar's filters, its way to the canvas), the report; a sidebar with
+  the data summary and filters, snapshots, the filter manager, Show code
+  (Python and R), hover tools on graphs and tables (expand, download, pin).
+- **The offline page** (`index.html`): the same header and pages, the canvas
+  with every template, its results and code, the Tutorial, the TLG Catalog,
+  the six sample studies and your CSV files as data sources.
 
 ## The data
 
-Sources (`zeal.ingest`, the app's Data dialog and `?data=<key>` addresses):
-**bundled** (the committed study: `fixtures/sdtm` → ADSL/ADAE by Zeal's pipelines,
-the other datasets drawn for the same subjects), **synthetic** (N subjects, a
-seed, generator arguments per dataset), **parquet** / **files** (a folder of
-ADaM files: parquet, csv, xpt, sas7bdat, feather, tsv, json, xlsx; uploads
-too), and the six **sample studies** (`zeal.studies`: HORIZON-Lung,
-CARDIA-HF, NEUROVISTA-AD, RESOLVE-RA, CURE-B, BALANCE-T2D; all six in `index.html`).
-Raw data are checked against the data contract (`zeal.contract`), pre-processed
+Sources (`zeal.ingest`, the Data dialog and `?data=<key>` addresses):
+**bundled** (the committed study: `fixtures/sdtm` → ADSL/ADAE by Zeal's
+pipelines, the other datasets drawn for the same subjects), **synthetic** (N
+subjects, a seed, generator arguments per dataset), **parquet** / **files** (a
+folder of ADaM files: parquet, csv, xpt, sas7bdat, feather, tsv, json, xlsx;
+uploads too), and the six **sample studies** (`zeal.studies`: HORIZON-Lung,
+CARDIA-HF, NEUROVISTA-AD, RESOLVE-RA, CURE-B, BALANCE-T2D). Raw data are
+checked against the data contract (`zeal.contract`), pre-processed
 (`zeal.preprocess`), cached (`zeal.pipeline`) and carried with join keys and
 reproducible code (`zeal.appdata`).
 
-## No R
-
-No R is installed, run or needed: no `.R` file is left (`tests/test_r_free.py`).
-R stays a *language* Zeal reads and writes: the TLG templates' sources and the R
-cards of the code deck, run by Zeal's own R interpreter in Python; every template
-also exists as a Python script (`zeal/library/templates_py/`), which
-`python -m zeal tlg` runs. Gen 4's outputs are kept as references for the
-contract tests (`tests/golden/gen4_*`, `zeal/gen4.py`, `tests/parity/`).
-
 ## Layout
 
-- `index.html`: the whole app, offline (`python -m zeal offline`)
-- `zeal/`: ADaM blocks (`adam.py`, `adae.py`), runtime (`graph.py`), host (`host.py`), the app's
-  frame and pages (`frame.py`, `pages.py`, `tags.py`), app and modules (`app.py`), data
-  (`ingest.py`, `preprocess.py`, `pipeline.py`, `appdata.py`, `data_source.py`, `studies.py`,
-  `contract.py`, `options.py`), exports (`export.py`), ARDs (`ard.py`), QC (`qc.py`), palette
-  (`theme.py`), the offline page (`offline.py`), Gen 4's contracts (`gen4.py`)
-- `zeal/tlg/`: the TLG runtime (R's functions by package in `lib/`, statistics, tables, listings,
-  graphs), the study's datasets, reading ADaM files, the Python API and export
-- `zeal/r/`: R code read and written exactly as R does (parser, deparser, graphs, compile)
+- `zeal/`: ADaM blocks (`adam.py`, `adae.py`), runtime (`graph.py`), host (`host.py`), the
+  header and menu (`shell.py`), the app's pages (`appframe.py`), app and modules (`app.py`),
+  data (`ingest.py`, `preprocess.py`, `pipeline.py`, `appdata.py`, `data_source.py`,
+  `studies.py`, `contract.py`, `options.py`), exports (`export.py`), ARDs (`ard.py`), QC
+  (`qc.py`), palette (`theme.py`), the offline page (`offline.py`), canvas templates
+  (`templates.py`, `pipelines.py`), the team (`accounts.py`: accounts, roles, sessions,
+  access; `tracker.py`: the tracker and its dashboard; `team.py`: their pages and API)
+- `zeal/tlg/`: the TLG runtime: an interpreter of the templates' R syntax over numpy, R's
+  functions by package (`lib/`), statistics, tables, listings, graphs, the study's datasets
+  (`data.py`), reading ADaM files (`io.py`), the Python API and export (`api.py`,
+  `pyexport.py`, `templates_py.py`)
+- `zeal/r/`: R syntax read and written as R does (parser, deparser, graphs): how the canvas
+  reads the templates and pasted code, and writes the R cards of the code deck
 - `zeal/codegen/`: the code deck: R v1 (tern), R v2.0 ({cards}), SAS, Python
-- `zeal/library/`: the canvas's blocks (`blocks.json`), templates (also as Python:
-  `templates_py/`), the cardinal catalog, the sample studies, the data contracts
-- `www/`: the block editor (`zeal_editor.*`), the board, the top bar and pages (`zeal_nav.js`,
-  `zeal_app.*`, `zeal_pages.js`, `zeal_ui.js`, `zeal_tlg.js`), the shell, the ARD engine, the
-  offline stand-ins (`zeal_standin.js`, `zeal_offline.js`), the highlighting, the tutorial, the look
-- `tests/`: pytest and Playwright (`tests/js`); `tests/parity/`: Gen 4's 230 tests, one Python
-  counterpart each ([MAPPING.md](tests/parity/MAPPING.md)); `tests/golden/`: what Gen 4 produced
-- `setup.sh`, `requirements.txt`, `pyproject.toml`: the environment
+- `zeal/library/`: the block registry, templates (also as Python: `templates_py/`), the
+  cardinal catalog, the sample studies, the data contracts, as data
+- `www/`: the block editor (`zeal_editor.*`), the board, the shell (header, menus, views,
+  Jump bar, Data dialog: `zeal_shell.*`), the app's pages (`zeal_app.*`, `zeal_pages.js`),
+  the tools over graphs and tables (`zeal_tools.js`), the team's pages (`zeal_team.*`,
+  `zeal_tracker.js`, `zeal_dashboard.js`), the ARD engine, the offline stand-in, the
+  highlighting, the tutorial, the Zeal look
+- `tests/`: pytest and Playwright; [USE_CASES.md](tests/USE_CASES.md): every use case, what
+  can go wrong with it, the tests that keep it (checked by `tests/test_use_cases.py`);
+  `tests/r_suite/`: the R app's 230 tests, one Python
+  counterpart each ([MAPPING.md](tests/r_suite/MAPPING.md)); `tests/golden/`: what the R build
+  produced (templates, schemas, its offline page's data), the references
+- `tools/`: `py39_check.py` (what Python 3.9 cannot read), `r_suite_mapping.py`
 - [report.md](report.md): what was built, what was found, what is left

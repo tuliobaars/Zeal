@@ -17,7 +17,6 @@ import pandas as pd
 
 from .adam import BlockError, _blank_to_none, _need, parse_dtc, study_day, warn
 from .registry import REF, arg, block, insert, reads
-from .compat import is_text
 
 AE_KEEP = ["STUDYID", "USUBJID", "AESEQ", "AETERM", "AELLT", "AEDECOD", "AEHLT", "AEHLGT", "AEBODSYS", "AESOC", "AESEV",
            "AESER", "AEREL", "AEACN", "AEOUT", "AESCONG", "AESDISAB", "AESDTH", "AESHOSP", "AESLIFE", "AESMIE", "AETOXGR",
@@ -73,8 +72,8 @@ def merge_adsl(data, adsl, vars=tuple(ADSL_CARRY)):
     if orphans.any():
         warn(f"{int(orphans.sum())} events of {data.loc[orphans, 'USUBJID'].nunique()} subjects not in ADSL")
     for c in vars:
-        if is_text(out[c]):
-            out[c] = out[c].astype(object).where(out[c].notna(), None)
+        if out[c].dtype == object:
+            out[c] = out[c].where(out[c].notna(), None)
     return out
 
 

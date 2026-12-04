@@ -1,40 +1,33 @@
 # SPDX-License-Identifier: MIT
-"""Zeal in one HTML file, for use offline: no server, no Python, no R
-(Gen 4's R/html_app.R, in Python).
+"""Zeal in one HTML file, for use offline: no server, no R, no Python.
 
-    python -m zeal offline [index.html] [--templates AET02,DMT01,...] [--studies all] [--no-results]
+    python -m zeal offline [index.html] [--templates AET02,DMT01,...] [--no-results] [--studies all]
 
-The page is the app (zeal/frame.py): the top bar (the Pipeline board, the
-Canvas, the TLG Catalog; Modules, the outputs by class; Learn; Report; the
-command bar, the Tutorial, the data, light / dark) and every page behind it:
+The page is the app (the R package's html_app.R and its offline app, in
+Python): the same header as the host's pages (the Modules menu, the views,
+Learn, the Jump bar, the study and its Data dialog, the Report, light and
+dark), and its views, switched in the page (#/canvas, #/catalog, ...):
 
-    Pipeline board    the ADaM pipelines in their regions (zeal_board.js),
-                      each template run when the page was built
-                      (zeal_offline.js answers the board)
-    Canvas            every template (Zeal's ADaM pipelines, the 139 TLG
-                      Catalog templates, the 33 cardinal ones) as blocks, each
-                      block with what it gave (rows, columns, tables,
-                      listings, graphs as SVG) and its code deck (Python, R
-                      v1, R v2.0, SAS); the Tutorial (eight lessons); Gen 4's
-                      Shiny stand-in (zeal_standin.js) answers the canvas
-    TLG Catalog       every output, its result, its code, its ARD
-    Learn ARD         the ARD inspector (the ARDs computed when the page was
-                      built, by zeal.ard), lessons, cheat sheet, cardinal
-    Why ARD           the story
-    Visualizations, Data Table, Variable Browser, the exploratory, safety and
-    efficacy modules: drawn in the page (zeal_app.js, zeal_pages.js) on the
-                      page's data, with the filters of the sidebar
-    Report            Add to Report, preview, download
+  Canvas          every template as blocks (Zeal's ADaM pipelines in lanes,
+                  the TLG Catalog's, the cardinal ones), each block with what
+                  it gave when the page was built (rows, columns, tables,
+                  listings, graphs as SVG) and its code deck (R v1, R v2.0,
+                  SAS, Python); the Canvas templates gallery; the Tutorial
+                  (eight lessons on a canvas of their own). A stand-in for
+                  the host (zeal_standin.js) answers the canvas from these
+                  data: blocks can be moved, edited and added, the code
+                  follows; running changed blocks needs Zeal's host
+  TLG Catalog     every output, each opening on the canvas
+  Learn ARD, Why ARD, Visualizations, the Data Table, the Variable Browser,
+  the exploratory modules, each TLG module's page, the Report
+                  drawn in the page (zeal_app.js, zeal_pages.js) on its data
+                  sources (the study's, the sample studies', your CSV files),
+                  with the filters of the sidebar; the four outputs written
+                  with {cards} computed in the page (zeal_engine.js)
 
-Blocks changed on the canvas or the board are not run (that needs Zeal's
-host: python -m zeal serve); their code is written at once.
-
-As html_app.R: styles, scripts and data are JSON, compressed (deflate) and
-base64-encoded in the page, unpacked with the browser's DecompressionStream;
-``read_data()`` reads them back (html_read_data()). The data of the page's
-engine (ADSL, ADAE, ADTTE and the other datasets encoded column by column:
-html_source() / html_column()) are there too, for the app's data and each
-sample study.
+Styles, scripts and data are JSON, compressed (deflate) and base64-encoded in
+the page, unpacked with the browser's DecompressionStream; ``read_data()``
+reads them back. The default file is index.html at the project's root.
 """
 from __future__ import annotations
 
@@ -53,7 +46,7 @@ from . import registry, templates
 from .paths import WWW, ZEAL
 
 NS = "canvas-main-"
-from . import __version__ as VERSION
+VERSION = "0.6.0"
 
 TEMPLATE = """<!DOCTYPE html>
 <!-- SPDX-License-Identifier: MIT -->
@@ -64,6 +57,8 @@ TEMPLATE = """<!DOCTYPE html>
 <meta name="generator" content="Zeal {{VERSION}}: python -m zeal offline">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; connect-src data: blob:; form-action 'none'">
 <title>{{TITLE}}</title>
+{{HEAD}}
+<link rel="icon" type="image/svg+xml" href="{{FAVICON}}">
 <style>
 {{FONTS}}
 html { background: #E8F1EC; }
@@ -73,7 +68,7 @@ body.zl-opening > *:not(.zl-opening-note) { visibility: hidden; }
 </head>
 <body class="zl-body zl-offline zl-opening">
 <div class="zl-opening-note" id="zl-opening" role="status">Opening Zeal&hellip;</div>
-<div id="zl-frame"></div>
+<div id="zl-frame" class="zl-frame"></div>
 <script type="application/octet-stream" id="zl-assets" data-encoding="deflate-base64">{{ASSETS}}</script>
 <script type="application/octet-stream" id="zl-data" data-encoding="deflate-base64">{{DATA}}</script>
 <script>
@@ -91,6 +86,7 @@ body.zl-opening > *:not(.zl-opening-note) { visibility: hidden; }
     return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"))).text().then(JSON.parse);
   }
   unpack("zl-assets").then(function (a) {
+    window.ZealOfflineBoot = a.boot;
     document.getElementById("zl-frame").innerHTML = a.frame;
     var style = document.createElement("style");
     style.textContent = a.css;
@@ -112,10 +108,34 @@ body.zl-opening > *:not(.zl-opening-note) { visibility: hidden; }
 </html>
 """
 
-BOOT = r"""/* Zeal's offline page: the board's answers, then the app's pages (zeal_offline.js, zeal_app.js) */
+BOOT = r"""/* Zeal's offline page: its views (zeal_shell.js), its pages (zeal_app.js) and the canvas,
+   answered by the stand-in for the host (zeal_standin.js, started by zeal_app.js) from the page's data */
 (function () {
   "use strict";
-  window.ZealOffline.startPage = function (data) { window.ZealOffline.start(data); };
+  window.ZealOffline = {
+    start: function (data) {
+      window.ZealOffline.data = data;
+      var t = document.getElementById("zl-built");
+      if (t) t.textContent = data.generated;
+      window.ZealApp.start(data, { mode: "offline", route: "canvas", study: (window.ZealOfflineBoot.config.study || {}).title });
+      // a template asked for (#/canvas?template=AET02: the Modules menu, the catalog), the Tutorial (#/tutorial)
+      function canvasRoute(e) {
+        var d = e.detail || {};
+        if (d.base !== "canvas") return;
+        var c = window.zealCanvas;
+        if (!c) return;
+        if (d.query && d.query.view === "tutorial") { c.showTutorial(true); return; }
+        c.showTutorial(false);
+        var id = d.query && d.query.template;
+        if (!id) return;
+        var app = c.apps["canvas-main-"];
+        if (app && (app.g.template !== id || !app.g.nodes.length)) app.loadTemplate(id);
+        if (window.history && window.history.replaceState) window.history.replaceState(null, "", "#/canvas");
+      }
+      document.addEventListener("zeal:shown", canvasRoute);
+      if (location.hash.indexOf("#/canvas?") === 0 || location.hash === "#/tutorial") window.Zeal.show(location.hash.slice(2));
+    }
+  };
 })();
 """
 
@@ -157,12 +177,40 @@ def _clean(o):
 
 
 # -- the canvas's data -------------------------------------------------------------------------------
+def one_template(e: dict, datasets: dict, cache: dict | None = None, results: bool = True):
+    """One template run on the data: (its canvas entry: graph, status, code deck; its result: header, ok,
+    output as HTML; the column lists of its blocks)."""
+    from .codegen import deck as D
+    from .tlg import run as tlgrun
+    g = dict(templates.graph_of(e["id"]))
+    g.setdefault("template", e["id"])
+    g.setdefault("title", e["title"])
+    res = G.run(g, datasets, cache=cache if cache is not None else {})
+    st = res.status
+    nodes = {i: {k2: v for k2, v in s_.items() if k2 != "ms"} for i, s_ in st["nodes"].items()}
+    code = st.get("code") or ""
+    try:
+        deck = D.deck(g, status=st, python=st.get("code_python"))
+        cards = [{k2: c[k2] for k2 in ("id", "sub", "note", "code")} for c in deck["cards"]]
+    except Exception as err:  # noqa: BLE001 - the card says so
+        cards = [{"id": "r1", "sub": "", "note": "", "code": f"# The code could not be written: {err}"}]
+    tpl = {"graph": g, "implicit": {}, "status": {"nodes": nodes, "result": st.get("result"), "code": code,
+                                                  "native": bool(st.get("native"))}, "deck": cards}
+    out, ok = None, False
+    if results:
+        r = st.get("result")
+        if r and st["nodes"].get(r, {}).get("state") == "ok":
+            try:
+                out = tlgrun.to_html(res.values[r])
+                ok = True
+            except Exception as err:  # noqa: BLE001
+                out = f"<p>The result could not be shown: {html.escape(str(err))}</p>"
+    return tpl, {"header": f'<h3 class="zl-tlg-title">{html.escape(e["title"])}</h3>', "ok": ok, "output": out}, (st.get("schemas") or {})
+
+
 def canvas_data(datasets: dict, ids=None, results=True, progress=None) -> dict:
     """html_canvas(): every template as blocks, what each block gives
     on the data, its code deck, its result (HTML)."""
-    from .codegen import deck as D
-    from .tlg import run as tlgrun
-
     cat = templates.canvas_catalog()
     if ids:
         pos = {t: k for k, t in enumerate(ids)}
@@ -171,42 +219,20 @@ def canvas_data(datasets: dict, ids=None, results=True, progress=None) -> dict:
     schemas: dict = {}
     tpls, tlg = {}, {}
     for k, e in enumerate(cat):
-        g = dict(templates.graph_of(e["id"]))
-        g.setdefault("template", e["id"])
-        g.setdefault("title", e["title"])
         t0 = time.perf_counter()
-        res = G.run(g, datasets, cache=cache)
-        st = res.status
-        schemas.update(st.get("schemas") or {})
-        nodes = {i: {k2: v for k2, v in s.items() if k2 != "ms"} for i, s in st["nodes"].items()}
-        code = st.get("code") or ""
-        try:
-            deck = D.deck(g, status=st, python=st.get("code_python"))
-            cards = [{k2: c[k2] for k2 in ("id", "sub", "note", "code")} for c in deck["cards"]]
-        except Exception as err:  # noqa: BLE001 - the card says so
-            cards = [{"id": "r1", "sub": "", "note": "", "code": f"# The code could not be written: {err}"}]
-        tpls[e["id"]] = {"graph": g, "implicit": {}, "status": {"nodes": nodes, "result": st.get("result"), "code": code,
-                                                                 "native": bool(st.get("native"))}, "deck": cards}
-        out = None
-        ok = False
-        if results:
-            r = st.get("result")
-            if r and st["nodes"].get(r, {}).get("state") == "ok":
-                try:
-                    out = tlgrun.to_html(res.values[r])
-                    ok = True
-                except Exception as err:  # noqa: BLE001
-                    out = f"<p>The result could not be shown: {html.escape(str(err))}</p>"
-        tlg[e["id"]] = {"header": tlg_header(e["id"], e["title"]), "ok": ok, "output": _output(ok, out, st, results)}
+        tpl, out, sch = one_template(e, datasets, cache, results)
+        schemas.update(sch)
+        tpls[e["id"]] = tpl
+        tlg[e["id"]] = out
         if progress:
             progress(k + 1, len(cat), e["id"], time.perf_counter() - t0)
     labels = registry.registry_client(None)["datasets"] if hasattr(registry, "registry_client") else {}
     return _clean({
-        "tlg": tlg, "codes": lesson_graphs(list(datasets)),
+        "tlg": tlg, "codes": {},
         "datasets": [{"name": n, "label": labels.get(n, n), "rows": int(len(d)), "cols": int(d.shape[1])} for n, d in datasets.items()],
         "schemas": schemas, "templates": tpls,
         "catalog": [{"id": c["id"], "title": c["title"], "type": c["type"], "topic": c["topic"], "note": "", "legacy": None,
-                     "url": None, "packages": [], **({"icon": c["icon"]} if c.get("icon") else {})} for c in cat],
+                     "url": None, "packages": []} for c in cat],
     })
 
 
@@ -256,9 +282,8 @@ def html_column(x, digits=None, label=None) -> dict:
         if is_int:
             out["i"] = True
     else:
-        # (a list, not Series.map: pandas 3's string columns turn a None back into NaN)
-        s = [None if v is None or v is pd.NA or (isinstance(v, float) and math.isnan(v)) else
-             (("TRUE" if v else "FALSE") if isinstance(v, bool) else str(v)) for v in x.tolist()]
+        s = x.map(lambda v: None if v is None or v is pd.NA or (isinstance(v, float) and math.isnan(v)) else
+                  (("TRUE" if v else "FALSE") if isinstance(v, bool) else str(v)))
         lev = sorted({v for v in s if v is not None}, key=sort_key_str)
         pos = {l: i for i, l in enumerate(lev)}
         out = {"t": "c", "l": lev, "v": [pos[v] if v is not None else -1 for v in s]}
@@ -309,158 +334,83 @@ def _read(p: Path) -> str:
 
 
 def _fonts() -> str:
+    """Zeal's fonts, in the page (data: URLs): Lexend (variable weight) and IBM Plex Mono (400, 500, 600)."""
     out = []
-    fdir = WWW / "fonts"
-    for f in sorted(fdir.glob("*.woff2")):
-        fam = "IBM Plex Mono" if "Plex" in f.name else "Lexend"
-        weight = "100 900" if "Lexend" in f.name else ("700" if "Bold" in f.name else "400")
+    for f in sorted((WWW / "fonts").glob("*.woff2")):
+        if f.name.startswith("lexend"):
+            fam, weight, fmt = "Lexend", "100 900", "woff2-variations"
+        else:
+            fam, weight, fmt = "IBM Plex Mono", (re.search(r"-(\d00)-", f.name) or [None, "400"])[1], "woff2"
         b64 = base64.b64encode(f.read_bytes()).decode()
         out.append(f'@font-face{{font-family:"{fam}";font-style:normal;font-weight:{weight};font-display:swap;'
-                   f'src:url(data:font/woff2;base64,{b64}) format("woff2");}}')
+                   f'src:url(data:font/woff2;base64,{b64}) format("{fmt}");}}')
     return "\n".join(out)
 
 
-def tlg_header(tid: str, title: str) -> str:
-    """An output's header in the TLG Catalog (zeal.pages.tlg_header()); Zeal's own templates: their title."""
-    from . import pages
-    e = pages.entry(tid)
-    if e is not None:
-        return str(pages.tlg_header(e))
-    return f'<header class="tn-tlg-toolbar"><div class="tn-tlg-title-block"><div class="tn-tlg-meta"><span class="tn-tlg-chip tn-tlg-chip-id">{html.escape(tid)}</span></div><h3 class="tn-tlg-title zl-tlg-title">{html.escape(title)}</h3></div><div class="tn-tlg-actions"><button type="button" class="btn btn-primary tn-tlg-action tn-tlg-open" data-bk-open="{html.escape(tid)}">Open in Canvas</button></div></header>'
+TUTORIAL_CODE = re.compile(r"start: \{ code: '((?:[^'\\]|\\.)*)'")
 
 
-def _output(ok: bool, out, st: dict, results: bool):
-    """An output's result as the TLG Catalog shows it (zeal.pages.tlg_output())."""
-    if not results:
-        return None
-    from . import pages
-    if ok:
-        return str(pages.tlg_output(True, out))
-    r = st.get("result")
-    err = (st["nodes"].get(r) or {}).get("error") if r else None
-    return str(pages.tlg_output(False, None, err or (out and re.sub("<[^>]+>", "", out)) or "The output could not be made when this page was built."))
-
-
-LESSON_CODE = re.compile(r"start: \{ code: '((?:[^'\\]|\\.)*)'")
-
-
-def lesson_graphs(names) -> dict:
-    """The R code the tutorial's lessons start from, already as blocks (the
-    page cannot read code into blocks): {code: {graph, implicit}}."""
-    from . import templates
+def tutorial_codes(datasets) -> dict:
+    """The code the Tutorial's lessons start from, already as blocks (reading code into blocks needs the host)."""
     from .r.graph import code_graph
-    src = _read(WWW / "zeal_tutorial.js")
+    text = _read(WWW / "zeal_tutorial.js")
     out = {}
-    for m in LESSON_CODE.finditer(src):
-        code = re.sub(r"\\(.)", r"\1", m.group(1))
-        if code in out:
-            continue
-        try:
-            g = code_graph(code, datasets=list(names))
-        except Exception:  # noqa: BLE001 - a lesson the page starts empty
-            continue
-        if not g.get("error"):
+    for code in dict.fromkeys(re.sub(r"\\(.)", r"\1", c) for c in TUTORIAL_CODE.findall(text)):
+        g = code_graph(code, list(datasets))
+        if g and not g.get("error"):
             out[code] = {"graph": g, "implicit": templates.implicit_deps(g)}
     return out
 
 
-def learn_payload(datasets: dict, ids=None, max_rows: int = 1500) -> dict:
-    """Learn ARD's inspector, for the tables of the TLG Catalog (not the
-    native ones: the page computes those): each output's ARD on the data,
-    computed by zeal.ard (html_learn())."""
-    from . import ard
-    from .tlg import library
-    out = {}
-    for e in library.templates():
-        if e["type"] != "Table" or list(e.get("packages") or []) == ["cards", "gtsummary"]:
-            continue
-        if ids and e["id"] not in ids:
-            continue
-        try:
-            out[e["id"]] = ard.learn_data(e, datasets, max_rows=max_rows, code=False)
-        except Exception as err:  # noqa: BLE001 - said in the inspector
-            out[e["id"]] = {"id": e["id"], "error": str(err)}
-    return _clean({"ards": out, "where": "the study's data, all the patients, when this page was built"})
-
-
-def outputs_payload() -> list:
-    """The outputs written with {cards} (ARD Ready: their tern version)."""
-    from .tlg import library
-    by = {t["id"]: t for t in library.templates()}
-    return [{"id": t["id"], "title": t["title"], "note": t.get("note"), "legacy": t.get("legacy"),
-             "legacy_title": by[t["legacy"]]["title"] if t.get("legacy") in by else None}
-            for t in library.templates() if list(t.get("packages") or []) == ["cards", "gtsummary"]]
-
-
-def board_payload(datasets: dict, rows: int = 30) -> dict:
-    """The pipeline board's configuration (the host's /api/config) and each
-    pipeline template run on the data: every block's status, what it adds
-    and needs, the previews of its tables (the host's /api/run)."""
-    from . import inspect, templates
+def canvas_config(cd: dict) -> dict:
+    """The canvas's configuration (the host's, zeal/host.py canvas_config(), for the page)."""
     reg = registry.registry_client(_td_registry())
-    tpls = templates.templates()
-    runs = {}
-    cache: dict = {}
-    for t in tpls:
-        g = t["graph"]
-        res = G.run(g, datasets, cache=cache)
-        st = res.status
-        previews = {i: inspect.preview(v, rows) for i, v in res.values.items() if hasattr(v, "columns") and hasattr(v, "iloc")}
-        runs[t["id"]] = {"graph": g, "status": {"nodes": {i: {k: v for k, v in x.items() if k != "ms"} for i, x in st["nodes"].items()},
-                                                "result": st.get("result")},
-                         "blocks": inspect.describe(g, res), "previews": previews}
-    adsl = datasets.get("ADSL")
-    return _clean({
-        "registry": reg, "label": "Zeal study (bundled)",
-        "templates": [dict({k: t[k] for k in ("id", "title", "description", "icon", "lanes", "blocks", "stages", "sources", "graph")},
-                           featured=bool(t.get("featured"))) for t in tpls],
-        "datasets": [{"name": k, "label": reg["datasets"].get(k, k), "rows": int(len(v)), "cols": int(v.shape[1])} for k, v in datasets.items()],
-        "study": {"id": "ZEAL-001", "title": "ZEAL-001", "subjects": int(len(adsl)) if adsl is not None else 0, "offline": True},
-        "runs": runs,
-    })
+    return {"registry": reg, "templates": cd["catalog"], "topics": [templates.TOPIC] + sorted({c["topic"] for c in cd["catalog"]} - {templates.TOPIC}),
+            "featured": [t["id"] for t in templates.templates() if t.get("featured")],
+            "tutorial": False, "flow": True, "height": 0.86, "regions": templates.regions(),
+            "pipelines": templates.pipeline_cards(), "featured_outputs": templates.FEATURED_OUTPUTS,
+            "code": {"lang": "Python", "button": "Show code", "placeholder": "a value, e.g. 45 or c(45, 65)"}}
 
 
-def canvas_config(catalog: list) -> dict:
-    reg = registry.registry_client(_td_registry())
-    from . import templates
-    return {"registry": reg, "templates": catalog, "topics": [templates.TOPIC] + sorted({c["topic"] for c in catalog} - {templates.TOPIC}),
-            "featured": [c["id"] for c in catalog if c["id"] in FEATURED], "tutorial": False, "height": 0.86,
-            "code": {"lang": "Python", "button": "Show Python", "placeholder": "a value, e.g. 45 or c(45, 65)"},
-            "regions": templates.regions()}
+def frame(cfg: dict, title: str, label: str = "Zeal study (bundled)", datasets: dict | None = None, generated: str = "") -> str:
+    """The page: the header (zeal/shell.py, as the host's), the canvas (and its Tutorial), the TLG Catalog and
+    the app's pages (zeal/appframe.py), one view at a time."""
+    from . import appframe, shell
+    from .host import TUTORIAL_ICON, catalog_body, skeleton
+    tut_btn = ('<button type="button" class="bk-tutorial-btn" data-bk-view="tutorial" data-bk-page="zl-canvas-page" '
+               'title="Eight short lessons, on a canvas of their own: your canvas stays as it is">'
+               f'<span class="bk-tutorial-ico" aria-hidden="true">{TUTORIAL_ICON}</span><span class="bk-tutorial-label">Tutorial</span>'
+               '<span class="bk-tutorial-sub">8 lessons</span></button>')
+    badge = (f'<span class="zl-offline-badge" title="This page needs no server: what every block gave when it was built ({html.escape(generated)}); '
+             f'Zeal\'s host (python -m zeal serve) runs changed blocks">offline</span>')
+    titles = {t["id"]: t["title"] for t in cfg["templates"]}
+    header = shell.header("offline", None, tools=badge + tut_btn, titles=titles, board=False)
+    canvas = ('<section class="zl-view zl-view-canvas" data-route="canvas" data-value="Canvas">'
+              '<div class="bk-page zl-canvas-page" id="zl-canvas-page" data-view="main">'
+              f'<div class="bk-view" data-view="main">{skeleton(NS, cfg)}</div>'
+              f'<div class="bk-view" data-view="tutorial" hidden>{skeleton("canvas-tutorial-", dict(cfg, tutorial=True))}</div>'
+              "</div></section>")
+    catalog = f'<section class="zl-view zl-view-catalog" data-route="catalog" data-value="TLG Catalog" hidden>{catalog_body(label, mode="offline")}</section>'
+    return (f'{header}<main class="zl-main" id="zl-main"><div class="za-app" id="za-app">{canvas}{catalog}'
+            f'{appframe.panes("offline", datasets=datasets)}</div></main>')
 
 
-# the canvas's first templates: Zeal's pipelines, then the old app's eight
-FEATURED = ("ZEAL_STUDY", "ZEAL_ADSL", "ZEAL_ADAE", "AET01", "AET02", "DMT01", "DMT01_ARD", "AET02_ARD", "AEL02", "LBT01", "KMG01")
+JS = ["zeal_highlight.js", "zeal_engine.js", "zeal_shell.js", "zeal_tools.js", "zeal_pages.js", "zeal_standin.js", "zeal_tutorial.js",
+      "zeal_editor.js", "zeal_app.js", "zeal_catalog.js"]
+CSS = ["zeal_tokens.css", "zeal_shell.css", "zeal_base.css", "zeal_highlight.css", "zeal_editor.css", "zeal_canvas.css", "zeal_app.css"]
 
 
-def canvas_html(cfg: dict) -> str:
-    """The canvas page: the canvas, and the Tutorial's canvas (its eight lessons)."""
-    from .host import skeleton
-    return ('<div class="bk-page zl-canvas-page" id="zl-canvas-page" data-view="main">'
-            f'<div class="bk-view" data-view="main">{skeleton(NS, cfg)}</div>'
-            f'<div class="bk-view" data-view="tutorial" hidden>{skeleton("zt-", dict(cfg, tutorial=True))}</div></div>')
-
-
-def frame(cfg: dict, title: str, data_label: str = "") -> str:
-    from . import frame as F
-    logo = _read(WWW / "zeal_logo.svg").replace("<svg ", '<svg class="zl-logo" ', 1)
-    return F.frame("offline", data_label=data_label, logo=logo, canvas_html=canvas_html(cfg),
-                   board_html='<div id="zl-board" class="zl-board-app"></div>')
-
-
-STYLES = ["zeal_tokens.css", "zeal_shell.css", "zeal_base.css", "zeal_highlight.css", "zeal_editor.css", "zeal_canvas.css",
-          "zeal_board.css", "zeal_app.css"]
-SCRIPTS = ["zeal_highlight.js", "zeal_engine.js", "zeal_standin.js", "zeal_nav.js", "zeal_offline.js", "zeal_tutorial.js",
-           "zeal_editor.js", "zeal_board.js", "zeal_pages.js", "zeal_app.js", "zeal_tlg.js", "zeal_ui.js"]
-
-
-def assets(cfg: dict, title: str, data_label: str = "") -> dict:
-    css = "\n".join(_read(WWW / f) for f in STYLES)
+def assets(cfg: dict, title: str, label: str = "Zeal study (bundled)", datasets: dict | None = None, generated: str = "", index=None,
+           study: dict | None = None) -> dict:
+    css = "\n".join(_read(WWW / f) for f in CSS)
     # the page's styles: no web fonts to fetch (they are in the page, as data: URLs)
     css = re.sub(r"@import url\([^)]*\);?", "", css)
     css = re.sub(r"@font-face\s*\{[^}]*url\('fonts/[^}]*\}", "", css)
-    js = [_read(WWW / f) for f in SCRIPTS] + [BOOT]
-    return {"frame": frame(cfg, title, data_label), "css": css, "js": js}
+    from . import shell
+    boot = {"icons": json.loads(_read(WWW / "zeal_icons.json"))["icons"], "config": {"study": study}, "index": index or [],
+            "page": None, "route": "canvas", "offline": True}
+    js = [_read(WWW / f) for f in JS] + [BOOT]
+    return {"frame": frame(cfg, title, label, datasets, generated), "css": css, "js": js, "boot": boot}
 
 
 def study_sources(datasets: dict, ids) -> list:
@@ -472,54 +422,62 @@ def study_sources(datasets: dict, ids) -> list:
         st = studies.study_settings(sid)  # an unknown study is said here
         r = studies.study_apply({"datasets": {k: v for k, v in datasets.items() if k.startswith("AD")}, "meta": {}}, st)
         d = {k: r["datasets"][k] for k in ("ADSL", "ADAE", "ADTTE") if k in r["datasets"]}
-        src = html_source(d, sid, f'{r["meta"]["study"]["title"]} ({r["meta"]["study"]["study_id"]})',
-                          f'{r["meta"]["study"]["area"]} \u00b7 {r["meta"]["study"]["phase"]}', extra=False)
+        src = html_source(d, sid, r["meta"]["study"]["title"], r["meta"]["study"]["disease"], extra=False)
         src["study"] = {k: r["meta"]["study"][k] for k in ("id", "title", "study_id", "area", "disease", "phase", "design",
                                                             "drug", "arms", "reference_arm", "focus_arm", "n", "showcase")}
         out.append(src)
     return out
 
 
-def build(file="index.html", datasets=None, ids=None, results=True, title="Zeal", progress=None, studies=(), learn=True) -> Path:
-    """Write the page; returns its path."""
+def build(file=None, datasets=None, ids=None, results=True, title="Zeal", progress=None, studies="all", learn=True) -> Path:
+    """Write the page (default: index.html at the project's root); returns its path. studies: the sample
+    studies it carries as data sources too ("all", or ids); learn: every table's ARD for Learn ARD."""
+    from . import appframe, shell
+    from . import studies as zst
+    from .paths import ZEAL
     if datasets is None:
         from .tlg import data
         from . import fixtures
         from .paths import FIXTURES
         datasets = dict(fixtures.read_sdtm(FIXTURES), **data.study())
+    if studies == "all":
+        studies = list(zst.studies())
+    label = "Zeal study (bundled)"
+    generated = dt.datetime.now().strftime("%Y-%m-%d %H:%M")
     cd = canvas_data(datasets, ids, results, progress)
-    cfg = canvas_config(cd["catalog"])
-    from . import frame as F
-    main = source(datasets)
-    payload = {"version": VERSION, "generated": dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
-               "sources": [main] + study_sources(datasets, studies), "outputs": outputs_payload(),
-               "modules": F.app_tree("offline"), "filters": {"global": ["SEX", "AGE"], "safety": {"SAFFL": "Y"}},
-               "canvas": cd, "learn": learn_payload(datasets, ids) if learn else {"ards": {}, "where": ""},
-               "board": board_payload(datasets), "icons": json.loads(_read(WWW / "zeal_icons.json"))}
-    label = f'{main["label"]} \u00b7 {main["n"]:,} subjects'
-    fill = {"VERSION": VERSION, "TITLE": html.escape(title), "FONTS": _fonts(),
-            "ASSETS": pack(assets(cfg, title, label)), "DATA": pack(payload)}
+    cd["codes"] = tutorial_codes(datasets)
+    cfg = canvas_config(cd)
+    adams = {k: v for k, v in datasets.items() if k.startswith("AD")}
+    ards = appframe.learn_all(adams) if learn else {}
+    app = appframe.payload(adams, label, studies, ards, where="the study's data (" + label + "), all the patients, when this page was built")
+    payload = dict(app, version=VERSION, generated=generated, canvas=cd)
+    adsl = adams.get("ADSL")
+    study = {"title": str(adsl["STUDYID"].iloc[0]) if adsl is not None and "STUDYID" in adsl else "Zeal", "subjects": int(len(adsl)) if adsl is not None else 0}
+    index = shell.index("offline", None, cd["catalog"])
+    fav = "data:image/svg+xml;base64," + base64.b64encode((WWW / "zeal_mark.svg").read_bytes()).decode()
+    fill = {"VERSION": VERSION, "TITLE": html.escape(title), "FONTS": _fonts(), "FAVICON": fav, "HEAD": shell.HEAD_SCRIPT,
+            "ASSETS": pack(assets(cfg, title, label, adams, generated, index, study)), "DATA": pack(payload)}
     out = TEMPLATE
     for k, v in fill.items():
         out = out.replace("{{" + k + "}}", v)
-    p = Path(file)
-    p.parent.mkdir(parents=True, exist_ok=True)
+    p = Path(file) if file else ZEAL / "index.html"
     p.write_text(out, encoding="utf-8")
     return p
 
 
 def _td_registry():
-    from .registry import registry_base
-    return registry_base()
+    from . import r_build
+    return r_build.registry()
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="python -m zeal offline", description="Zeal in one HTML file, for use offline")
-    ap.add_argument("file", nargs="?", default="index.html", help="the page to write (default: index.html)")
+    ap.add_argument("file", nargs="?", default=None, help="the page (default: index.html at the project's root)")
     ap.add_argument("--templates", default="", help="comma-separated template ids (default: all)")
     ap.add_argument("--no-results", action="store_true", help="without the templates' tables and graphs")
     ap.add_argument("--title", default="Zeal")
-    ap.add_argument("--studies", default="all", help="the sample studies carried as data sources too: 'all' (default), 'none', or ids (oncology,cardiology)")
+    ap.add_argument("--studies", default="all", help="sample studies to carry as data sources too (default all; e.g. oncology,cardiology; none)")
+    ap.add_argument("--no-learn", action="store_true", help="without every table's ARD (Learn ARD computes the four {cards} outputs only)")
     a = ap.parse_args(argv)
     ids = [x.strip() for x in a.templates.split(",") if x.strip()] or None
     t0 = time.perf_counter()
@@ -527,47 +485,9 @@ def main(argv=None):
     def prog(k, n, tid, s):
         print(f"\r{k}/{n} {tid:<24} {s:5.2f}s", end="", flush=True)
 
-    p = build(a.file, ids=ids, results=not a.no_results, title=a.title, progress=prog, studies=_studies(a.studies))
+    sts = "all" if a.studies.strip() == "all" else [] if a.studies.strip() in ("", "none") else [x.strip() for x in a.studies.split(",") if x.strip()]
+    p = build(a.file, ids=ids, results=not a.no_results, title=a.title, progress=prog, studies=sts, learn=not a.no_learn)
     print(f"\n{p} ({p.stat().st_size / 1e6:.1f} MB) in {time.perf_counter() - t0:.0f} s")
-
-
-def _studies(arg: str) -> list:
-    from . import studies as zst
-    arg = (arg or "").strip()
-    if arg == "all":
-        return list(zst.studies())
-    if arg in ("", "none"):
-        return []
-    return [x.strip() for x in arg.split(",") if x.strip()]
-
-
-def sources_hash() -> str:
-    """What the page is made of: Zeal's code, its scripts and styles, its
-    library, the fixtures. The page is written again when any of them changes."""
-    import hashlib
-    from .paths import FIXTURES, LIBRARY, PACKAGE
-    h = hashlib.sha256()
-    files = sorted([*PACKAGE.rglob("*.py"), *WWW.glob("*.js"), *WWW.glob("*.css"), *WWW.glob("*.json"), *WWW.glob("*.svg"),
-                    *LIBRARY.glob("*.json"), *FIXTURES.glob("*")])
-    for f in files:
-        if "__pycache__" in f.parts or not f.is_file():
-            continue
-        h.update(str(f.relative_to(ZEAL)).encode())
-        h.update(f.read_bytes())
-    return h.hexdigest()[:16]
-
-
-def build_if_needed(file, progress=None) -> tuple:
-    """(path, written): the whole app in one file (every template, the six
-    studies), written only when its sources changed since it was last written."""
-    p = Path(file)
-    mark = p.with_name(p.name + ".sources")
-    now = sources_hash()
-    if p.is_file() and mark.is_file() and mark.read_text().strip() == now:
-        return p, False
-    build(p, progress=progress, studies=_studies("all"))
-    mark.write_text(now + "\n")
-    return p, True
 
 
 def offline_state(st: dict) -> dict:

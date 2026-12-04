@@ -4,5 +4,4 @@ test-results/
 playwright-report/
 __pycache__/
 .pytest_cache/
-.venv/
-*.egg-info/
+.coverage*

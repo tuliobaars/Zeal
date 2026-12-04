@@ -6,7 +6,7 @@ import math
 import pandas as pd
 import pytest
 
-from zeal import graph, pipelines, qc, gen4
+from zeal import graph, pipelines, qc, r_build
 from zeal.paths import FIXTURES
 
 T = pd.Timestamp
@@ -98,40 +98,40 @@ def test_window_argument(sdtm, adsl):
 
 # ---- Gen 4's contracts for ADAE ------------------------------------------------------------
 
-pytestmark_g4 = pytest.mark.gen4_contract
+pytestmark_r = pytest.mark.r_contract
 
 
-@pytest.mark.gen4_contract
+@pytest.mark.r_contract
 def test_adam_contract_adae(adae):
-    need = gen4.adam_contract()["ADAE"]
+    need = r_build.adam_contract()["ADAE"]
     assert [c for c in need if c not in adae.columns] == []
 
 
-@pytest.mark.gen4_contract
+@pytest.mark.r_contract
 def test_engine_and_page_columns(adae):
-    for cols in (gen4.engine_columns("ADAE"), gen4.html_source_columns()["ADAE"]):
+    for cols in (r_build.engine_columns("ADAE"), r_build.html_source_columns()["ADAE"]):
         assert [c for c in cols if c not in adae.columns] == []
 
 
-@pytest.mark.gen4_contract
+@pytest.mark.r_contract
 def test_template_adae_columns(adae):
-    used = gen4.template_columns("ADAE")
+    used = r_build.template_columns("ADAE")
     missing = sorted(c for c in used if c not in adae.columns)
     # TRT02A: the second period's treatment, of crossover studies (AEL02_ED); this study has one period
     assert missing == ["TRT02A"]
     assert len(used) == 30
 
 
-@pytest.mark.gen4_contract
+@pytest.mark.r_contract
 def test_app_adae_schema(adae):
     """The app's ADAE (47 columns): all but its preprocessing helpers (TMP_*)."""
-    app = [c["n"] for c in gen4.app_schema("ADAE")]
+    app = [c["n"] for c in r_build.app_schema("ADAE")]
     assert len(app) == 47
     missing = [c for c in app if c not in adae.columns]
     assert missing == ["TMP_SMQ01", "TMP_SMQ02", "TMP_CQ01"]
 
 
-@pytest.mark.gen4_contract
+@pytest.mark.r_contract
 def test_flags_are_text_y_like_the_apps(adae):
     # Gen 4's AE tables filter ANL01FL == "Y" and SAFFL == "Y"
     assert set(adae["ANL01FL"].dropna()) == {"Y"}

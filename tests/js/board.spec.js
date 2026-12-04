@@ -43,7 +43,7 @@ async function drag(page, from, to) {
 test("canvas templates: the gallery, featured first", async ({ page }) => {
   await fresh(page);
   const ids = await page.locator(".zb-welcome .zb-tpl").evaluateAll((x) => x.map((e) => e.getAttribute("data-template")));
-  expect(ids).toEqual(["ZEAL_STUDY", "ZEAL_ADSL", "ZEAL_ADAE", "ZEAL_ADSL_65", "ZEAL_BLANK_ADSL", "ZEAL_BLANK_ADAE"]);
+  expect(ids).toEqual(["ZEAL_STUDY", "ZEAL_ADSL", "ZEAL_ADAE", "ZEAL_ADSL_65", "ZEAL_ADSL_SCREENED", "ZEAL_ADAE_ONTRT", "ZEAL_BLANK_ADSL", "ZEAL_BLANK_ADAE"]);
   await expect(page.locator(".zb-welcome .zb-tpl").first().locator(".zb-mm")).toHaveCount(8);
   await page.screenshot({ path: path.join(shots, "board-welcome.png") });
 });

@@ -254,10 +254,7 @@ html.bk-has-full { overflow: hidden; }
   touch-action: none;
 }
 .bk-pal-template { cursor: pointer; }
-/* alternating rows: the eye follows a row across (blocks and templates alike) */
-.bk-pal-sec > .bk-pal-item:nth-child(odd) { background: color-mix(in srgb, var(--zl-accent) 9%, var(--zl-panel-2)); }
-html[data-zl-theme="dark"] .bk-pal-sec > .bk-pal-item:nth-child(odd) { background: color-mix(in srgb, var(--zl-accent) 7%, var(--zl-panel)); }
-.bk-pal-item:hover, .bk-pal-item:focus-visible, .bk-pal-sec > .bk-pal-item:nth-child(odd):hover { background: var(--bk-panel); border-color: var(--bk-line); outline: none; }
+.bk-pal-item:hover, .bk-pal-item:focus-visible { background: var(--bk-panel); border-color: var(--bk-line); outline: none; }
 .bk-pal-item:active { cursor: grabbing; }
 .bk-pal-ico {
   flex: none;
@@ -719,25 +716,6 @@ html[data-zl-theme="dark"] .bk-badge-result { color: var(--zl-violet-300); backg
 .bk-wire-pending { stroke: var(--bk-accent); stroke-width: 2.5; stroke-dasharray: 6 5; }
 .bk-wire-label rect { fill: var(--bk-panel); stroke: var(--bk-line-strong); stroke-width: 1; }
 /* what a wire carries (its role): colour, dash, arrowhead, label */
-/* what a wire carries, by colour (the Lines legend): Zeal's palette */
-:root {
-  --bk-role-rows: var(--zl-teal-600);
-  --bk-role-denom: var(--zl-violet-700);
-  --bk-role-layout: var(--zl-violet-500);
-  --bk-role-merge: var(--zl-mint-600);
-  --bk-role-source: var(--zl-teal-800);
-  --bk-role-model: var(--zl-crimson-600);
-  --bk-role-output: var(--zl-mint-700);
-}
-html[data-zl-theme="dark"] {
-  --bk-role-rows: var(--zl-teal-400);
-  --bk-role-denom: var(--zl-violet-400);
-  --bk-role-layout: var(--zl-violet-300);
-  --bk-role-merge: var(--zl-mint-400);
-  --bk-role-source: var(--zl-teal-200);
-  --bk-role-model: var(--zl-crimson-400);
-  --bk-role-output: var(--zl-mint-300);
-}
 .bk-wires .bk-role-rows, .bk-wire-legend .bk-role-rows { --bk-wc: var(--bk-role-rows); }
 .bk-wires .bk-role-denom, .bk-wire-legend .bk-role-denom { --bk-wc: var(--bk-role-denom); }
 .bk-wires .bk-role-layout, .bk-wire-legend .bk-role-layout { --bk-wc: var(--bk-role-layout); }
@@ -746,7 +724,7 @@ html[data-zl-theme="dark"] {
 .bk-wires .bk-role-model, .bk-wire-legend .bk-role-model { --bk-wc: var(--bk-role-model); }
 .bk-wires .bk-role-output, .bk-wire-legend .bk-role-output { --bk-wc: var(--bk-role-output); }
 .bk-wires .bk-role-value, .bk-wire-legend .bk-role-value { --bk-wc: var(--bk-ink-4); }
-.bk-wire[class*="bk-role-"]:not(.bk-wire-implicit) { stroke: color-mix(in srgb, var(--bk-wc, var(--bk-ink-4)) 80%, var(--bk-line-strong)); }
+.bk-wire[class*="bk-role-"]:not(.bk-wire-implicit) { stroke: color-mix(in srgb, var(--bk-wc) 80%, var(--bk-line-strong)); }
 .bk-wire.bk-role-rows { stroke-width: 2.6; }
 .bk-wire.bk-role-denom { stroke-dasharray: 9 4; stroke-width: 2.2; }
 .bk-wire.bk-role-layout { stroke-dasharray: 2 0; stroke-width: 2; }

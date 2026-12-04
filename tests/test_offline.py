@@ -8,7 +8,7 @@ import pandas as pd
 import pytest
 
 from zeal.paths import WWW
-from zeal import offline, gen4
+from zeal import offline, r_build
 
 
 def decode(col):
@@ -24,7 +24,7 @@ def decode(col):
 def test_html_column_encodes_as_r_did(ds):
     """R's html_column() output (Gen 4's index.html), decoded and
     encoded again by the Python port: the same JSON, levels in R's order."""
-    src = gen4.payload()["sources"][0]
+    src = r_build.payload()["sources"][0]
     for name, col in src[ds]["cols"].items():
         again = offline.html_column(decode(col), label=col.get("label"))
         assert again == col, name
@@ -39,7 +39,7 @@ def test_the_columns_are_the_engines():
     for ds, cols in lists:
         used = [c.strip().strip('"') for c in cols.split(",") if c.strip().strip('"') != "USUBJID_"]
         assert set(used) <= set(offline.COLUMNS[ds]), ds
-    src = gen4.payload()["sources"][0]
+    src = r_build.payload()["sources"][0]
     for ds in ("ADSL", "ADAE", "ADTTE"):
         assert set(src[ds]["cols"]) == set(offline.COLUMNS[ds]), ds
 

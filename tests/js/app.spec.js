@@ -1,159 +1,168 @@
 // SPDX-License-Identifier: MIT
-// Zeal's app frame (zeal/frame.py): the top bar (views, Modules by class of
-// output, Learn, Report, command bar, Tutorial, data, light / dark) and the
-// pages behind it (Gen 4's offline page, ported): offline, in one HTML file,
-// and on the host (/app).
+// The header every page has (the Modules menu, the views, Learn, the Jump bar,
+// the light / dark switch) and the app's pages on the host (/app): Learn ARD,
+// Why ARD, the Visualizations, the exploratory and TLG modules, the report
+// (zeal/shell.py, zeal/appframe.py, www/zeal_shell.js, zeal_app.js, zeal_pages.js).
 const { test, expect } = require("@playwright/test");
-const { execFileSync } = require("child_process");
-const fs = require("fs");
 const path = require("path");
 const { ZEAL } = require("./harness");
 
-const page_ = path.join(ZEAL, "build", "zeal-offline-app.html");
-const SHOTS = path.join(ZEAL, "build", "screens");
-
-test.beforeAll(() => {
-  fs.mkdirSync(SHOTS, { recursive: true });
-  execFileSync("python3", ["-m", "zeal", "offline", page_, "--templates", "ZEAL_STUDY,ZEAL_ADSL,AET01,AET02,KMG01,DMT01,DMT01_ARD,AET01_ARD,AET02_ARD",
-    "--studies", "oncology,cardiology"], { cwd: ZEAL, stdio: "ignore" });
-});
-
-async function open(page) {
+test("the Modules menu: classes, then their items; an item opens the canvas with its template's blocks", async ({ page }) => {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("file://" + page_);
-  await page.waitForFunction(() => window.ZealPage && window.ZealPage.state && window.ZealPage.state.source, null, { timeout: 30000 });
-  await page.waitForFunction(() => window.zealCanvas && window.zealCanvas.apps["canvas-main-"], null, { timeout: 30000 });
-  return errors;
-}
-async function modules(page, group) {
-  await page.click('[data-zl-menu="modules"] .zl-menu-toggle');
-  await page.hover(`.zl-mega-group[data-group="${group}"] .zl-mega-head`);
-  await expect(page.locator(`.zl-mega-group[data-group="${group}"] .zl-fly`)).toBeVisible();
-}
-
-test("offline: the top bar, the Modules menu by class of output, a template opened on the canvas with its wires", async ({ page }) => {
-  const errors = await open(page);
-  const top = page.locator(".zl-header");
-  for (const t of ["Pipeline board", "Canvas", "TLG Catalog", "Modules", "Learn", "Report", "Tutorial", "Dark"]) await expect(top).toContainText(t);
-  // the header's items line up (one row, centred on the bar)
-  const mids = await page.locator(".zl-header .zl-navlink, .zl-header-right > *").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return r.y + r.height / 2; }));
-  expect(Math.max(...mids) - Math.min(...mids)).toBeLessThan(3);
-  await modules(page, "adverse-events");
-  await page.screenshot({ path: path.join(SHOTS, "app-modules-menu.png") });
-  await page.locator('.zl-mega-group[data-group="adverse-events"] [data-bk-open="AET02"]').click();
-  await expect(page.locator("#za-m-canvas")).toBeVisible();
-  await expect(page.locator("#canvas-main-app .bk-block.bk-state-ok").first()).toBeVisible({ timeout: 30000 });
-  // the wires are drawn (a colour, not none)
-  const strokes = await page.locator("#canvas-main-app path.bk-wire").evaluateAll((els) => els.map((e) => getComputedStyle(e).stroke));
-  expect(strokes.length).toBeGreaterThan(2);
-  expect(strokes.every((s) => s !== "none")).toBe(true);
-  // the Lines legend opens
-  await page.locator("#canvas-main-app .bk-wire-legend summary").click();
-  await expect(page.locator("#canvas-main-app .bk-wire-legend")).toHaveAttribute("open", "");
-  // sections: Data, Layout & analyses, Output
-  await expect(page.locator("#canvas-main-app .bk-section")).toHaveCount(3);
-  // the code deck: two lines per tab, Python among them
-  await page.locator('#canvas-main-app .bk-panel-tab[data-pane="code"]').click();
-  const bars = page.locator("#canvas-main-app .bk-deck-bar");
-  await expect(bars).toHaveCount(4);
-  await expect(bars.nth(3)).toContainText("Python");
-  expect(await bars.nth(0).locator(".bk-deck-bar-label").evaluate((el) => getComputedStyle(el).flexDirection)).toBe("column");
-  await page.screenshot({ path: path.join(SHOTS, "app-canvas-aet02.png") });
+  await page.goto("/catalog");
+  await page.locator(".zl-menu-modules > .zl-nav-btn").click();
+  const mega = page.locator(".zl-mega");
+  await expect(mega).toBeVisible();
+  const classes = await page.locator(".zl-mm-class b").allTextContents();
+  for (const c of ["Demographics", "Adverse Events", "Labs", "Efficacy", "Exploratory", "Visualizations", "ADaM Pipelines"]) expect(classes).toContain(c);
+  await page.locator('.zl-mm-class[data-mm="adverse-events"]').hover();
+  await expect(page.locator('.zl-mm-panel[data-mm="adverse-events"]')).toBeVisible();
+  await expect(page.locator('.zl-mm-panel[data-mm="demographics"]')).toBeHidden();
+  await page.screenshot({ path: path.join(ZEAL, "build", "screens", "header-modules.png") });
+  await page.locator('.zl-mm-panel[data-mm="adverse-events"] .zl-mm-link', { hasText: "AE Summary" }).click();
+  await expect(page).toHaveURL(/\/canvas\?template=AET01/);
+  await page.waitForFunction(() => window.zealCanvas && window.zealCanvas.apps["zc-"] && window.zealCanvas.apps["zc-"].g.template === "AET01", null, { timeout: 30000 });
+  await expect(page.locator("#zc-result table.zeal-rtable")).toBeVisible({ timeout: 60000 });
   expect(errors).toEqual([]);
 });
 
-test("offline: the TLG Catalog, Learn ARD, Why ARD, the Visualizations, a classic module, an exploratory one", async ({ page }) => {
-  const errors = await open(page);
-  await page.click('[data-nav="catalog"]');
-  await page.locator('.tn-tlg-item[data-value="AET02"]').click();
-  await expect(page.locator("#tlg-output table.zeal-rtable")).toBeVisible();
-  await expect(page.locator("#tlg-header")).toContainText("ARD Ready");
-  await page.screenshot({ path: path.join(SHOTS, "app-catalog.png") });
-  // Learn ARD: the inspector's rows, read back
-  await page.click('[data-zl-menu="learn"] .zl-menu-toggle');
-  await page.click('[data-za-go="#za-m-learn-ard"]');
-  await expect(page.locator(".tn-learn-body table tbody tr").first()).toBeVisible({ timeout: 20000 });
-  await page.locator(".tn-learn-body table tbody tr").first().click();
-  await expect(page.locator(".tn-learn-anatomy-out")).toContainText("For ");
-  await page.locator('.tn-learn-tab[data-learn-tab="code"]').click();
-  await expect(page.locator(".tn-learn-code")).toHaveCount(3); // tern, cards, Python
-  await page.screenshot({ path: path.join(SHOTS, "app-learn-ard.png") });
-  await page.click('[data-zl-menu="learn"] .zl-menu-toggle');
-  await page.click('[data-za-go="#za-m-why-ard"]');
-  await expect(page.locator(".tn-story-title").first()).toContainText("Your tables are data.");
-  // the Visualizations: Kaplan-Meier curves
-  await modules(page, "data");
-  await page.locator('.zl-mega-group[data-group="data"] [data-za-go="#za-m-visualizations"]').click();
-  await expect(page.locator(".tn-viz-view svg").first()).toBeVisible();
-  // a classic module: AE Summary, on the safety population, with its way to the canvas
-  await modules(page, "adverse-events");
-  await page.locator('.zl-mega-group[data-group="adverse-events"] .zl-fly-alt').first().click();
-  await expect(page.locator("#za-m-safety-analysis-adverse-events-ae-summary .tn-bridge")).toContainText("The new way");
-  await expect(page.locator("#za-m-safety-analysis-adverse-events-ae-summary .za-table")).toBeVisible();
-  await expect(page.locator("#za-m-safety-analysis-adverse-events-ae-summary .za-side")).toContainText("SAFFL");
-  // an exploratory module, its code in Python
-  await modules(page, "exploratory");
-  await page.locator('[data-za-go="#za-m-exploratory-analysis-distribution"]').click();
-  await expect(page.locator("#za-m-exploratory-analysis-distribution .za-mod svg.tn-chart")).toBeVisible();
-  await page.locator('#za-m-exploratory-analysis-distribution [data-za-act="code"]').click();
-  await expect(page.locator(".modal.show pre")).toContainText("import matplotlib.pyplot as plt");
-  await page.locator(".modal.show .btn-close").click();
-  // Add to Report, then the Report
-  await page.locator('#za-m-exploratory-analysis-distribution [data-za-act="report"]').click();
-  await page.click('[data-zl-menu="report"] .zl-menu-toggle');
-  await page.click('[data-za-go="#za-m-report"]');
-  await expect(page.locator(".za-report-card")).toHaveCount(1);
-  expect(errors).toEqual([]);
-});
-
-test("offline: the board runs its templates from the page, the Tutorial, the data, the command bar, light and dark", async ({ page }) => {
-  const errors = await open(page);
-  await modules(page, "adam");
-  await page.locator('[data-zb-open="ZEAL_ADSL"]').click();
-  await expect(page.locator("#za-m-pipeline-board")).toBeVisible();
-  await expect(page.locator(".zb-lane-ds").first()).toHaveText("ADSL", { timeout: 20000 });
-  await expect(page.locator(".zb-top")).toContainText("unchanged");
-  await page.screenshot({ path: path.join(SHOTS, "app-board.png") });
-  // the Tutorial: its lessons on the canvas page
-  await page.locator(".zl-header .zl-tutorial-btn").click();
-  await expect(page.locator('#zl-canvas-page .bk-view[data-view="tutorial"]')).toBeVisible();
-  await expect(page.locator(".zl-header .zl-tutorial-btn")).toContainText("Back to my canvas");
-  // the data: the sample studies carried by the page
-  await page.locator(".zl-status").click();
-  await expect(page.locator(".modal.show .za-source")).toHaveCount(3);
-  await page.locator(".modal.show .za-source", { hasText: "HORIZON-Lung" }).click();
-  await expect(page.locator(".zl-status .tn-status-source")).toContainText("HORIZON-Lung");
-  // the command bar
-  await page.keyboard.press("Control+k");
-  await expect(page.locator(".tn-overlay:not([hidden])")).toHaveCount(1);
-  await page.keyboard.press("Escape");
-  // light / dark, from the top bar
-  await page.locator("#zl-theme").click();
-  await expect(page.locator("html")).toHaveAttribute("data-zl-theme", "dark");
-  await expect(page.locator("#zl-theme .zl-theme-label")).toHaveText("Light");
-  await page.screenshot({ path: path.join(SHOTS, "app-dark.png") });
-  await page.locator("#zl-theme").click();
-  await expect(page.locator("html")).toHaveAttribute("data-zl-theme", "light");
-  expect(errors).toEqual([]);
-});
-
-test("the host's /app: the same pages on the host's data (its outputs and ARDs computed in Python)", async ({ page }) => {
-  const errors = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("/app#/tlg-catalog");
-  await page.waitForFunction(() => window.ZealPage && window.ZealPage.state && window.ZealPage.state.source, null, { timeout: 60000 });
-  await page.locator('.tn-tlg-item[data-value="AET02"]').click();
-  await expect(page.locator("#tlg-output table.zeal-rtable")).toBeVisible({ timeout: 60000 });
+test("the Jump bar (Ctrl+K) finds an output and opens it; the switch turns the pages dark", async ({ page }) => {
   await page.goto("/app#/learn-ard");
-  await page.waitForFunction(() => window.ZealPage && window.ZealPage.state && window.ZealPage.state.source, null, { timeout: 60000 });
+  await page.waitForFunction(() => document.documentElement.classList.contains("za-ready"));
+  await page.keyboard.press("Control+k");
+  await page.locator("#zl-jumpbox input").fill("kaplan meier plot");
+  await expect(page.locator("#zl-jumpbox .zl-jump-item").first()).toContainText("Kaplan Meier Plot");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/template=KMG01/);
+  const sw = page.locator("#zl-theme");
+  await expect(sw).toHaveAttribute("role", "switch");
+  const before = await page.locator("html").getAttribute("data-zl-theme");
+  await sw.click();
+  await expect(page.locator("html")).not.toHaveAttribute("data-zl-theme", before);
+  await expect(sw).toHaveAttribute("aria-checked", before === "dark" ? "false" : "true");
+  await sw.click();
+});
+
+test("Learn ARD on the host: the inspector reads a table's ARD, computed by the host", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/app#/learn-ard");
+  await expect(page.locator("#za-m-learn-ard")).toBeVisible();
+  await expect(page.locator(".tn-learn-kpi").first()).toBeVisible();
+  // the four {cards} outputs are computed in the page; a tern table, by the host (/api/app/learn)
+  await expect(page.locator(".tn-learn-body")).toContainText("statistics", { timeout: 30000 });
   await page.locator(".tn-learn-select").selectOption("AET02");
-  await expect(page.locator(".tn-learn-body table tbody tr").first()).toBeVisible({ timeout: 60000 });
-  // the top bar of every page: its Modules open the canvas on a template
-  await page.goto("/");
-  await modules(page, "efficacy");
-  await page.locator('.zl-mega-group[data-group="efficacy"] a.zl-fly-main').first().click();
-  await page.waitForURL(/\/canvas\?template=KMG01/);
-  await expect(page.locator("#zc-app .bk-block").first()).toBeVisible({ timeout: 60000 });
+  await expect(page.locator(".tn-learn-body")).toContainText("statistics", { timeout: 60000 });
+  await expect(page.locator(".tn-learn-body table tbody tr").first()).toBeVisible();
+  await page.locator(".tn-learn-body table tbody tr").first().click();
+  await expect(page.locator(".tn-learn-anatomy-out")).not.toContainText("Click a row");
+  await page.screenshot({ path: path.join(ZEAL, "build", "screens", "app-learn-ard.png") });
   expect(errors).toEqual([]);
+});
+
+test("the Visualizations and an exploratory module, drawn in the page with the sidebar's filters", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/app#/visualizations");
+  await expect(page.locator("#za-m-visualizations .tn-viz-pill")).toHaveCount(6, { timeout: 30000 });
+  await expect(page.locator("#za-m-visualizations svg.tn-chart").first()).toBeVisible();
+  await page.goto("/app#/m/distribution");
+  const pane = page.locator('section[data-route="m/distribution"]');
+  await expect(pane.locator(".za-encoding")).toBeVisible({ timeout: 30000 });
+  await expect(pane.locator(".za-side-count")).toContainText("of");
+  const n0 = await pane.locator(".za-side-count b").first().textContent();
+  await pane.locator(".za-filter-level input").first().uncheck();
+  await expect(pane.locator(".za-side-count b").first()).not.toHaveText(n0);
+  await pane.locator(".za-filter-level input").first().check();
+  // a TLG module's page: its table, and its way to the canvas
+  await page.goto("/app#/m/ae-summary");
+  const ae = page.locator('section[data-route="m/ae-summary"]');
+  await expect(ae.locator(".za-bridge [data-bk-open]")).toBeVisible({ timeout: 30000 });
+  await expect(ae.locator(".za-filter-fixed")).toContainText("SAFFL");
+  await expect(ae.locator(".za-arm-table")).toBeVisible();
+  await page.screenshot({ path: path.join(ZEAL, "build", "screens", "app-ae-summary.png") });
+  // Add to report, then its preview
+  await ae.locator('[data-za-act="report"]').click();
+  await expect(page.locator(".zl-report-n")).toHaveText("1");
+  await page.goto("/app#/report");
+  await expect(page.locator(".za-report-card")).toHaveCount(1);
+  await page.locator(".za-report-bar button", { hasText: "Reset" }).click();
+  await expect(page.locator(".za-report-card")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("Why ARD: the story, with the study's numbers", async ({ page }) => {
+  await page.goto("/app#/why-ard");
+  await expect(page.locator(".tn-story-title").first()).toContainText("Your tables are data.");
+  await expect(page.locator(".tn-story-stat")).toHaveCount(4);
+  await expect(page.locator(".tn-sl-table")).toContainText("A: Drug X");
+});
+
+test("the palette's lists: rows in alternating shades; the lines' legend opens", async ({ page }) => {
+  await page.goto("/canvas");
+  await page.waitForFunction(() => window.zealCanvas && window.zealCanvas.apps["zc-"]);
+  const bg = await page.locator("#zc-app .bk-pal-sec").first().locator(".bk-pal-item").evaluateAll((els) => els.slice(0, 2).map((e) => getComputedStyle(e).backgroundColor));
+  expect(bg[0]).not.toEqual(bg[1]);
+  await page.locator("#zc-app .bk-wire-legend summary").click();
+  await expect(page.locator("#zc-app .bk-wire-legend")).toHaveAttribute("open", "");
+});
+
+test("every page of the app draws on the host's data, without an error", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/app#/learn-ard");
+  await page.waitForFunction(() => document.documentElement.classList.contains("za-ready"), null, { timeout: 60000 });
+  const routes = await page.evaluate(() => [...document.querySelectorAll(".za-pane[data-route]")].map((x) => x.getAttribute("data-route")));
+  expect(routes.length).toBeGreaterThan(40);
+  for (const r of routes) {
+    await page.evaluate((x) => window.Zeal.go(x), r);
+    const pane = page.locator(`.za-pane[data-route="${r}"]`);
+    await expect(pane).toBeVisible();
+    if (r.startsWith("m/")) await expect(pane.locator(".za-mod > *").first()).toBeVisible({ timeout: 30000 });
+    await expect(pane.locator(".bk-message")).toHaveCount(0);
+  }
+  expect(errors).toEqual([]);
+});
+
+test("the canvas's result goes into the report; the report's preview shows it", async ({ page }) => {
+  await page.goto("/canvas");
+  await page.evaluate(() => localStorage.removeItem("zeal:report"));
+  await page.reload();
+  await page.waitForFunction(() => window.zealCanvas && window.zealCanvas.apps["zc-"]);
+  await page.evaluate(() => window.zealCanvas.apps["zc-"].loadTemplate("DMT01"));
+  await expect(page.locator("#zc-result table.zeal-rtable")).toBeVisible({ timeout: 60000 });
+  await page.locator("#zc-app .bk-btn-report").click();
+  await expect(page.locator(".zl-report-n")).toHaveText("1");
+  await page.goto("/app#/report");
+  await expect(page.locator(".za-report-card")).toHaveCount(1);
+  await expect(page.locator(".za-report-card header b")).toContainText("DMT01");
+  await expect(page.locator(".za-report-card table").first()).toBeVisible();
+  await page.locator(".za-report-bar button", { hasText: "Reset" }).click();
+  await expect(page.locator(".zl-report-n")).toBeHidden();
+});
+
+test("the tools over graphs and tables: expand, download, pin", async ({ page }) => {
+  await page.goto("/app#/visualizations");
+  const chart = page.locator("#za-m-visualizations .tn-viz-view svg.tn-chart").first();
+  await expect(chart).toBeVisible({ timeout: 30000 });
+  await chart.hover();
+  const bar = page.locator(".zt-hover");
+  await expect(bar).toBeVisible();
+  await bar.locator('[data-t="pin"]').click();
+  await expect(page.locator(".zt-tray .zt-pin")).toHaveCount(1);
+  const [svg] = await Promise.all([page.waitForEvent("download"), (async () => { await chart.hover(); await bar.locator('[data-t="svg"]').click(); })()]);
+  expect(svg.suggestedFilename()).toMatch(/\.svg$/);
+  await chart.hover();
+  await bar.locator('[data-t="expand"]').click();
+  await expect(page.locator("dialog.zt-viewer")).toBeVisible();
+  await page.keyboard.press("Escape");
+  // a table: CSV, and a second pin to compare
+  await page.goto("/app#/m/ae-summary");
+  const table = page.locator('section[data-route="m/ae-summary"] table.za-arm-table');
+  await expect(table).toBeVisible({ timeout: 30000 });
+  await table.hover();
+  await expect(bar.locator('[data-t="csv"]')).toBeVisible();
+  const [csv] = await Promise.all([page.waitForEvent("download"), bar.locator('[data-t="csv"]').click()]);
+  expect(csv.suggestedFilename()).toMatch(/\.csv$/);
 });

@@ -17,8 +17,8 @@ def _load(name):
 
 
 def registry() -> dict:
-    """The canvas's blocks (zeal.registry.registry_base()): blocks, categories, datasets."""
-    return _load("blocks.json")
+    """r_registry_client(): blocks, categories, datasets."""
+    return _load("r_registry.json")
 
 
 def registry_by_fn() -> dict:

@@ -54,6 +54,7 @@ import base64
 import hashlib
 import html as _html
 import json
+import logging
 import mimetypes
 import threading
 import time
@@ -65,13 +66,13 @@ from urllib.parse import urlparse
 
 import pandas as pd
 
-from . import fixtures, graph, inspect, options, pipeline, pipelines, gen4, registry, templates
+from . import fixtures, graph, inspect, options, pipeline, pipelines, r_build, registry, templates
 from .paths import FIXTURES, WWW, ZEAL
 
 MAX_BODY = 4 << 20
 KEEP_DATA = 6  # the data of this many ?data= keys are kept in memory
 MAX_UPLOAD = 256 << 20  # the study's ADaM files (base64 in JSON)
-from . import __version__ as VERSION  # noqa: E402
+VERSION = "0.6.0"
 
 
 class LRU(OrderedDict):
@@ -100,7 +101,7 @@ class LRU(OrderedDict):
 
 @functools.lru_cache(maxsize=1)
 def _registry():
-    return registry.registry_client(gen4.registry())
+    return registry.registry_client(r_build.registry())
 
 
 def _sdtm_of(config: dict, sdtm_dir: Path) -> dict:
@@ -256,73 +257,43 @@ class Zeal:
                 f'<div class="zeal-df"><table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>{more}</div>')
         return {"ns": ns, "id": "ard", "html": html, "rows": int(len(flat))}
 
+    # ---- the app's pages (zeal/appframe.py): their data, a table's ARD, a TLG output -------------------
+    def app_data(self) -> dict:
+        """The data the app's pages are drawn from (the study's data sources, column by column)."""
+        if getattr(self, "_app_data", None) is None:
+            from . import appframe, templates as tpl
+            p = appframe.payload(self.adams, self.app.label, where="the study's data (" + self.app.label + "), all the patients")
+            p["canvas"] = {"catalog": [{"id": c["id"], "title": c["title"], "type": c["type"], "topic": c["topic"]} for c in tpl.canvas_catalog()]}
+            self._app_data = p
+        return self._app_data
+
+    def learn(self, tid: str) -> dict:
+        """Learn ARD's inspector: a table's ARD on the study's data."""
+        from . import appframe
+        key = ("learn", tid)
+        hit = self.cache.get(key)
+        if hit is None:
+            hit = self.cache[key] = dict(appframe.learn_data(tid, self.adams), where="the study's data (" + self.app.label + "), all the patients")
+        return hit
+
+    def tlg(self, tid: str) -> dict:
+        """A TLG output on the study's data: its code deck and its result (HTML)."""
+        from . import offline, templates as tpl
+        key = ("tlg", tid)
+        hit = self.cache.get(key)
+        if hit is None:
+            e = next((c for c in tpl.canvas_catalog() if c["id"] == tid), None)
+            if e is None:
+                raise KeyError(tid)
+            entry, out, _ = offline.one_template(e, self.datasets, {}, True)
+            hit = self.cache[key] = dict(out, deck=entry["deck"], where=self.app.label)
+        return hit
+
     def config(self):
         return {"version": VERSION, "registry": self.registry, "templates": [
             {k: t[k] for k in ("id", "title", "description", "icon", "lanes", "blocks", "stages", "sources", "graph")}
-            | {"featured": bool(t.get("featured"))} for t in self.templates],
+            | {"featured": bool(t.get("featured"))} for t in self.templates if t.get("board", True)],
             "datasets": self.dataset_list(), "study": self.study}
-
-    # ---- the app's pages (/app): their data, an output, an ARD ------------------------------------
-
-    def app_data(self) -> dict:
-        """What /app's pages read (the offline page's payload, for this host's data)."""
-        from . import frame as F
-        from . import offline
-        if "appdata" not in self.__dict__:
-            src = offline.html_source({k: v for k, v in self.adams.items()}, "host", self.app.label, "The study's ADaMs", extra=True) \
-                if "ADAE" in self.adams else None
-            self.__dict__["appdata"] = offline._clean({
-                "version": VERSION, "generated": time.strftime("%Y-%m-%d %H:%M"), "host": True,
-                "sources": [src] if src else [], "outputs": offline.outputs_payload(), "modules": F.app_tree("host"),
-                "filters": {"global": ["SEX", "AGE"], "safety": {"SAFFL": "Y"}},
-                "canvas": {"tlg": {}, "templates": {}, "datasets": self.dataset_list(), "schemas": {}, "codes": {},
-                           "catalog": [{"id": t["id"], "title": t["title"], "type": t["type"], "topic": t["topic"]} for t in templates.canvas_catalog()]},
-                "learn": {"ards": {}, "where": f"{self.app.label}, all the patients (computed by Zeal's host)"}})
-        return self.__dict__["appdata"]
-
-    def tlg_page(self, tid: str) -> dict:
-        """An output of the TLG Catalog on this host's data: its header, its result, its code deck."""
-        from . import offline
-        from . import pages as Pg
-        from .codegen import deck as D
-        from .tlg import run as tlgrun
-        g = templates.graph_of(tid)
-        if g is None:
-            raise KeyError(tid)
-        g = dict(g, template=tid)
-        res = graph.run(g, self.datasets, cache=self.cache, data_version=self.data_version)
-        st = res.status
-        r = st.get("result")
-        ok = bool(r and st["nodes"].get(r, {}).get("state") == "ok")
-        out, err = None, None
-        if ok:
-            try:
-                out = tlgrun.to_html(res.values[r])
-            except Exception as e:  # noqa: BLE001 - said on the page
-                ok, err = False, f"The result could not be shown: {e}"
-        else:
-            err = (st["nodes"].get(r) or {}).get("error") if r else "This output makes no result."
-        try:
-            cards = [{k: c[k] for k in ("id", "sub", "note", "code")} for c in D.deck(g, status=st, python=st.get("code_python"))["cards"]]
-        except Exception as e:  # noqa: BLE001
-            cards = [{"id": "r1", "sub": "", "note": "", "code": f"# The code could not be written: {e}"}]
-        e = Pg.entry(tid)
-        return {"id": tid, "header": offline.tlg_header(tid, (e or {}).get("title") or g.get("title") or tid), "ok": ok,
-                "output": str(Pg.tlg_output(ok, out, err)), "deck": cards, "code": st.get("code") or ""}
-
-    def learn(self, tid: str) -> dict:
-        """Learn ARD's inspector for one output, on this host's data (zeal.ard.learn_data())."""
-        from . import ard, offline
-        from . import pages as Pg
-        e = Pg.entry(tid)
-        if e is None:
-            raise KeyError(tid)
-        out = ard.learn_data(e, self.datasets, max_rows=5000)
-        try:
-            out["code"]["py"] = next((c["code"] for c in self.tlg_page(tid)["deck"] if c["id"] == "python"), "")
-        except Exception:  # noqa: BLE001 - without its Python
-            pass
-        return offline._clean(out)
 
     def run(self, g: dict, rev: int = 0, preview=(), rows: int = 50):
         _check_graph(g)
@@ -423,24 +394,25 @@ def color_mode() -> str:
     return m
 
 
-def _page(title: str, body: str, scripts: list[str], styles: list[str], boot: dict, key: str | None = None, tools: str = "",
-          cmd: bool = False, footer: bool = False) -> str:
-    """A page of the host: the top bar (zeal.frame.header(): the views, Modules,
-    Learn, Report, the study, Data, light / dark), the page, its scripts."""
-    from . import frame as F
-    from . import pages as Pg
-    from .tags import Raw
+_TITLES: dict = {}
+
+
+def _titles() -> dict:
+    """Every template's title, by id (the Modules menu's and the Jump bar's)."""
+    if not _TITLES:
+        _TITLES.update({t["id"]: t["title"] for t in templates.canvas_catalog()})
+    return _TITLES
+
+
+def _page(title: str, body: str, scripts: list[str], styles: list[str], boot: dict, key: str | None = None, tools: str = "") -> str:
+    from . import shell
     css = "\n".join(f'<link rel="stylesheet" href="{h}">' for h in styles)
     js = "\n".join(f'<script src="{h}"></script>' for h in scripts)
-    logo = (WWW / "zeal_logo.svg").read_text().replace('<svg ', '<svg class="zl-logo" ', 1)
-    boot = dict(boot, data=key)
+    cat = [{"id": k, "title": v, "topic": t["topic"]} for t in templates.canvas_catalog() for k, v in [(t["id"], t["title"])]]
+    boot = dict(boot, data=key, index=shell.index("host", key, cat))
     boot_json = json.dumps(boot).replace("<", "\\u003c")
     mode = color_mode()
-    right = [Raw(tools), Raw('<span class="zl-study" id="zl-study" title="The study the pages run on"></span>'),
-             Raw('<button type="button" class="zl-btn zl-data-btn" id="zl-data-btn" title="The data: a sample study, the bundled or a fresh '
-                 'synthetic study, your study\'s ADaM files">Data</button>')]
-    head = F.header("host", key, logo=logo, right=right, cmd=cmd)
-    foot = str(Pg.footer()) if footer else ""
+    header = shell.header("host", key, tools=tools, titles=_titles())
     return f"""<!DOCTYPE html>
 <html lang="en" data-zl-theme="{mode}" data-bs-theme="{mode}">
 <head>
@@ -448,40 +420,20 @@ def _page(title: str, body: str, scripts: list[str], styles: list[str], boot: di
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title} · Zeal</title>
 <link rel="icon" type="image/svg+xml" href="/static/zeal/zeal_mark.svg">
-<script>
-  // the theme before the page paints (no flash)
-  (function () {{ try {{ var t = localStorage.getItem("zeal:theme"); if (t) {{ document.documentElement.setAttribute("data-zl-theme", t); document.documentElement.setAttribute("data-bs-theme", t); }} }} catch (e) {{}} }})();
-</script>
+{shell.HEAD_SCRIPT}
 <link rel="stylesheet" href="/static/zeal/zeal_tokens.css">
 <link rel="stylesheet" href="/static/zeal/zeal_shell.css">
-<link rel="stylesheet" href="/static/zeal/zeal_base.css">
-<link rel="stylesheet" href="/static/zeal/zeal_app.css">
 {css}
 </head>
 <body class="zl-body">
-{head}
+{header}
 <main class="zl-main" id="zl-main">{body}</main>
-{foot}
 <script id="zl-boot" type="application/json">{boot_json}</script>
-<script src="/static/zeal/zeal_nav.js"></script>
 <script src="/static/zeal/zeal_shell.js"></script>
+<script src="/static/zeal/zeal_tools.js"></script>
 {js}
 </body>
 </html>"""
-
-
-def app_page(z: "Zeal") -> str:
-    """/app: the pages of the frame that are not pages of their own (the TLG
-    Catalog's outputs, Learn ARD, Why ARD, the Visualizations, the data, the
-    classic modules, the report), on this host's data (/api/appdata,
-    /api/tlg, /api/learn)."""
-    from . import frame as F
-    body = str(F.panes("host"))
-    idx = json.dumps(F.index("host")).replace("</", "<\\/")
-    body = f'<script type="application/json" id="tn-index">{idx}</script><div class="za-main">{body}</div>'
-    return _page("App", body, ["/static/zeal/zeal_highlight.js", "/static/zeal/zeal_engine.js", "/static/zeal/zeal_pages.js",
-                               "/static/zeal/zeal_app.js", "/static/zeal/zeal_tlg.js", "/static/zeal/zeal_ui.js", "/static/zeal/zeal_apphost.js"],
-                 ["/static/zeal/zeal_highlight.css"], {"page": "app"}, z.key, cmd=True, footer=True)
 
 
 def board_page(z: "Zeal | None" = None) -> str:
@@ -515,9 +467,9 @@ def canvas_config(z: "Zeal") -> dict:
     from . import options as zopt
     ts = templates.canvas_catalog()
     return {"registry": z.registry, "templates": ts, "topics": [templates.TOPIC] + sorted({t["topic"] for t in ts} - {templates.TOPIC}),
-            "featured": [t["id"] for t in z.templates if t.get("featured")], "tutorial": False, "height": zopt.canvas_height(),
+            "featured": [t["id"] for t in z.templates if t.get("featured")], "tutorial": False, "flow": True, "height": zopt.canvas_height(),
             "code": {"lang": "Python", "button": "Show Python", "placeholder": "a value, e.g. 45 or c(45, 65)"},
-            "regions": templates.regions()}
+            "regions": templates.regions(), "pipelines": templates.pipeline_cards(), "featured_outputs": templates.FEATURED_OUTPUTS}
 
 
 TUTORIAL_ICON = ('<svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" '
@@ -543,19 +495,21 @@ def canvas_page(z: "Zeal", tutorial: bool = True) -> str:
                  {"page": "canvas", "ns": "zc-"}, z.key, tools=btn)
 
 
-def catalog_page(z: "Zeal") -> str:
-    """The app's modules: the TLG Catalog (every template, by topic) and the
-    classic safety and efficacy analyses (each a template, with the
-    population it starts on); each opens on the canvas."""
+def catalog_body(label: str, filters=None, modules=None, key: str | None = None, mode: str = "host") -> str:
+    """The TLG Catalog: the classic analyses (each a template, with the population it starts on) and every
+    output, by topic; each opens on the canvas (host: /canvas?template=; offline: the page's canvas)."""
     from . import app as zapp
+    from . import shell
     from .tlg import library as tlib
     esc = _html.escape
-    a = z.app
     cat = templates.canvas_catalog()
     by_id = {t["id"]: t for t in cat}
+    open_ = lambda tid: shell.link("canvas?template=" + tid, mode, key)  # noqa: E731
 
-    def population(label):
-        sl = a.filters.of(label)
+    def population(lbl):
+        if filters is None:
+            return ""
+        sl = filters.of(lbl)
         sel = [f"{x.varname} = {', '.join(x.selected)}" for x in sl if x.selected]
         return ('<span class="zl-pop" title="The population this analysis starts on">'
                 + esc(" · ".join(sel) if sel else "all subjects") + "</span>")
@@ -564,15 +518,17 @@ def catalog_page(z: "Zeal") -> str:
         if m.kind != "tlg":
             return ""
         t = by_id.get(m.tlg, {})
-        href = "/canvas" + _q(z.key, template=m.tlg)
-        return (f'<li class="zl-mod" data-mod="{esc(m.id)}" data-tlg="{esc(m.tlg)}"><a href="{esc(href)}">'
+        return (f'<li class="zl-mod" data-mod="{esc(m.id)}" data-tlg="{esc(m.tlg)}"><a href="{esc(open_(m.tlg))}">'
                 f'<b>{esc(m.label)}</b><span class="zl-tid">{esc(m.tlg)}</span></a>'
                 f'<small>{esc(t.get("title", ""))}</small>{population(m.label)}</li>')
 
     def group(g, depth=2):
         kids = "".join(group(c, depth + 1) if isinstance(c, zapp.Group) else leaf(c) for c in g.children)
         return f'<li class="zl-grp"><h{depth}>{esc(g.label)}</h{depth}><ul>{kids}</ul></li>'
-    classic = "".join(group(c) for c in a.modules.children if isinstance(c, zapp.Group))
+    if modules is None:
+        modules = zapp.modules()
+        filters = zapp.filters(modules) if filters is None else filters
+    classic = "".join(group(c) for c in modules.children if isinstance(c, zapp.Group))
     from . import ard as zard
     chips = {t["id"]: zard.chip(zard.coverage(t)) + zard.ready_badge(t) for t in tlib.templates() if t["type"] == "Table"}
     topics: dict = {tp: [] for tp in [templates.TOPIC] + tlib.topics()}  # Zeal's, then the catalog's order
@@ -582,15 +538,36 @@ def catalog_page(z: "Zeal") -> str:
     tlg = "".join(
         f'<section class="zl-topic"><h3>{esc(tp)} <small>{len(ts)}</small></h3><ul>' + "".join(
             f'<li data-tlg="{esc(t["id"])}" data-search="{esc((t["id"] + " " + t["title"]).lower())}">'
-            f'<a href="{esc("/canvas" + _q(z.key, template=t["id"]))}"><span class="zl-tid">{esc(t["id"])}</span> {esc(t["title"])}</a>'
+            f'<a href="{esc(open_(t["id"]))}"><span class="zl-tid">{esc(t["id"])}</span> {esc(t["title"])}</a>'
             f'{chips.get(t["id"], "")}</li>'
             for t in ts) + "</ul></section>" for tp, ts in topics.items())
-    body = (f'<div class="zl-catalog" id="zl-catalog"><div class="zl-catalog-head"><h1>TLG Catalog</h1>'
-            f'<p>{len(cat)} outputs on <b>{esc(a.label)}</b>. Each opens on the free canvas as blocks you can change; its code in Python, R and SAS.</p>'
+    return (f'<div class="zl-catalog" id="zl-catalog"><div class="zl-catalog-head"><h1>TLG Catalog</h1>'
+            f'<p>{len(cat)} outputs on <b>{esc(label)}</b>. Each opens on the canvas as blocks you can change; its code in Python, R and SAS.</p>'
             '<input type="search" class="zl-input" id="zl-catalog-q" placeholder="Find an output: AET02, adverse events, Kaplan\u2026" aria-label="Find an output"></div>'
             f'<div class="zl-catalog-cols"><nav class="zl-classic" aria-label="The classic analyses"><ul>{classic}</ul></nav>'
             f'<div class="zl-tlg" aria-label="Every output, by topic">{tlg}</div></div></div>')
+
+
+def catalog_page(z: "Zeal") -> str:
+    """The app's modules: the TLG Catalog (every template, by topic) and the
+    classic safety and efficacy analyses (each a template, with the
+    population it starts on); each opens on the canvas."""
+    a = z.app
+    body = catalog_body(a.label, a.filters, a.modules, z.key, "host")
     return _page("TLG Catalog", body, ["/static/zeal/zeal_catalog.js"], [], {"page": "catalog"}, z.key)
+
+
+def app_page(z: "Zeal") -> str:
+    """The app's pages drawn in the browser (zeal/appframe.py): Learn ARD, Why ARD, the Visualizations, the
+    Data Table, the Variable Browser, the exploratory modules, each TLG module's page, the report. Their data:
+    /api/app/data; a table's ARD (Learn ARD): /api/app/learn; a TLG output's code and result: /api/app/tlg."""
+    from . import appframe
+    body = f'<div class="za-app" id="za-app">{appframe.panes("host", datasets=z.adams)}</div>'
+    return _page("Zeal", body,
+                 ["/static/zeal/zeal_highlight.js", "/static/zeal/zeal_engine.js", "/static/zeal/zeal_pages.js", "/static/zeal/zeal_app.js",
+                  "/static/zeal/zeal_apphost.js"],
+                 ["/static/zeal/zeal_base.css", "/static/zeal/zeal_highlight.css", "/static/zeal/zeal_canvas.css", "/static/zeal/zeal_app.css"],
+                 {"page": "app", "route": "learn-ard"}, z.key)
 
 
 # ---- the host: the app's own data, and those pages chose ------------------------------------------------
@@ -678,6 +655,13 @@ def make_handler(H: "Host | Zeal"):
 
         def _send(self, status, body: bytes, ctype: str, extra=None):
             self._status = status
+            extra = dict(extra or {})
+            # large answers (the app's data, pages) compressed when the browser takes it
+            if len(body) > 65536 and "gzip" in (self.headers.get("Accept-Encoding") or "") and "Content-Encoding" not in extra:
+                import gzip
+                body = gzip.compress(body, 5)
+                extra["Content-Encoding"] = "gzip"
+                extra["Vary"] = "Accept-Encoding"
             self.send_response(status)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
@@ -711,9 +695,87 @@ def make_handler(H: "Host | Zeal"):
             key = (parse_qs(urlparse(self.path).query).get("data") or [None])[0]
             return H.zeal(key)[0]
 
+        # ---- the team: sessions, access, roles (zeal/accounts.py, zeal/team.py) ----
+        def _store(self):
+            from . import accounts
+            return accounts.store()
+
+        def _token(self):
+            from http.cookies import CookieError, SimpleCookie
+            from . import accounts
+            c = SimpleCookie()
+            try:
+                c.load(self.headers.get("Cookie") or "")
+            except CookieError:
+                return None
+            m = c.get(accounts.COOKIE)
+            return m.value if m else None
+
+        def _user(self):
+            from . import accounts
+            if not hasattr(self, "_u"):
+                self._u = accounts.session_user(self._store(), self._token())
+            return self._u
+
+        def _redirect(self, where: str, extra=None):
+            self._send(302, b"", "text/plain; charset=utf-8", dict({"Location": where}, **(extra or {})))
+
+        def _gate(self, path: str) -> bool:
+            """Answered already (a redirect to /login, 401) when the page needs a session it does not have."""
+            from urllib.parse import quote
+            from . import accounts
+            s = self._store()
+            if not accounts.needs_session(s, path):
+                return False
+            u = self._user()
+            if u is None:
+                if path.startswith("/api/") or path.startswith("/shiny/"):
+                    self._json({"error": "Log in first.", "login": "/login"}, 401)
+                else:
+                    self._redirect("/login?next=" + quote(self.path, safe="/?=&"))
+                return True
+            if u["must_change"] and path.startswith(("/api/tracker", "/api/dashboard", "/api/admin", "/api/data")):
+                self._json({"error": "Choose your own password first (a temporary one opens nothing else).", "account": "/account?first=1"}, 403)
+                return True
+            if u["must_change"] and not path.startswith(("/api/", "/shiny/")) and path not in ("/account", "/logout"):
+                self._redirect("/account?first=1")
+                return True
+            return False
+
+        def _team(self, method: str, path: str, body=None) -> bool:
+            """The team's pages and API; True when answered."""
+            from urllib.parse import parse_qs
+            from . import accounts, team
+            u = urlparse(self.path)
+            q = {k: v[0] for k, v in parse_qs(u.query).items()}
+            s = self._store()
+            if method == "GET" and path in team.PAGES:
+                st, html_, hdrs = team.page(path, q, self._user(), s, q.get("data"))
+                self._send(st, html_.encode(), "text/html; charset=utf-8", hdrs)
+                return True
+            if method == "GET" and path == "/logout":
+                accounts.logout(s, self._token())
+                self._redirect("/login", {"Set-Cookie": team.clear_cookie()})
+                return True
+            if not team.is_team_api(path):
+                return False
+            if method == "POST" and self.headers.get("X-Zeal") != "1":
+                self._json({"error": "This request needs the header X-Zeal: 1 (Zeal's pages send it)."}, 403)
+                return True
+            st, ans, hdrs = team.api(method, path, q, body or {}, self._user(), s, self.client_address[0], self._token())
+            if isinstance(ans, tuple):
+                self._send(st, ans[0], ans[1], hdrs)
+            else:
+                self._send(st, team.json_body(ans), "application/json; charset=utf-8", hdrs)
+            return True
+
         def do_GET(self):
             u = urlparse(self.path)
             path = u.path
+            if self._gate(path):
+                return
+            if self._team("GET", path):
+                return
             if path in ("/", "/board"):
                 return self._send(200, H.page("board", u.query).encode(), "text/html; charset=utf-8")
             if path == "/canvas":
@@ -722,16 +784,22 @@ def make_handler(H: "Host | Zeal"):
                 return self._send(200, H.page("catalog", u.query).encode(), "text/html; charset=utf-8")
             if path == "/app":
                 return self._send(200, H.page("app", u.query).encode(), "text/html; charset=utf-8")
-            if path == "/api/appdata":
-                return self._json(self._zeal().app_data())
-            if path in ("/api/tlg", "/api/learn"):
+            if path.startswith("/api/app/"):
                 from urllib.parse import parse_qs
-                tid = (parse_qs(u.query).get("id") or [""])[0]
+                q = parse_qs(u.query)
+                z = self._zeal()
                 try:
-                    z = self._zeal()
-                    return self._json(z.tlg_page(tid) if path == "/api/tlg" else z.learn(tid))
-                except KeyError:
-                    return self._json({"error": f"no output {tid}"}, 404)
+                    if path == "/api/app/data":
+                        return self._json(z.app_data())
+                    if path == "/api/app/learn":
+                        return self._json(z.learn((q.get("id") or [""])[0]))
+                    if path == "/api/app/tlg":
+                        return self._json(z.tlg((q.get("id") or [""])[0]))
+                except KeyError as err:
+                    return self._json({"error": f"unknown: {err}"}, 404)
+                except Exception as err:  # noqa: BLE001 - the page says so
+                    logging.getLogger("zeal.host").exception("app data")
+                    return self._json({"error": str(err)}, 500)
             if path == "/api/config":
                 from urllib.parse import parse_qs
                 z, lost = H.zeal((parse_qs(u.query).get("data") or [None])[0])
@@ -747,13 +815,32 @@ def make_handler(H: "Host | Zeal"):
 
         def do_POST(self):
             path = urlparse(self.path).path
-            n = int(self.headers.get("Content-Length") or 0)
-            if n > (MAX_UPLOAD if path in ("/api/data/files", "/api/data/source") else MAX_BODY):
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                n = -1
+            if n < 0:
+                self.close_connection = True
+                return self._json({"error": "a request says its length (Content-Length)"}, 400)
+            if n > (MAX_UPLOAD if path in ("/api/data/files", "/api/data/source", "/api/tracker/import") else MAX_BODY):
+                self.close_connection = True
                 return self._json({"error": "request too large"}, 413)
             try:
                 body = json.loads(self.rfile.read(n) or b"{}")
-            except json.JSONDecodeError:
+            except (ValueError, RecursionError):  # not JSON, not UTF-8, nested beyond reason
                 return self._json({"error": "not JSON"}, 400)
+            if not isinstance(body, dict):
+                return self._json({"error": "a request is a JSON object"}, 400)
+            if self._gate(path):
+                return
+            if self._team("POST", path, body):
+                return
+            # loading other data (the Data dialog) needs a role that may (not a viewer)
+            if path.startswith("/api/data/"):
+                from . import accounts
+                s = self._store()
+                if accounts.count(s) and not accounts.can(self._user(), "data", s):
+                    return self._json({"error": "Your role cannot load other data."}, 403)
             try:
                 z = self._zeal()
                 if path == "/api/run":
@@ -827,7 +914,7 @@ def main(argv=None):
     if a.data_dir:
         options.set(data_dir=a.data_dir)
     httpd = serve(a.host, a.port, a.sdtm)
-    print(f"Zeal {VERSION}: http://{a.host}:{httpd.server_address[1]}/  (board)  /canvas  (canvas)  /catalog  (TLG Catalog)  /app  (the pages)", flush=True)
+    print(f"Zeal {VERSION}: http://{a.host}:{httpd.server_address[1]}/  (pipeline board)  /canvas  /catalog  /app (Learn ARD, Why ARD, Visualizations, modules)", flush=True)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

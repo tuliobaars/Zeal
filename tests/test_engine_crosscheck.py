@@ -16,7 +16,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from zeal import gen4
+from zeal import r_build
 from zeal.paths import WWW
 from zeal.tlg import library
 from zeal.tlg import run as tlgrun
@@ -39,7 +39,7 @@ def decode(col):
 @pytest.fixture(scope="module")
 def r_source():
     """The app's data as R encoded it (Gen 4's index.html), and as data frames."""
-    src = gen4.payload()["sources"][0]
+    src = r_build.payload()["sources"][0]
     adsl = pd.DataFrame({k: decode(c) for k, c in src["ADSL"]["cols"].items()})
     adsl["USUBJID"] = [f"S{i:04d}" for i in range(len(adsl))] if "USUBJID" not in src["ADSL"]["cols"] else adsl["USUBJID"]
     adae = pd.DataFrame({k: decode(c) for k, c in src["ADAE"]["cols"].items()})

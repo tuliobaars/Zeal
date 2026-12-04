@@ -64,9 +64,10 @@ class _Ref:
         self.id = id_
 
 
-def _adsl_stack(g: _Graph, age_cutoffs=45, death_days=30, regions=None):
+def _adsl_stack(g: _Graph, age_cutoffs=45, death_days=30, regions=None, screen_failures=False):
     D = {d: g.dataset(d) for d in ("DM", "SUPPDM", "EX", "DS", "AE", "VS")}
-    x = g.call("adam.adsl_from_dm", D["DM"], note="ADSL: one row per randomised subject, from DM", screen_failures=False)
+    x = g.call("adam.adsl_from_dm", D["DM"], note="ADSL: one row per randomised subject, from DM" if not screen_failures else
+               "ADSL: one row per screened subject (screen failures kept), from DM", screen_failures=bool(screen_failures))
     x = g.call("adam.merge_supp", x, supp=_Ref(D["SUPPDM"]), qnams=["STRATA1", "STRATA2", "BMRKR1", "BMRKR2"], numeric=["BMRKR1"])
     x = g.call("adam.derive_trt_vars", x)
     x = g.call("adam.derive_trt_dates", x, ex=_Ref(D["EX"]))
@@ -96,16 +97,16 @@ def _adae_stack(g: _Graph, adsl_id, window=30, queries=True):
 
 
 def adsl_graph(age_cutoffs=45, death_days=30, regions=None, template="ZEAL_ADSL",
-               title="ADSL: Subject-Level Analysis Dataset, from SDTM") -> dict:
+               title="ADSL: Subject-Level Analysis Dataset, from SDTM", screen_failures=False) -> dict:
     g = _Graph(title, template)
-    return g.graph(_adsl_stack(g, age_cutoffs, death_days, regions))
+    return g.graph(_adsl_stack(g, age_cutoffs, death_days, regions, screen_failures))
 
 
-def adae_graph(window=30, template="ZEAL_ADAE", title="ADAE: Adverse Events Analysis Dataset, from AE and ADSL") -> dict:
+def adae_graph(window=30, template="ZEAL_ADAE", title="ADAE: Adverse Events Analysis Dataset, from AE and ADSL", queries=True) -> dict:
     """ADAE alone: ADSL is a dataset of the runtime (built by the ADSL pipeline)."""
     g = _Graph(title, template)
     adsl = g.dataset("ADSL")
-    return g.graph(_adae_stack(g, adsl, window))
+    return g.graph(_adae_stack(g, adsl, window, queries))
 
 
 def study_graph(age_cutoffs=45, window=30, template="ZEAL_STUDY",
@@ -126,3 +127,37 @@ def blank_graph(dataset="ADSL") -> dict:
     x = g.call("adam.adae_from_ae", g.dataset("AE"))
     x = g.call("adam.merge_adsl", x, adsl=_Ref(g.dataset("ADSL")), vars=list(ADSL_CARRY))
     return g.graph(g.call("adam.finalize", x, var="adae", dataset="ADAE"))
+
+
+def with_output(base: dict, tid: str, template: str, title: str) -> dict:
+    """A pipeline and an output read from what it builds: the TLG Catalog's
+    template `tid`, its ADSL and ADAE the pipeline's (their datasets replaced
+    by the pipeline's Finish blocks); its other datasets (ADTTE, ...) as they
+    are. One canvas from SDTM to the table: the dataflow, left to right."""
+    import copy
+    from .templates import tlg_graph_of
+    g = copy.deepcopy(base)
+    t = copy.deepcopy(tlg_graph_of(tid))
+    fin = {}
+    for n in g["nodes"]:
+        if n.get("fn") == "adam.finalize":
+            fin[next(a["value"].strip('"') for a in n["args"] if a["name"] == "dataset")] = n["id"]
+    idmap = {}
+    for n in t["nodes"]:
+        idmap[n["id"]] = fin[n["dataset"]] if n.get("type") == "dataset" and n.get("dataset") in fin else f"n{len(g['nodes']) + len(idmap) + 1}"
+    k = len(g["nodes"])
+    for n in t["nodes"]:
+        if n.get("type") == "dataset" and n.get("dataset") in fin:
+            continue
+        m = dict(n, id=idmap[n["id"]])
+        k += 1
+        m["order"] = k
+        if m.get("input"):
+            m["input"] = idmap[m["input"]]
+        m["args"] = [dict(a, ref=idmap[a["ref"]]) if a.get("ref") else a for a in m.get("args", [])]
+        g["nodes"].append(m)
+    g["result"] = idmap[t["result"]]
+    pk = lambda p: [p] if isinstance(p, str) else list(p or [])  # noqa: E731 (one package: a string, as R's JSON unboxes it)
+    g["packages"] = sorted(set(pk(g.get("packages"))) | set(pk(t.get("packages"))))
+    g["template"], g["title"], g["type"] = template, title, t.get("type", "Table")
+    return g

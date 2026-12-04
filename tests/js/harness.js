@@ -78,9 +78,39 @@ function load(rel) {
   return m.exports;
 }
 
-// the data of the offline page the R app built (tests/golden/gen4_page.json.gz)
+// the data of the offline page the R app built (tests/golden/r_page.json.gz)
 function rPage() {
-  return JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ZEAL, "tests", "golden", "gen4_page.json.gz"))).toString("utf8"));
+  return JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ZEAL, "tests", "golden", "r_page.json.gz"))).toString("utf8"));
 }
 
-module.exports = { load, ZEAL, WWW, build, html, skeleton, openCanvas, send, read, rPage };
+const WIDTHS = [1024, 1100, 1180, 1240, 1280, 1366, 1440, 1500, 1540, 1600, 1660, 1720, 1800, 1920];
+
+// the header at each width: its items never overlap nor leave the window; the page never scrolls sideways
+async function sweepHeader(page) {
+  const bad = [];
+  for (const w of WIDTHS) {
+    await page.setViewportSize({ width: w, height: 900 });
+    await page.waitForTimeout(50);
+    const o = await page.evaluate(() => {
+      const hd = document.querySelector(".zl-header");
+      const nav = document.querySelector(".zl-nav");
+      const right = document.querySelector(".zl-header-right");
+      const vis = (e) => e.offsetParent !== null && getComputedStyle(e).visibility !== "hidden";
+      const navRight = Math.max(0, ...[...nav.children].filter(vis).map((e) => e.getBoundingClientRect().right));
+      const kids = [...right.children].filter(vis).map((e) => e.getBoundingClientRect());
+      const rightLeft = Math.min(...kids.map((r) => r.left));
+      const rightEnd = Math.max(...kids.map((r) => r.right));
+      // the header's own items: none over another
+      let overlap = 0;
+      for (let i = 1; i < kids.length; i++) if (kids[i].left < kids[i - 1].right - 1) overlap++;
+      return {
+        gap: Math.round(rightLeft - navRight), overlap, out: Math.round(rightEnd - innerWidth),
+        hOverflow: hd.scrollWidth - hd.clientWidth, pageScroll: document.scrollingElement.scrollWidth - innerWidth,
+      };
+    });
+    if (o.gap < 2 || o.overlap || o.out > 0 || o.hOverflow > 0 || o.pageScroll > 1) bad.push(`${w}px: ${JSON.stringify(o)}`);
+  }
+  return bad;
+}
+
+module.exports = { sweepHeader, WIDTHS, load, ZEAL, WWW, build, html, skeleton, openCanvas, send, read, rPage };

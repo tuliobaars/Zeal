@@ -4,7 +4,7 @@ import math
 
 import pytest
 
-from zeal import rlit, gen4
+from zeal import rlit, r_build
 from zeal.rlit import Named, RLiteralError, Sym
 
 
@@ -61,12 +61,12 @@ def test_strings_like_the_canvas():
     assert rlit.strings("paste0(x)") is None
 
 
-@pytest.mark.gen4_contract
+@pytest.mark.r_contract
 def test_how_much_of_the_r_templates_is_literal():
     """Of every argument in Gen 4's 139 templates, the share this reader
     can take without R (the rest is R code: conditions, expressions). Pinned
     so the report's number stays true."""
-    p = gen4.payload()
+    p = r_build.payload()
     total = literal = 0
     for t in p["canvas"]["templates"].values():
         for n in t["graph"]["nodes"]:

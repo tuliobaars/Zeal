@@ -1180,12 +1180,7 @@
     try { saved = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { saved = null; }
     if (saved && saved.nodes && saved.nodes.length) loadGraph(saved);
     else { S.g = { version: 1, packages: [], nodes: [], result: null, template: null, title: null }; render(); }
-    // ?template=ZEAL_ADSL (the top bar's Modules, ADaM pipelines): that pipeline
-    var want = null;
-    try { want = new URLSearchParams(location.search).get("template"); } catch (e) { want = null; }
-    if (want && cfg.templates.some(function (t) { return t.id === want; })) useTemplate(want);
   }
-  window.ZealBoard = { state: S, lanesOf: lanesOf, useTemplate: useTemplate,
-    load: function (g, msg) { if (S.g && S.g.nodes.length) remember(); loadGraph(JSON.parse(JSON.stringify(g)), msg || "Opened: every block in its region."); }, addBlock: addBlock, moveBlock: moveBlock, removeBlock: removeBlock, select: select, R: R };
+  window.ZealBoard = { state: S, lanesOf: lanesOf, useTemplate: useTemplate, addBlock: addBlock, moveBlock: moveBlock, removeBlock: removeBlock, select: select, R: R };
   Z.ready.then(start);
 })();

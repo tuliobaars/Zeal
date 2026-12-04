@@ -3,7 +3,7 @@
 
 Gen 4 describes every block in R (R/blocks_registry.R: ``bk_block()``,
 ``bk_arg()``) and sends the registry to the browser as JSON
-(``registry_client()``: ``{blocks, categories, datasets}``). Zeal
+(``r_registry_client()``: ``{blocks, categories, datasets}``). Zeal
 keeps that JSON exactly (the canvas, zeal_editor.js, reads it unchanged)
 and adds one namespaced key per block, ``zeal``, which the canvas ignores:
 
@@ -33,8 +33,6 @@ Blocks are declared with the ``@block`` decorator on their implementation, so
 metadata and code cannot drift apart.
 """
 from __future__ import annotations
-
-import functools
 
 import inspect
 import json
@@ -195,39 +193,25 @@ def load_json(path: Path) -> Any:
     return json.loads(Path(path).read_text())
 
 
-@functools.lru_cache(maxsize=1)
-def registry_base() -> dict:
-    """The blocks of the TLG canvas (data, prepare, layout, analyze, output,
-    plot, value, code: 68 blocks, their categories and the datasets' labels),
-    as Zeal keeps them: zeal/library/blocks.json (Gen 4's block schema, which
-    the canvas reads unchanged). Zeal's ADaM blocks are added by
-    registry_client()."""
-    from .paths import LIBRARY
-    return load_json(LIBRARY / BASE_FILE)
+def registry_client(r_registry: dict | None = None) -> dict:
+    """The registry for the browser: r_registry_client()'s shape.
 
-
-BASE_FILE = "blocks.json"
-
-
-def registry_client(base: dict | None = None) -> dict:
-    """The registry for the browser: {blocks, categories, datasets, icons, zeal}.
-
-    With ``base`` (the canvas's blocks: registry_base()), Zeal's ADaM
-    blocks are added to them: the canvas then offers both. Without it,
-    Zeal's alone."""
+    With ``r_registry`` (the R registry as the page received it, e.g.
+    read from Gen 4's index.html), Zeal's blocks are added to Gen 4's:
+    the canvas then offers both. Without it, Zeal's alone."""
     zb = [b.spec for b in zeal_blocks().values()]
     datasets = dict(SDTM_LABELS)
     cats = [dict(c, icon=CATEGORY_ICONS[c["id"]]) for c in BASE_CATEGORIES] + list(ZEAL_CATEGORIES)
     blocks = list(zb)
-    if base:
-        taken = {b["fn"] for b in base["blocks"]}
+    if r_registry:
+        taken = {b["fn"] for b in r_registry["blocks"]}
         clash = taken & {b["fn"] for b in zb}
         if clash:
             raise ValueError(f"Zeal blocks clash with Gen 4's: {sorted(clash)}")
-        blocks = list(base["blocks"]) + blocks
-        datasets = {**base.get("datasets", {}), **datasets}
-        have = {c["id"] for c in base.get("categories", [])}
+        blocks = list(r_registry["blocks"]) + blocks
+        datasets = {**r_registry.get("datasets", {}), **datasets}
+        have = {c["id"] for c in r_registry.get("categories", [])}
         cats = [dict(c, icon=CATEGORY_ICONS.get(c["id"], c.get("icon"))) if c["id"] in CATEGORY_ICONS else c
-                for c in base.get("categories", [])] + [c for c in ZEAL_CATEGORIES if c["id"] not in have]
+                for c in r_registry.get("categories", [])] + [c for c in ZEAL_CATEGORIES if c["id"] not in have]
     return {"blocks": blocks, "categories": cats, "datasets": datasets, "icons": icons(),
             "zeal": {"schema": SCHEMA_VERSION, "blocks": [b["fn"] for b in zb], "stages": STAGES}}

@@ -4,38 +4,26 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "zeal"
-version = "0.5.0"
-description = "Zeal (Gen 5): ADaM pipelines, the TLG Catalog and the block canvas in Python and JavaScript, without R"
-readme = "README.md"
+version = "0.6.0"
+description = "Zeal (Gen 5): ADaM blocks for the canvas, without R"
 requires-python = ">=3.9"
 license = {text = "MIT"}
-# Python 3.9 (macOS Command Line Tools) and later: pip picks the newest release of each that runs on yours
-# (tested: Python 3.9 with pandas 2.2 / numpy 2.0; Python 3.12 with pandas 2.3 / numpy 2.3 and with pandas 3.1 / numpy 2.5)
 dependencies = [
-    "pandas>=2.0,<4",
-    "numpy>=1.24",
-    "scipy>=1.10",
-    "statsmodels>=0.13.5",
-    "matplotlib>=3.6",
-    "jsonschema>=4.17",
+  "pandas>=1.5,<3", "numpy>=1.23,<3", "scipy>=1.9", "statsmodels>=0.13.5", "matplotlib>=3.5",
+  "pyarrow>=10", "openpyxl>=3.0", "jsonschema>=4.17",
+  'pyreadstat>=1.2,<1.3; python_version < "3.10"', 'pyreadstat>=1.2; python_version >= "3.10"',
 ]
 
 [project.optional-dependencies]
-# reading and writing ADaM files: parquet / feather, SAS (xpt, sas7bdat), Excel
-io = ["pyarrow>=12", "pyreadstat>=1.2", "openpyxl>=3.1"]
 test = ["pytest>=7.2"]
-dev = ["zeal[io,test]"]
-
-[project.scripts]
-zeal = "zeal.__main__:main"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
-markers = ["gen4_contract: reads what the Gen 4 build produced (the contracts)"]
+markers = ["r_contract: reads what the R build produced (the contracts)"]
 
-[tool.setuptools.packages.find]
-include = ["zeal*"]
+[tool.setuptools]
+packages = ["zeal"]
 
 [tool.setuptools.package-data]
-zeal = ["specs/*.json", "library/*.json", "library/templates_py/*.py", "library/templates_py/*.json"]
+zeal = ["specs/*.json", "library/*.json", "library/templates_py/*"]

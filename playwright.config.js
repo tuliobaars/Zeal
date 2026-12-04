@@ -6,6 +6,7 @@
 const { defineConfig } = require("@playwright/test");
 
 const PORT = 8791;
+const TEAM_PORT = 8792;
 module.exports = defineConfig({
   testDir: "tests/js",
   testMatch: /.*\.spec\.js/,
@@ -14,11 +15,22 @@ module.exports = defineConfig({
   workers: 1,
   reporter: [["list"], ["json", { outputFile: "build/playwright.json" }]],
   use: { browserName: "chromium", viewport: { width: 1600, height: 1000 }, baseURL: `http://127.0.0.1:${PORT}` },
-  webServer: {
-    command: `python3 -m zeal serve --port ${PORT}`,
-    env: { ZEAL_CACHE_DIR: "build/cache", ZEAL_UPLOAD_DIR: "build/uploads" },
-    url: `http://127.0.0.1:${PORT}/api/health`,
-    reuseExistingServer: false,
-    timeout: 60000,
-  },
+  // two hosts: the app as one person uses it (no account: open), and a team's (accounts, logins, roles:
+  // tests/js/team.spec.js); each with a fresh state directory (its accounts and tracker)
+  webServer: [
+    {
+      command: `python3 -c "import shutil; shutil.rmtree('build/state', ignore_errors=True)" && python3 -m zeal serve --port ${PORT}`,
+      env: { ZEAL_CACHE_DIR: "build/cache", ZEAL_UPLOAD_DIR: "build/uploads", ZEAL_STATE_DIR: "build/state" },
+      url: `http://127.0.0.1:${PORT}/api/health`,
+      reuseExistingServer: false,
+      timeout: 60000,
+    },
+    {
+      command: `python3 -c "import shutil; shutil.rmtree('build/state-team', ignore_errors=True)" && python3 -m zeal serve --port ${TEAM_PORT}`,
+      env: { ZEAL_CACHE_DIR: "build/cache", ZEAL_UPLOAD_DIR: "build/uploads", ZEAL_STATE_DIR: "build/state-team", ZEAL_PBKDF2_ITER: "2000" },
+      url: `http://127.0.0.1:${TEAM_PORT}/api/health`,
+      reuseExistingServer: false,
+      timeout: 60000,
+    },
+  ],
 });

@@ -6,7 +6,7 @@ import copy
 import pandas as pd
 import pytest
 
-from zeal import adam, graph, pipelines, registry, rlit, gen4
+from zeal import adam, graph, pipelines, registry, rlit, r_build
 
 
 def node(g, fn):
@@ -160,13 +160,13 @@ def test_r_templates_run_without_guessing():
         assert not any(s["state"] == "missing" for s in st.values())
 
 
-@pytest.mark.gen4_contract
+@pytest.mark.r_contract
 def test_what_porting_the_catalog_involves():
     """needs_r() over the 139 templates: the blocks Zeal runs with its R
     interpreter (zeal.tlg) rather than as Python ADaM blocks, by function.
     Pinned so the report's table stays true."""
     from collections import Counter
-    p = gen4.payload()["canvas"]["templates"]
+    p = r_build.payload()["canvas"]["templates"]
     fns, kinds, templates = Counter(), Counter(), 0
     for t in p.values():
         todo = graph.needs_r(t["graph"])

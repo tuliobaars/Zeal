@@ -6,22 +6,22 @@ import copy
 
 import pytest
 
-from zeal import registry, schema, gen4
+from zeal import registry, schema, r_build
 
-pytestmark = pytest.mark.gen4_contract
+pytestmark = pytest.mark.r_contract
 
 
 def test_every_r_block_is_a_valid_zeal_block():
     """The block schema's core is Gen 4's: all 68 blocks, as R sends them."""
-    blocks = gen4.registry()["blocks"]
+    blocks = r_build.registry()["blocks"]
     assert len(blocks) == 68
     problems = {b["fn"]: schema.errors("zeal-block", b) for b in blocks}
     assert {k: v for k, v in problems.items() if v} == {}
 
 
 def test_r_registry_and_the_merged_one_are_valid():
-    assert schema.errors("zeal-registry", gen4.registry()) == []
-    merged = registry.registry_client(gen4.registry())
+    assert schema.errors("zeal-registry", r_build.registry()) == []
+    merged = registry.registry_client(r_build.registry())
     assert schema.errors("zeal-registry", merged) == []
     assert len(merged["blocks"]) == 68 + len(registry.zeal_blocks())
 
@@ -32,7 +32,7 @@ def test_zeal_blocks_are_valid():
 
 
 def test_every_r_template_graph_is_valid():
-    tpl = gen4.payload()["canvas"]["templates"]
+    tpl = r_build.payload()["canvas"]["templates"]
     assert len(tpl) == 139
     bad = {k: schema.errors("zeal-graph", t["graph"]) for k, t in tpl.items()}
     assert {k: v for k, v in bad.items() if v} == {}
@@ -40,7 +40,7 @@ def test_every_r_template_graph_is_valid():
 
 def test_every_status_r_computed_is_valid():
     """1,863 block statuses computed by R when the page was built."""
-    p = gen4.payload()["canvas"]
+    p = r_build.payload()["canvas"]
     n = 0
     for k, t in p["templates"].items():
         msg = dict(t["status"], schemas={})

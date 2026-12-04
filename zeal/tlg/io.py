@@ -25,7 +25,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import pandas as pd
-from ..compat import is_text
 
 FORMATS = {".parquet": "parquet", ".pq": "parquet", ".feather": "feather", ".arrow": "feather",
            ".sas7bdat": "sas7bdat", ".xpt": "xpt", ".csv": "csv", ".tsv": "tsv", ".txt": "tsv",
@@ -62,7 +61,7 @@ def _tidy(df: pd.DataFrame, labels: dict | None = None, strip: bool = True) -> p
     out = df.copy()
     for c in out.columns:
         s = out[c]
-        if is_text(s):
+        if s.dtype == object:
             vals = s.dropna()
             if len(vals) and all(isinstance(v, bytes) for v in vals.head(20)):
                 out[c] = s.map(lambda v: v.decode("utf-8", "replace") if isinstance(v, bytes) else v)
@@ -76,7 +75,7 @@ def _tidy(df: pd.DataFrame, labels: dict | None = None, strip: bool = True) -> p
 def _csv_dates(df: pd.DataFrame) -> pd.DataFrame:
     """ADaM dates in text files: columns named *DT / *DTM with ISO values become dates."""
     for c in df.columns:
-        if not re.search(r"(DT|DTM)$", str(c)) or not is_text(df[c]):
+        if not re.search(r"(DT|DTM)$", str(c)) or df[c].dtype != object:
             continue
         vals = df[c].dropna().astype(str)
         if len(vals) and vals.str.match(r"^\d{4}-\d{2}-\d{2}").all():

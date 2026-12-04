@@ -1,23 +1,24 @@
 /*
- * Zeal's pages drawn in the browser, the same on Zeal's host (/app) and in
- * the offline page (zeal/frame.py, zeal/pages.py make their HTML):
+ * Zeal's pages drawn in the browser, the same on the host (/app) and in the
+ * offline page (zeal/appframe.py writes their markup):
  *
  *   Visualizations   Kaplan-Meier curves, adverse events, severity, age,
  *                    disposition, enrolment, from the data coded as the
- *                    page carries them (zeal.offline.html_source()), with
- *                    the filters of the sidebar
+ *                    pages carry them (zeal/offline.py: html_source()),
+ *                    with the filters of the sidebar (www/zeal_app.js).
  *   Learn ARD        the inspector (an ARD row by row: filters, search,
  *                    pages, CSV), a row read back in a sentence, the code
- *                    (tern, {cards} and Zeal's Python side by side),
- *                    practice questions; the cardinal catalog's search. The
- *                    ARD comes from the page's build, or the host (zeal.ard,
- *                    in Python), or the page's engine (zeal_engine.js)
- *   Why ARD          the story's scenes, as you scroll
+ *                    (tern next to cards), practice questions; the
+ *                    cardinal catalog's search. The page gives the ARD: the
+ *                    host computes it (/api/app/learn), the offline page has
+ *                    it from its build, the ARD outputs are computed here.
+ *   Why ARD          the story's scenes, as you scroll.
  *   Charts           small SVG charts (axes, bars, points, lines, boxes),
- *                    also used by the page's own modules (zeal_app.js)
+ *                    also used by the app's own modules (zeal_app.js).
  *
  * No dependencies (the ARD engine, zeal_engine.js, for the curves and the
- * data; the highlighting, zeal_highlight.js, for the code).
+ * data; the highlighting, zeal_highlight.js, for the code). Gen 4: the R
+ * package's pages script (inst/www), renamed and restyled.
  *
  * SPDX-License-Identifier: MIT
  */
@@ -80,8 +81,8 @@
   /* ---- Charts ----------------------------------------------------------------------------- */
 
   var C = {
-    // the arms' colours (zeal_app.css: Zeal's palette), with fallbacks for a page without it
-    arm: function (i) { return "var(--tn-arm-" + (i % 6) + ", " + ["#39909B", "#84579B", "#9B3A43", "#65A987", "#1F6F79", "#B85E63"][i % 6] + ")"; },
+    // the arms' colours (zeal_app.css), with fallbacks for a page without it
+    arm: function (i) { return "var(--tn-arm-" + (i % 6) + ", " + ["#39909B", "#84579B", "#9B3A43", "#4E8C6D", "#05555D", "#AE86C3"][i % 6] + ")"; },
     niceMax: function (x) {
       if (!(x > 0)) return 1;
       var p = Math.pow(10, Math.floor(Math.log10(x)));
@@ -146,7 +147,7 @@
     }
   };
 
-  /* ---- Statistics (the exploratory modules of zeal_app.js; tested against scipy / statsmodels) --------------------- */
+  /* ---- Statistics (the offline page's exploratory modules; tested against R) --------------------- */
 
   function linfit(pts) {
     var n = pts.length;
@@ -587,7 +588,7 @@
   function table(opts) {
     var st = { q: opts.search || "", page: 0, sel: opts.selected === undefined ? -1 : opts.selected };
     var wrap = h("div", { class: "tn-table" });
-    var input = h("input", { type: "search", class: "form-control form-control-sm tn-table-search", placeholder: opts.placeholder || "Search", "aria-label": "Search the rows", value: st.q });
+    var input = h("input", { type: "search", class: "zl-input tn-table-search", placeholder: opts.placeholder || "Search", "aria-label": "Search the rows", value: st.q });
     var count = h("span", { class: "tn-table-count" });
     var body = h("tbody");
     var pager = h("div", { class: "tn-table-pager" });
@@ -635,7 +636,7 @@
     }
     input.addEventListener("input", function () { st.q = input.value; st.page = 0; paint(); });
     wrap.appendChild(h("div", { class: "tn-table-bar" }, [input, count, opts.tools ? h("span", { class: "tn-grow" }) : null].concat(arr(opts.tools))));
-    wrap.appendChild(h("div", { class: "tn-table-scroll" }, [h("table", { class: "table table-sm tn-zebra tn-table-grid" + (opts.onRow ? " tn-table-pick" : "") }, [
+    wrap.appendChild(h("div", { class: "tn-table-scroll" }, [h("table", { class: "za-table tn-zebra tn-table-grid" + (opts.onRow ? " tn-table-pick" : "") }, [
       h("thead", null, [h("tr", null, opts.cols.map(function (c) { return h("th", { class: numeric.indexOf(c) >= 0 ? "tn-num" : null, title: (opts.labels && opts.labels[c]) || c, text: c }); }))]),
       body
     ])]));
@@ -701,7 +702,7 @@
     return [cols.map(function (c) { return '"' + c + '"'; }).join(",")].concat(rows.map(function (r) { return cols.map(function (c) { return q(r[c]); }).join(","); })).join("\n") + "\n";
   }
 
-  // The Learn ARD page (zeal/pages.py learn_ard()) in `el`; provider(id) asks for
+  // The Learn ARD page (R: ui_ard_teaching()) in `el`; provider(id) asks for
   // a template's ARD, which comes back through el.tnLearn.receive(msg)
   function learn(el, provider) {
     if (!el || el.tnLearn) return el && el.tnLearn;
@@ -776,14 +777,14 @@
         cols: cols, rows: rows, per: 12, numeric: ["stat"], search: st.q, placeholder: "Search: AGE, Placebo, p, Nausea ...",
         onRow: function (i, r) { st.sel = i; out.innerHTML = ""; out.appendChild(anatomy(r)); },
         tools: [h("button", {
-          type: "button", class: "btn btn-default btn-sm tn-learn-csv", html: icon("download") + "<span>CSV</span>", title: "Download these rows of the ARD as CSV",
+          type: "button", class: "zl-btn zl-btn-sm tn-learn-csv", html: icon("download") + "<span>CSV</span>", title: "Download these rows of the ARD as CSV",
           onclick: function () { download(String(st.id).toLowerCase() + "-ard.csv", csvOf(cols, rows), "text/csv"); }
         })]
       }));
     }
-    function codeCard(label, sub, code, cls, lang) {
+    function codeCard(label, sub, code, cls) {
       var c = h("code", { class: "tn-hl" });
-      if (root.zealHighlight) c.innerHTML = root.zealHighlight.html(code || "", lang || "r"); else c.textContent = code || "";
+      if (root.zealHighlight) c.innerHTML = root.zealHighlight.html(code || "", "r"); else c.textContent = code || "";
       return h("div", { class: "tn-learn-code " + cls }, [
         h("div", { class: "tn-learn-code-head" }, [h("b", { text: label }), h("span", { text: sub }), h("span", { class: "tn-grow" }),
           h("button", { type: "button", class: "tn-learn-iconbtn", title: "Copy", "aria-label": "Copy the " + label + " code", html: icon("copy"), onclick: function (e) { var b = e.currentTarget; copy(code || "", function () { b.classList.add("tn-done"); setTimeout(function () { b.classList.remove("tn-done"); }, 900); }); } })]),
@@ -794,11 +795,10 @@
       var code = m.code || {};
       body.appendChild(h("p", { class: "tn-learn-hint", text: m.native
         ? m.id + " is written with cards + gtsummary; on the left, the tern code of the table it gives the numbers of."
-        : "The TLG Catalog's code (a tern layout, then build_table()); the same statistics as an ARD ({cards}), then the table ({gtsummary}); and the code Zeal runs, in Python (no R needed)." + (m.todo > 0 ? " Steps without a translation yet are TODO comments." : "") }));
-      body.appendChild(h("div", { class: "tn-learn-codes" + (code.py ? " tn-learn-codes-3" : "") }, [
-        codeCard("R v1", "tern + rtables", code.r1, "tn-learn-code-r1", "r"),
-        codeCard("R v2.0", "cards + gtsummary", code.r2, "tn-learn-code-r2", "r"),
-        code.py ? codeCard("Python", "Zeal (zeal.tlg)", code.py, "tn-learn-code-py", "python") : null
+        : "On the left, the TLG Catalog's code (a tern layout, then build_table()); on the right, the same statistics as an ARD (cards), then the table (gtsummary)." + (m.todo > 0 ? " Steps without a translation yet are TODO comments." : "") }));
+      body.appendChild(h("div", { class: "tn-learn-codes" }, [
+        codeCard("R v1", "tern + rtables", code.r1, "tn-learn-code-r1"),
+        codeCard("R v2.0", "cards + gtsummary", code.r2, "tn-learn-code-r2")
       ]));
       if (root.zealHighlight && root.zealHighlight.legend) body.appendChild(h("div", { class: "tn-learn-legend-hl", html: root.zealHighlight.legend() }));
     }
@@ -849,7 +849,7 @@
             fb.innerHTML = "";
             fb.appendChild(h("p", { class: right ? "tn-learn-ok" : "tn-learn-ko", html: icon(right ? "check" : "cross") + "<span>" + (right ? "Right." : "Not this one: " + esc(q.answer) + ".") + "</span>" }));
             fb.appendChild(h("p", { text: sentence(q.row) }));
-            fb.appendChild(h("button", { type: "button", class: "btn btn-primary btn-sm", text: "Next question", onclick: function () { st.quiz = question(); paint(); } }));
+            fb.appendChild(h("button", { type: "button", class: "zl-btn zl-btn-primary zl-btn-sm", text: "Next question", onclick: function () { st.quiz = question(); paint(); } }));
             $(".tn-learn-score", body).textContent = score.right + " of " + score.total + " right";
             out.innerHTML = "";
             out.appendChild(anatomy(q.row));
@@ -894,7 +894,7 @@
     return el.tnLearn;
   }
 
-  /* ---- Why ARD: the story (zeal/pages.py why_ard()) --------------------------------------------------------- */
+  /* ---- Why ARD: the story (R/story.R) --------------------------------------------------------- */
 
   // scenes that move as you scroll: revealed sections, counted numbers, and
   // the stage of "one number, two lives", which follows its steps
@@ -966,7 +966,7 @@
     };
     root.addEventListener("scroll", onScroll, { passive: true, capture: true });
     root.addEventListener("resize", onScroll, { passive: true });
-    doc.addEventListener("shown.bs.tab", function () { setTimeout(update, 60); });
+    doc.addEventListener("zeal:shown", function () { setTimeout(update, 60); });
     el.addEventListener("click", function (e) {
       var b = e.target.closest && e.target.closest("[data-tn-scroll]");
       if (!b) return;
@@ -977,24 +977,20 @@
   }
   function bootStories() { $$(".tn-story").forEach(story); }
 
-  // "Its ARD" (the classic modules' bridge, the story): Learn ARD, on that template
+  // "Its ARD" (a module's bridge, the story): Learn ARD, on that template (the app's router shows its page)
   function showPane(el) {
-    var panes = [];
-    for (var p = el.closest(".tab-pane"); p; p = p.parentElement && p.parentElement.closest(".tab-pane")) panes.unshift(p);
-    panes.forEach(function (pane) {
-      if (!pane.id || pane.classList.contains("active")) return;
-      var t = doc.querySelector('[data-bs-target="#' + pane.id + '"], [href="#' + pane.id + '"]');
-      if (!t) return;
-      try { if (root.bootstrap && root.bootstrap.Tab) { root.bootstrap.Tab.getOrCreateInstance(t).show(); return; } } catch (e) { /* a click */ }
-      if (root.jQuery && root.jQuery.fn && root.jQuery.fn.tab) root.jQuery(t).tab("show"); else t.click();
-    });
+    var pane = el.closest(".za-pane");
+    if (pane && pane.hidden && root.Zeal && root.Zeal.go) root.Zeal.go(pane.getAttribute("data-route"));
   }
   if (doc) {
     doc.addEventListener("click", function (e) {
       var b = e.target.closest && e.target.closest("[data-tn-learn]");
       if (!b) return;
       var el = $(".tn-learn");
-      if (!el) return;
+      if (!el) {
+        if (root.Zeal && root.Zeal.href) { e.preventDefault(); root.location.href = root.Zeal.href("learn-ard") + "?" + b.getAttribute("data-tn-learn"); }
+        return;
+      }
       e.preventDefault();
       showPane(el);
       var id = b.getAttribute("data-tn-learn");
@@ -1005,7 +1001,7 @@
       }, 80);
     });
     if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", bootStories); else setTimeout(bootStories, 0);
-    doc.addEventListener("shown.bs.tab", bootStories);
+    doc.addEventListener("zeal:shown", bootStories);
     if (root.MutationObserver) {
       var storyQueued = false;
       new MutationObserver(function () {
@@ -1021,4 +1017,4 @@
     h: h, svg: svg, esc: esc, icon: icon, download: download, copy: copy, fmtNum: fmtNum, pct: pct
   };
   if (typeof module !== "undefined" && module.exports) module.exports = root.ZealPages;
-})(typeof window !== "undefined" ? window : typeof globalThis !== "undefined" ? globalThis : this);
+})(typeof window !== "undefined" ? window : this);

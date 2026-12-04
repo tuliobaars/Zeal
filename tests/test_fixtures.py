@@ -8,8 +8,6 @@ import re
 import pandas as pd
 import pytest
 
-from zeal.compat import is_text
-
 from zeal import fixtures
 from zeal.paths import FIXTURES
 
@@ -145,4 +143,4 @@ def test_golden_subjects_carry_their_edge_case(sdtm):
 def test_read_sdtm_types(sdtm):
     assert pd.api.types.is_numeric_dtype(sdtm["DM"]["AGE"])
     assert pd.api.types.is_numeric_dtype(sdtm["EX"]["EXDOSE"])
-    assert is_text(sdtm["DM"]["DTHFL"])  # text stays text, '' = missing
+    assert sdtm["DM"]["DTHFL"].dtype == object  # text stays text, '' = missing

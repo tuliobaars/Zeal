@@ -1,26 +1,25 @@
 /*
- * Zeal's app pages: the frame of zeal/frame.py (the top bar's Modules,
- * Learn and Report menus, one page per module, each with its sidebar: the
- * data summary and the filters), run in the browser, on Zeal's host (/app)
- * and in the offline page alike:
+ * Zeal's app: the pages drawn in the browser (zeal/appframe.py writes their
+ * markup), the same on the host (/app) and in the offline page (index.html):
  *
- *   the data      the page's sources (the study's data, the six sample
- *                 studies, files you open), chosen from the data badge
- *   the filters   the sidebar's, shared by the modules (SEX and AGE first;
- *                 the safety modules on the safety population, SAFFL = "Y";
- *                 the efficacy modules on ITTFL = "Y"); any column of ADSL
- *                 can be added
- *   the modules   the canvas (through the stand-in zeal_standin.js offline),
- *                 the board, the TLG Catalog, Learn ARD, Why ARD and the
- *                 Visualizations (zeal_pages.js), and the classic modules
- *                 (Data Table, Variable Browser, exploratory and safety
- *                 modules), drawn here with their default settings
- *   the tools     Add to Report and the Report menu (preview, download),
- *                 Show code (Python: pandas and Zeal), the snapshot and
- *                 filter managers
+ *   the data      the page's sources: the study's data, the sample studies
+ *                 (offline: chosen in the Data dialog, with your own CSV
+ *                 files; on the host the Data dialog loads other data)
+ *   the filters   the sidebar's, shared by the pages as teal's filter panel
+ *                 was (SEX and AGE first; the safety pages on the safety
+ *                 population, SAFFL = "Y"; the efficacy pages on the
+ *                 intent-to-treat population, ITTFL = "Y"); any column of
+ *                 ADSL can be added
+ *   the pages     Learn ARD, Why ARD and the Visualizations (zeal_pages.js),
+ *                 the Data Table, the Variable Browser, the exploratory
+ *                 modules and each TLG module's page (below)
+ *   the tools     Add to report and the Report menu (preview, download),
+ *                 Show code, the snapshot and filter managers
  *
- * window.ZealPage.start(data, hooks) once the page's data are there (the
- * offline page: unpacked; the host: /api/appdata).
+ * window.ZealApp.start(data, opts) once the page's data are read; the shell
+ * (zeal_shell.js) shows a page and says so ("zeal:shown"). Gen 4: the R
+ * package's offline app script (inst/offline), renamed and restyled, without
+ * Bootstrap (native dialogs) and with the host as a source of data.
  *
  * SPDX-License-Identifier: MIT
  */
@@ -32,8 +31,8 @@
   var $$ = function (sel, el) { return Array.prototype.slice.call((el || doc).querySelectorAll(sel)); };
   var arr = function (x) { return Array.isArray(x) ? x : x === null || x === undefined ? [] : [x]; };
   var D = null;
-  var H = {};  // the host's hooks: tlg(id), learn(id) (promises); none offline
-  var S = { source: null, where: {}, range: {}, keepNA: {}, report: [], modState: {}, pane: null };
+  var O = {};
+  var S = { source: null, where: {}, range: {}, keepNA: {}, report: [], modState: {}, pane: null, built: {}, learnCache: {} };
   var MODS = {};
 
   function load(key, dflt) { try { var v = localStorage.getItem("zeal:" + key); return v === null ? dflt : JSON.parse(v); } catch (e) { return dflt; } }
@@ -43,8 +42,9 @@
   function toast(text) {
     var t = h("div", { class: "za-toast", role: "status", text: text });
     doc.body.appendChild(t);
-    setTimeout(function () { t.remove(); }, 2200);
+    setTimeout(function () { t.remove(); }, 2400);
   }
+  function icon(name, size) { return window.Zeal && window.Zeal.icon ? window.Zeal.icon(name, size) : ""; }
 
   /* ---- Data, filters ------------------------------------------------------------------------ */
 
@@ -52,9 +52,9 @@
   function datasets(src) {
     return ["ADSL", "ADAE", "ADTTE", "ADLB", "ADVS", "ADEG", "ADCM", "ADEX", "ADRS"].filter(function (n) { return (src || source())[n]; });
   }
-  function isSafety(pane) { return !!(pane && /^Safety Analysis/.test(pane.getAttribute("data-za-path") || "")); }
-  function isEfficacy(pane) { return !!(pane && /^Efficacy Analysis/.test(pane.getAttribute("data-za-path") || "")); }
-  // the engine's filters: the sidebar's, and the module's population (safety: SAFFL, efficacy: ITTFL)
+  function isSafety(pane) { return !!(pane && pane.classList.contains("za-pop-safety")); }
+  function isEfficacy(pane) { return !!(pane && pane.classList.contains("za-pop-efficacy")); }
+  // the engine's filters: the sidebar's, and the page's population (safety: SAFFL, efficacy: ITTFL)
   function filters(pane) {
     var f = { where: JSON.parse(JSON.stringify(S.where)), range: JSON.parse(JSON.stringify(S.range)), keepNA: S.keepNA };
     if (isSafety(pane || S.pane) && source().ADSL.cols.SAFFL) f.where.SAFFL = ["Y"];
@@ -67,7 +67,7 @@
     var c = tab.cols[name];
     return c ? { name: name, type: c.t === "n" ? "numeric" : "factor", label: c.label || name, col: c } : null;
   }
-  // a dataset's rows of the kept subjects, as a data frame (level values), with USUBJID and the arms of ADSL
+  // a dataset's rows of the kept subjects, as a data frame (level values), with the subjects' rows of ADSL
   function rowsOf(name, m, vars) {
     var src = source();
     var tab = src[name];
@@ -79,7 +79,6 @@
     df.subj_ = name === "ADSL" ? rows.slice() : rows.map(function (r) { return tab.subject[r]; });
     return df;
   }
-  // a column of ADSL for rows given by subjects
   function adslOf(name, subj) {
     var c = source().ADSL.cols[name];
     return subj.map(function (s) { return c ? E.levelOf(c, s) : null; });
@@ -87,32 +86,28 @@
   function levelsIn(c, values) {
     var seen = {};
     values.forEach(function (v) { if (v !== null && v !== undefined) seen[v] = true; });
-    var lv = c && c.l ? arr(c.l).filter(function (l) { return seen[l]; }) : Object.keys(seen).sort();
-    return lv;
+    return c && c.l ? arr(c.l).filter(function (l) { return seen[l]; }) : Object.keys(seen).sort();
   }
-  // the filters of the sidebar, in pandas (ADSL's rows; the other datasets follow by USUBJID)
   function filterCode(pane) {
     var f = filters(pane);
-    var q = function (x) { return JSON.stringify(String(x)); };
+    var q = function (x) { return '"' + String(x).replace(/"/g, '\\"') + '"'; };
     var parts = [];
-    Object.keys(f.where).forEach(function (v) { var l = f.where[v]; parts.push(l.length === 1 ? "(ADSL[" + q(v) + "] == " + q(l[0]) + ")" : "ADSL[" + q(v) + "].isin([" + l.map(q).join(", ") + "])"); });
-    Object.keys(f.range).forEach(function (v) { var r = f.range[v]; parts.push("ADSL[" + q(v) + "].between(" + r[0] + ", " + r[1] + ")"); });
+    Object.keys(f.where).forEach(function (v) { var l = f.where[v]; parts.push(v + (l.length === 1 ? " == " + q(l[0]) : " %in% c(" + l.map(q).join(", ") + ")")); });
+    Object.keys(f.range).forEach(function (v) { var r = f.range[v]; parts.push(v + " >= " + r[0] + " & " + v + " <= " + r[1]); });
     if (!parts.length) return "";
-    return "# the filters of the sidebar\nADSL = ADSL[" + parts.join("\n            & ") + "]\n" +
-      "keep = set(ADSL[\"USUBJID\"])\nfor name in list(datasets):\n    if name != \"ADSL\" and \"USUBJID\" in datasets[name]:\n        datasets[name] = datasets[name][datasets[name][\"USUBJID\"].isin(keep)]\n" +
-      "globals().update(datasets, ADSL=ADSL)\n";
+    return "# the filters of the sidebar\nADSL <- dplyr::filter(ADSL, " + parts.join(", ") + ")\n";
   }
 
   /* ---- The sidebar: the data summary and the filters -------------------------------------------- */
 
   function side(pane) {
-    var box = $(".za-side", pane);
+    var box = $(".za-side-in", pane);
     if (!box) return;
     var src = source();
     var m = mask(pane);
     box.innerHTML = "";
     var summary = h("table", { class: "za-summary" }, [
-      h("thead", null, [h("tr", null, [h("th", { text: "Data Name" }), h("th", { class: "tn-num", text: "Obs" }), h("th", { class: "tn-num", text: "Subjects" })])]),
+      h("thead", null, [h("tr", null, [h("th", { text: "Data" }), h("th", { class: "tn-num", text: "Obs" }), h("th", { class: "tn-num", text: "Subjects" })])]),
       h("tbody", null, datasets(src).map(function (n) {
         var tab = src[n];
         var obs = 0, subj = {};
@@ -122,20 +117,20 @@
         return h("tr", null, [h("td", { text: n }), h("td", { class: "tn-num", text: fmtInt(obs) + "/" + fmtInt(tab.n) }), h("td", { class: "tn-num", text: fmtInt(ns) })]);
       }))
     ]);
-    box.appendChild(acc("Active Data Summary", summary, "summary"));
+    box.appendChild(acc("Active data", summary, "summary"));
     var list = h("div", { class: "za-filters" });
     var fixed = function (v, text, why) {
       list.appendChild(h("div", { class: "za-filter-card za-filter-fixed", title: why }, [
-        h("div", { class: "za-filter-head" }, [h("span", { class: "za-filter-ds", text: "ADSL" }), h("b", { text: v }), h("span", { class: "tn-grow" }), h("span", { class: "za-filter-tag", text: "this module" })]),
+        h("div", { class: "za-filter-head" }, [h("span", { class: "za-filter-ds", text: "ADSL" }), h("b", { text: v }), h("span", { class: "za-grow" }), h("span", { class: "za-filter-tag", text: "this page" })]),
         h("p", { class: "za-filter-fixed-text", text: text })
       ]));
     };
-    if (isSafety(pane) && src.ADSL.cols.SAFFL) fixed("SAFFL", "Y: the safety population", "The safety modules start on the safety population, as in the app");
-    if (isEfficacy(pane) && src.ADSL.cols.ITTFL) fixed("ITTFL", "Y: the intent-to-treat population", "The efficacy modules start on the intent-to-treat population, as in the app");
+    if (isSafety(pane) && src.ADSL.cols.SAFFL) fixed("SAFFL", "Y: the safety population", "The safety pages start on the safety population");
+    if (isEfficacy(pane) && src.ADSL.cols.ITTFL) fixed("ITTFL", "Y: the intent-to-treat population", "The efficacy pages start on the intent-to-treat population");
     var vars = Object.keys(S.where).concat(Object.keys(S.range));
     vars.forEach(function (v) { list.appendChild(filterCard(v)); });
     var free = Object.keys(src.ADSL.cols).filter(function (v) { return v !== "USUBJID" && vars.indexOf(v) < 0; });
-    var add = h("select", { class: "form-select form-select-sm za-filter-add", "aria-label": "Add a filter variable" }, [h("option", { value: "", text: "Add a filter variable (ADSL)\u2026" })].concat(free.map(function (v) {
+    var add = h("select", { class: "zl-select za-filter-add", "aria-label": "Add a filter variable" }, [h("option", { value: "", text: "Add a filter variable (ADSL)\u2026" })].concat(free.map(function (v) {
       var c = src.ADSL.cols[v];
       return h("option", { value: v, text: v + (c.label && c.label !== v ? ": " + c.label : "") });
     })));
@@ -143,13 +138,12 @@
       var v = add.value;
       if (!v) return;
       var c = src.ADSL.cols[v];
-      if (c.t === "n") { var r = numRange(c); S.range[v] = r; }
-      else S.where[v] = allLevels(c);
+      if (c.t === "n") S.range[v] = numRange(c); else S.where[v] = allLevels(c);
       refilter();
     });
     var n = nKept(m);
     var reset = h("button", { type: "button", class: "za-link", text: "Reset", onclick: function () { S.where = {}; S.range = {}; S.keepNA = {}; defaults(); refilter(); } });
-    box.appendChild(acc("Filter Data", h("div", null, [
+    box.appendChild(acc("Filter data", h("div", null, [
       h("p", { class: "za-side-count", html: "<b>" + fmtInt(n) + "</b> of <b>" + fmtInt(src.n) + "</b> subjects" }),
       list, add, h("div", { class: "za-side-foot" }, [reset])
     ]), "filters"));
@@ -169,14 +163,14 @@
     var src = source();
     var c = src.ADSL.cols[v];
     var remove = h("button", { type: "button", class: "za-filter-x", title: "Remove this filter", "aria-label": "Remove the filter of " + v, html: P.icon("cross", 12), onclick: function () { delete S.where[v]; delete S.range[v]; delete S.keepNA[v]; refilter(); } });
-    var card = h("div", { class: "za-filter-card" }, [h("div", { class: "za-filter-head" }, [h("span", { class: "za-filter-ds", text: "ADSL" }), h("b", { text: v }), h("span", { class: "za-filter-label", text: c && c.label && c.label !== v ? c.label : "" }), h("span", { class: "tn-grow" }), remove])]);
+    var card = h("div", { class: "za-filter-card" }, [h("div", { class: "za-filter-head" }, [h("span", { class: "za-filter-ds", text: "ADSL" }), h("b", { text: v }), h("span", { class: "za-filter-label", text: c && c.label && c.label !== v ? c.label : "" }), h("span", { class: "za-grow" }), remove])]);
     if (!c) return card;
     if (c.t === "n") {
       var full = numRange(c);
       var cur = S.range[v] || full;
       var step = full[1] - full[0] > 20 || c.i ? 1 : 0.1;
-      var lo = h("input", { type: "number", class: "form-control form-control-sm", step: step, value: cur[0], "aria-label": v + " from" });
-      var hi = h("input", { type: "number", class: "form-control form-control-sm", step: step, value: cur[1], "aria-label": v + " to" });
+      var lo = h("input", { type: "number", class: "zl-input", step: step, value: cur[0], "aria-label": v + " from" });
+      var hi = h("input", { type: "number", class: "zl-input", step: step, value: cur[1], "aria-label": v + " to" });
       var apply = function () {
         var a = Number(lo.value), b = Number(hi.value);
         if (!isFinite(a) || !isFinite(b)) return;
@@ -198,7 +192,7 @@
       lv.forEach(function (l) {
         var k = arr(c.l).indexOf(l);
         var id = "za-f-" + slug(v + "-" + l) + "-" + Math.random().toString(36).slice(2, 7);
-        var cb = h("input", { type: "checkbox", class: "form-check-input", id: id, checked: sel.indexOf(l) >= 0 ? true : null });
+        var cb = h("input", { type: "checkbox", class: "za-check-input", id: id, checked: sel.indexOf(l) >= 0 ? true : null });
         cb.addEventListener("change", function () {
           var now = (S.where[v] || lv).slice();
           if (cb.checked && now.indexOf(l) < 0) now.push(l);
@@ -206,7 +200,7 @@
           S.where[v] = now;
           refilter();
         });
-        listEl.appendChild(h("div", { class: "form-check za-filter-level" }, [cb, h("label", { class: "form-check-label", for: id }, [h("span", { text: l }), h("small", { text: String(counts[k] || 0) })])]));
+        listEl.appendChild(h("div", { class: "za-check za-filter-level" }, [cb, h("label", { class: "za-check-label", for: id }, [h("span", { text: l }), h("small", { text: String(counts[k] || 0) })])]));
       });
       card.appendChild(listEl);
     }
@@ -237,35 +231,26 @@
     });
   }
 
-  /* ---- Modules: shown, drawn, drawn again when the data or filters change ------------------------- */
+  /* ---- Pages: shown, drawn, drawn again when the data or filters change ------------------------- */
 
-  function paneOf(el) { return el && el.closest(".tab-pane"); }
-  function activePane() {
-    var panes = $$(".za-tabbable > .tab-content > .tab-pane.active");
-    return panes[0] || null;
-  }
+  function activePane() { return $$(".za-pane").filter(function (p) { return !p.hidden; })[0] || null; }
   function shown(pane) {
     if (!pane) return;
     S.pane = pane;
-    // bslib shows a sidebar once its opening transition ends: not in a tab that was hidden
-    $$(".bslib-sidebar-layout", pane).forEach(function (l) {
-      var sb = $(":scope > .sidebar", l);
-      if (sb) sb.hidden = l.classList.contains("sidebar-collapsed");
-    });
     side(pane);
     draw(pane);
-    // on the host: the classic module's output, its code, fetched once (then drawn again)
-    var br = H.tlg && $(".tn-bridge [data-bk-open]", pane);
-    if (br) { var bid = br.getAttribute("data-bk-open"); if (!(D.canvas && D.canvas.tlg && D.canvas.tlg[bid])) ensureTlg(bid, function () { if (S.pane === pane) draw(pane); }); }
   }
   function draw(pane) {
-    var leaf = pane.getAttribute("data-value");
+    var leaf = pane.getAttribute("data-route");
     var host = $(".za-mod", pane);
     if (host) {
       var key = host.getAttribute("data-za-mod");
+      if (key === "report") { renderReport(); return; }
       var mod = MODS[key];
       host.innerHTML = "";
-      if (!mod) { host.appendChild(h("div", { class: "tn-empty", text: "This module is not in the offline page." })); return; }
+      var tid = host.getAttribute("data-za-tlg");
+      if (tid && O.deck) O.deck(tid);
+      if (!mod) { host.appendChild(h("div", { class: "tn-empty", text: "This module is not in this page." })); return; }
       try { mod.render(host, ctx(pane, key)); } catch (e) {
         host.innerHTML = "";
         host.appendChild(h("div", { class: "bk-message" }, [h("strong", { text: "This module could not be drawn" }), h("p", { text: e.message })]));
@@ -273,11 +258,8 @@
       }
       return;
     }
-    var single = $(".tn-tlg-single", pane);
-    if (single) { tlgFill(single.getAttribute("data-tn-tlg"), $('[id$="-header"]', single), $('[id$="-output"]', single)); return; }
-    if (leaf === "Visualizations") P.viz($(".tn-viz", pane), source(), { filters: filters(pane), note: "Drawn in this page on " + source().label + ", with the filters of the sidebar." });
-    else if (leaf === "TLG Catalog") tlgShow(S.tlg || firstTlg());
-    else if (leaf === "Learn ARD") learnRefresh();
+    if (leaf === "visualizations") P.viz($(".tn-viz", pane), source(), { filters: filters(pane), note: "Drawn in this page on " + source().label + ", with the filters of the sidebar." });
+    else if (leaf === "learn-ard") learnRefresh();
   }
   function ctx(pane, key) {
     var st = S.modState[key] || (S.modState[key] = {});
@@ -285,86 +267,100 @@
   }
   function refilter() {
     var pane = S.pane || activePane();
-    if (pane) shown(pane);
-    if (OFF) OFF.refresh();
+    if (pane && !pane.hidden) shown(pane);
+    try { save("filters:" + S.source, { where: S.where, range: S.range }); } catch (e) { /* ignore */ }
+    if (OFF && OFF.refresh) OFF.refresh();
   }
   function setSource(key) {
     S.source = key;
     S.where = {}; S.range = {}; S.keepNA = {};
     defaults();
     save("offline-source", key);
-    var src = source();
-    var status = $(".tn-status-source");
-    if (status) status.textContent = src.label;
-    var num = $(".tn-status-num");
-    if (num) num.textContent = fmtInt(src.n);
+    paintStudy();
     refilter();
   }
+  function paintStudy() {
+    var src = source();
+    var st = doc.getElementById("zl-study");
+    var name = src.study ? src.study.study_id || src.label : (O.study || src.label);
+    if (st && O.mode === "offline") { st.innerHTML = icon("source", 14) + "<span><b>" + esc(name) + "</b> \u00b7 " + fmtInt(src.n) + '<span class="zl-study-n"> subjects</span></span>'; st.title = src.label + ": click to change the data"; }
+  }
 
-  /* ---- Dialogs (Bootstrap's modal, as the app's) ----------------------------------------------------- */
+  /* ---- Dialogs --------------------------------------------------------------------------------- */
 
   function modal(title, body, opts) {
     opts = opts || {};
-    var footer = h("div", { class: "modal-footer" }, arr(opts.footer).concat([h("button", { type: "button", class: "btn btn-primary", "data-bs-dismiss": "modal", text: "Done" })]));
-    var m = h("div", { class: "modal fade za-modal", tabindex: "-1", role: "dialog", "aria-label": title }, [
-      h("div", { class: "modal-dialog modal-dialog-scrollable " + (opts.size ? "modal-" + opts.size : "modal-lg") }, [
-        h("div", { class: "modal-content" }, [
-          h("div", { class: "modal-header" }, [h("h4", { class: "modal-title", text: title }), h("button", { type: "button", class: "btn-close", "data-bs-dismiss": "modal", "aria-label": "Close" })]),
-          h("div", { class: "modal-body" }, [body]),
-          footer
-        ])
-      ])
+    var d = h("dialog", { class: "zl-dialog za-modal za-modal-" + (opts.size || "lg"), "aria-label": title }, [
+      h("div", { class: "zl-dialog-head" }, [h("b", { text: title }), h("span", { text: opts.sub || "" }), h("button", { type: "button", class: "zl-iconbtn", "aria-label": "Close", html: icon("close") || "\u00d7", onclick: function () { d.close(); } })]),
+      h("div", { class: "za-modal-body" }, [body]),
+      h("div", { class: "za-modal-foot" }, arr(opts.footer).concat([h("button", { type: "button", class: "zl-btn zl-btn-primary", text: "Done", onclick: function () { d.close(); } })]))
     ]);
-    doc.body.appendChild(m);
-    var bm = window.bootstrap.Modal.getOrCreateInstance(m);
-    m.addEventListener("hidden.bs.modal", function () { bm.dispose(); m.remove(); });
-    bm.show();
-    return m;
+    d.addEventListener("close", function () { d.remove(); });
+    d.addEventListener("click", function (e) { if (e.target === d) d.close(); });
+    doc.body.appendChild(d);
+    if (d.showModal) d.showModal(); else d.setAttribute("open", "");
+    return d;
   }
   function codeBlock(code, lang) {
     var c = h("code", { class: "tn-hl" });
-    c.innerHTML = HL ? HL.html(code, lang || "python") : esc(code);
-    return h("pre", { class: "tn-tlg-code za-code" }, [c]);
+    c.innerHTML = HL ? HL.html(code, lang || "r") : esc(code);
+    return h("pre", { class: "za-code" }, [c]);
   }
+  // code: a string (R), or {python, r}: a tab for each
   function showCode(title, code) {
-    modal(title, codeBlock(code), { footer: [h("button", { type: "button", class: "btn btn-default", text: "Copy", onclick: function (e) { P.copy(code, function () { e.target.textContent = "Copied"; }); } })] });
+    var body = h("div");
+    var langs = typeof code === "string" ? { r: code } : code;
+    var order = ["python", "r"].filter(function (k) { return langs[k]; });
+    var on = order[0];
+    var text = "";
+    var paint = function () {
+      body.innerHTML = "";
+      if (order.length > 1) body.appendChild(h("div", { class: "zl-tabs za-code-tabs", role: "tablist" }, order.map(function (k) {
+        return h("button", { type: "button", role: "tab", class: "zl-tab", "aria-selected": k === on ? "true" : "false", text: k === "python" ? "Python" : "R", onclick: function () { on = k; paint(); } });
+      })));
+      text = langs[on] || "";
+      body.appendChild(codeBlock(text, on === "python" ? "python" : "r"));
+    };
+    paint();
+    modal(title, body, { sub: "what this page shows, as code", footer: [h("button", { type: "button", class: "zl-btn", text: "Copy", onclick: function (e) { P.copy(text, function () { e.target.textContent = "Copied"; }); } })] });
   }
-  var DATA_CODE = "import zeal\nimport pandas as pd\n\n# the study's data (python -m zeal serve loads the same; a sample study: zeal.load_data(study=\"oncology\"))\n" +
-    "datasets = dict(zeal.load_data()[\"datasets\"])\nglobals().update(datasets)\n\n";
+  var DATA_CODE = "# the study's ADaM datasets (Zeal: python -m zeal serve, or the offline page, has them as data frames)\n# ADSL, ADAE, ADTTE, ADLB, ... : read them with your usual tools (haven::read_xpt(), readr::read_csv())\n\n";
 
+  // offline: the page's sources (the study's data, the sample studies) and your CSV files
   function dataDialog() {
     var list = h("div", { class: "za-sources", role: "radiogroup", "aria-label": "The data" });
+    var m = null;
     D.sources.forEach(function (s) {
       var st = s.study;
       var on = s.key === source().key;
       list.appendChild(h("button", {
         type: "button", role: "radio", "aria-checked": on ? "true" : "false", class: "za-source" + (on ? " active" : ""),
-        onclick: function () { setSource(s.key); window.bootstrap.Modal.getInstance(m).hide(); toast("Data: " + s.label); }
+        onclick: function () { setSource(s.key); m.close(); toast("Data: " + s.label); }
       }, [
         h("b", { text: s.label }),
         h("span", { text: (st ? st.area + " \u00b7 " + st.phase + " \u00b7 " : (s.sub ? s.sub + " \u00b7 " : "")) + fmtInt(s.n) + " subjects \u00b7 " + datasets(s).join(", ") }),
         st && st.disease ? h("small", { text: st.disease + (st.drug ? " \u00b7 " + st.drug : "") }) : null
       ]));
     });
-    var files = h("input", { type: "file", multiple: true, accept: ".csv,text/csv", class: "form-control", "aria-label": "ADaM files (CSV)" });
+    var files = h("input", { type: "file", multiple: true, accept: ".csv,text/csv", class: "zl-input", "aria-label": "ADaM files (CSV)" });
     files.addEventListener("change", function () { readFiles(files.files, function (err, src) {
       if (err) { toast(err); return; }
       D.sources = D.sources.filter(function (s) { return s.key !== src.key; }).concat([src]);
       setSource(src.key);
-      window.bootstrap.Modal.getInstance(m).hide();
+      m.close();
       toast("Data: " + src.label);
     }); });
     var body = h("div", null, [
-      h("p", { class: "tn-learn-hint", text: "The page carries the app's data and six sample studies of other disease areas (the same pages, other numbers). Or open your own ADaM files." }),
+      h("p", { class: "tn-learn-hint", text: "The page carries the study's data and the sample studies of other disease areas (the same pages, other numbers). Or open your own ADaM files. The canvas keeps the data it was built on." }),
       list,
       h("h5", { class: "za-h5", text: "Your files" }),
       h("p", { class: "tn-learn-hint", text: "ADSL.csv (needed), ADAE.csv, ADTTE.csv, ADLB.csv, ... as CSV with a header row; read in this page only, never sent anywhere." }),
       files
     ]);
-    var m = modal("Data", body, { size: "lg" });
+    m = modal("Data", body, { size: "lg", sub: "where the pages' data come from" });
   }
 
-  // CSV files -> a source, coded as the page codes its data (zeal.offline.html_source())
+  // CSV files -> a source, coded as the page's data
   function readFiles(list, done) {
     var files = Array.prototype.slice.call(list || []);
     if (!files.length) return;
@@ -399,10 +395,9 @@
     return { names: head, rows: rows.filter(function (r) { return r.length > 1 || r[0] !== ""; }) };
   }
   function encodeSource(tables, label) {
-    var cols = function (t, keep) {
+    var cols = function (t) {
       var out = {};
       t.names.forEach(function (n, j) {
-        if (keep && keep.indexOf(n) < 0) return;
         var raw = t.rows.map(function (r) { var v = r[j]; return v === undefined || v === "" || v === "NA" ? null : v; });
         var num = raw.every(function (v) { return v === null || !isNaN(Number(v)); }) && raw.some(function (v) { return v !== null; });
         if (num) { out[n] = { t: "n", v: raw.map(function (v) { return v === null ? null : Number(v); }) }; return; }
@@ -428,112 +423,142 @@
     return src;
   }
 
-  /* ---- the tools: Add to Report, the Report, Show code, snapshots, the filter manager ---------- */
+  /* ---- The tools: Add to report, the report, Show code, snapshots, the filter manager ---------- */
 
+  // the filters of the sidebar, in Python (pandas)
+  function filterPy(pane) {
+    var f = filters(pane);
+    var parts = [];
+    Object.keys(f.where).forEach(function (v) { parts.push('ADSL["' + v + '"].isin(' + JSON.stringify(f.where[v]) + ")"); });
+    Object.keys(f.range).forEach(function (v) { var r = f.range[v]; parts.push('ADSL["' + v + '"].between(' + r[0] + ", " + r[1] + ")"); });
+    if (!parts.length) return "";
+    return "# the filters of the sidebar\nADSL = ADSL[" + parts.map(function (p) { return "(" + p + ")"; }).join(" & ") + "]\n";
+  }
+  var DATA_PY = "import pandas as pd\nfrom zeal.tlg import data\n\n# the study's ADaM datasets, as data frames (python -m zeal serve has the same)\nADSL, ADAE, ADTTE, ADLB, ADRS = (data.study()[k] for k in (\"ADSL\", \"ADAE\", \"ADTTE\", \"ADLB\", \"ADRS\"))\n\n";
+  // a page's code: {python, r}
+  function pageCode(pane) {
+    var host = $(".za-mod", pane);
+    var key = host && host.getAttribute("data-za-mod");
+    var r = moduleCode(pane);
+    var py = null;
+    if (key && MODS[key] && MODS[key].py) py = DATA_PY + filterPy(pane) + "\n" + MODS[key].py(ctx(pane, key));
+    else if (pane.getAttribute("data-route") === "learn-ard") { var l = $(".tn-learn", pane); var id = l && l.tnLearn && l.tnLearn.state.id; py = DATA_PY + filterPy(pane) + "\n" + deckCode(id, "python"); }
+    else if (pane.getAttribute("data-route") === "visualizations") py = DATA_PY + filterPy(pane) + "\n# e.g. the Kaplan-Meier curves (statsmodels)\nfrom statsmodels.duration.survfunc import SurvfuncRight\nos_ = ADTTE[ADTTE[\"PARAMCD\"] == \"OS\"].merge(ADSL[[\"USUBJID\", \"ARM\"]], on=\"USUBJID\", suffixes=(\"_tte\", \"\"))\nfor arm, rows in os_.groupby(\"ARM\", observed=True):\n    SurvfuncRight(rows[\"AVAL\"], 1 - rows[\"CNSR\"]).plot()\n";
+    return { python: py, r: r };
+  }
   function moduleCode(pane) {
-    var leaf = pane.getAttribute("data-value");
+    var leaf = pane.getAttribute("data-route");
     var host = $(".za-mod", pane);
     var key = host && host.getAttribute("data-za-mod");
     var f = filterCode(pane);
     if (key && MODS[key] && MODS[key].code) return DATA_CODE + f + "\n" + MODS[key].code(ctx(pane, key));
-    if (leaf === "TLG Catalog") return tlgCode(S.tlg || firstTlg());
-    var single = $(".tn-tlg-single", pane);
-    if (single) return tlgCode(single.getAttribute("data-tn-tlg"));
-    if (leaf === "Learn ARD") { var l = $(".tn-learn", pane); var id = l && l.tnLearn && l.tnLearn.state.id; return deckCode(id, "python") || (DATA_CODE + f + "\n" + deckCode(id, "r2")); }
-    if (leaf === "Visualizations") return DATA_CODE + f + "\n# The visualizations are drawn in the browser (zeal_pages.js) from ADSL, ADAE and ADTTE;\n# in Python, e.g. the Kaplan-Meier curves (the TLG Catalog's KMG01, run by Zeal):\nfrom zeal.tlg import api as z\nprint(z.run_template(\"KMG01\", datasets))\n";
+    if (leaf === "learn-ard") { var l = $(".tn-learn", pane); var id = l && l.tnLearn && l.tnLearn.state.id; return DATA_CODE + f + "\n" + deckCode(id, "r2"); }
+    if (leaf === "visualizations") return DATA_CODE + f + "\n# The visualizations are drawn in the browser (zeal_pages.js) from ADSL, ADAE and ADTTE:\n# in R, e.g. the Kaplan-Meier curves:\nfit <- survival::survfit(survival::Surv(AVAL, 1 - CNSR) ~ ARM,\n  data = merge(ADTTE[ADTTE$PARAMCD == \"OS\", ], ADSL[c(\"USUBJID\", \"ARM\")]))\nplot(fit)\n\n# in Python (zeal.tlg):\n# from statsmodels.duration.survfunc import SurvfuncRight\n";
     return DATA_CODE + f;
   }
+  function reportCount() {
+    var n = S.report.length;
+    $$(".zl-report-n").forEach(function (b) { b.textContent = String(n); b.hidden = !n; });
+  }
+  function saveReport() { save("report", S.report.slice(-40)); reportCount(); }
+  // cards added on other pages (the canvas) since: the shell's store is the report
+  function syncReport() { S.report = load("report", []) || []; reportCount(); }
   function addToReport(pane) {
+    syncReport();
     var path = pane.getAttribute("data-za-path") || pane.getAttribute("data-value");
-    var host = $(".za-mod", pane) || $(".tn-viz .tn-viz-view", pane) || $(".tn-tlg-output", pane) || $(".tn-learn-body", pane) || $(".tn-story-vs-wrap", pane);
-    if (!host) { toast("Nothing to add from this module"); return; }
+    var host = $(".za-mod", pane) || $(".tn-viz .tn-viz-view", pane) || $(".tn-learn-body", pane) || $(".tn-story-vs-wrap", pane);
+    if (!host) { toast("Nothing to add from this page"); return; }
     var clone = host.cloneNode(true);
     $$("input, select, button, .za-encoding, .tn-table-bar, .tn-table-pager, .tn-viz-pills", clone).forEach(function (x) { x.remove(); });
-    S.report.push({ title: path, when: new Date().toLocaleString(), html: clone.innerHTML, code: moduleCode(pane), source: source().label });
+    var pc = pageCode(pane);
+    S.report.push({ title: path, when: new Date().toLocaleString(), html: clone.innerHTML, code: pc.python || pc.r, source: source().label });
+    saveReport();
     toast("Added to the report (" + S.report.length + "): Report \u203a Preview");
-    var prev = $("#za-m-report");
-    if (prev && prev.classList.contains("active")) renderReport();
   }
   function renderReport() {
     var host = $(".za-report");
     if (!host) return;
+    syncReport();
     host.innerHTML = "";
-    if (!S.report.length) { host.appendChild(h("div", { class: "tn-empty", text: "The report is empty: Add to Report, in any module, puts its output here." })); return; }
+    if (!S.report.length) { host.appendChild(h("div", { class: "tn-empty", text: "The report is empty: Add to report, on any page, puts what it shows here." })); return; }
     host.appendChild(h("div", { class: "za-report-bar" }, [
-      h("span", { text: S.report.length + " card" + (S.report.length > 1 ? "s" : "") }), h("span", { class: "tn-grow" }),
-      h("button", { type: "button", class: "btn btn-default btn-sm", text: "Download (HTML)", onclick: downloadReport }),
-      h("button", { type: "button", class: "btn btn-default btn-sm", text: "Reset", onclick: function () { S.report = []; renderReport(); } })
+      h("span", { text: S.report.length + " card" + (S.report.length > 1 ? "s" : "") }), h("span", { class: "za-grow" }),
+      h("button", { type: "button", class: "zl-btn zl-btn-sm", text: "Download (HTML)", onclick: downloadReport }),
+      h("button", { type: "button", class: "zl-btn zl-btn-sm", text: "Reset", onclick: function () { S.report = []; saveReport(); renderReport(); } })
     ]));
     S.report.forEach(function (c, i) {
       host.appendChild(h("section", { class: "za-report-card" }, [
-        h("header", null, [h("b", { text: c.title }), h("small", { text: c.when + " \u00b7 " + c.source }), h("span", { class: "tn-grow" }),
-          h("button", { type: "button", class: "za-link", text: "Up", disabled: i === 0 ? true : null, onclick: function () { var x = S.report.splice(i, 1)[0]; S.report.splice(i - 1, 0, x); renderReport(); } }),
-          h("button", { type: "button", class: "za-link", text: "Remove", onclick: function () { S.report.splice(i, 1); renderReport(); } })]),
+        h("header", null, [h("b", { text: c.title }), h("small", { text: c.when + " \u00b7 " + c.source }), h("span", { class: "za-grow" }),
+          h("button", { type: "button", class: "za-link", text: "Up", disabled: i === 0 ? true : null, onclick: function () { var x = S.report.splice(i, 1)[0]; S.report.splice(i - 1, 0, x); saveReport(); renderReport(); } }),
+          h("button", { type: "button", class: "za-link", text: "Remove", onclick: function () { S.report.splice(i, 1); saveReport(); renderReport(); } })]),
         h("div", { class: "za-report-body", html: c.html }),
-        h("details", null, [h("summary", { text: "Code (Python)" }), codeBlock(c.code)])
+        h("details", null, [h("summary", { text: "The code" }), codeBlock(c.code)])
       ]));
     });
   }
   function downloadReport() {
     var css = Array.prototype.map.call(doc.querySelectorAll("style"), function (s) { return s.textContent; }).join("\n");
     var body = S.report.map(function (c) {
-      return "<section class=\"za-report-card\"><header><b>" + esc(c.title) + "</b> <small>" + esc(c.when + " \u00b7 " + c.source) + "</small></header><div class=\"za-report-body\">" + c.html + "</div><details><summary>Code (Python)</summary><pre>" + esc(c.code) + "</pre></details></section>";
+      return "<section class=\"za-report-card\"><header><b>" + esc(c.title) + "</b> <small>" + esc(c.when + " \u00b7 " + c.source) + "</small></header><div class=\"za-report-body\">" + c.html + "</div><details><summary>The code</summary><pre>" + esc(c.code) + "</pre></details></section>";
     }).join("\n");
-    var html = "<!DOCTYPE html><html lang=\"en\" data-bs-theme=\"" + (doc.documentElement.getAttribute("data-bs-theme") || "light") + "\"><head><meta charset=\"utf-8\"><title>Zeal report</title><style>" + css + "</style></head><body class=\"za-report-page\"><h1>Zeal report</h1>" + body + "</body></html>";
+    var html = "<!DOCTYPE html><html lang=\"en\" data-zl-theme=\"" + (doc.documentElement.getAttribute("data-zl-theme") || "light") + "\"><head><meta charset=\"utf-8\"><title>Zeal report</title><style>" + css + "</style></head><body class=\"za-report-page\"><h1>Zeal report</h1>" + body + "</body></html>";
     P.download("zeal-report.html", html, "text/html");
   }
   function snapshots() {
-    var list = load("offline-snapshots", []);
+    var list = load("snapshots", []);
     var body = h("div");
     var paint = function () {
       body.innerHTML = "";
       body.appendChild(h("p", { class: "tn-learn-hint", text: "A snapshot keeps the filters of the sidebar; restore it at any time (kept in this browser)." }));
-      var name = h("input", { type: "text", class: "form-control form-control-sm", placeholder: "Name of the snapshot", value: "Snapshot " + (list.length + 1) });
-      body.appendChild(h("div", { class: "za-snap-new" }, [name, h("button", { type: "button", class: "btn btn-primary btn-sm", text: "Take a snapshot", onclick: function () {
+      var name = h("input", { type: "text", class: "zl-input", placeholder: "Name of the snapshot", value: "Snapshot " + (list.length + 1) });
+      body.appendChild(h("div", { class: "za-snap-new" }, [name, h("button", { type: "button", class: "zl-btn zl-btn-primary zl-btn-sm", text: "Take a snapshot", onclick: function () {
         list.push({ name: name.value || "Snapshot", when: new Date().toLocaleString(), source: S.source, where: S.where, range: S.range });
-        save("offline-snapshots", list);
+        save("snapshots", list);
         paint();
       } })]));
       body.appendChild(h("ul", { class: "za-snaps" }, list.map(function (s, i) {
-        return h("li", null, [h("b", { text: s.name }), h("small", { text: s.when }), h("span", { class: "tn-grow" }),
+        return h("li", null, [h("b", { text: s.name }), h("small", { text: s.when }), h("span", { class: "za-grow" }),
           h("button", { type: "button", class: "za-link", text: "Restore", onclick: function () {
             if (s.source && D.sources.some(function (x) { return x.key === s.source; })) S.source = s.source;
             S.where = JSON.parse(JSON.stringify(s.where)); S.range = JSON.parse(JSON.stringify(s.range));
-            refilter(); toast("Restored: " + s.name);
+            paintStudy(); refilter(); toast("Restored: " + s.name);
           } }),
-          h("button", { type: "button", class: "za-link", text: "Delete", onclick: function () { list.splice(i, 1); save("offline-snapshots", list); paint(); } })]);
+          h("button", { type: "button", class: "za-link", text: "Delete", onclick: function () { list.splice(i, 1); save("snapshots", list); paint(); } })]);
       })));
     };
     paint();
-    modal("Snapshot Manager", body, { size: "md" });
+    modal("Snapshot Manager", body, { size: "md", sub: "the filters, kept" });
   }
   function filterManager() {
     var vars = Object.keys(S.where).concat(Object.keys(S.range));
-    var panes = $$(".za-tabbable > .tab-content > .tab-pane[data-za-path]");
-    var t = h("table", { class: "table table-sm tn-zebra za-fm" }, [
-      h("thead", null, [h("tr", null, [h("th", { text: "Module" })].concat(vars.map(function (v) { return h("th", { text: "ADSL " + v }); })).concat([h("th", { text: "ADSL SAFFL" })]))]),
+    var panes = $$(".za-pane[data-za-path]");
+    var t = h("table", { class: "za-table tn-zebra za-fm" }, [
+      h("thead", null, [h("tr", null, [h("th", { text: "Page" })].concat(vars.map(function (v) { return h("th", { text: "ADSL " + v }); })).concat([h("th", { text: "Population" })]))]),
       h("tbody", null, panes.map(function (p) {
-        return h("tr", null, [h("td", { text: p.getAttribute("data-za-path") })].concat(vars.map(function () { return h("td", { class: "za-fm-on", text: "\u25cf" }); })).concat([h("td", { class: isSafety(p) ? "za-fm-on" : "za-fm-off", text: isSafety(p) ? "Y" : "\u2014" })]));
+        var pop = isSafety(p) ? "SAFFL = Y" : isEfficacy(p) ? "ITTFL = Y" : "\u2014";
+        return h("tr", null, [h("td", { text: p.getAttribute("data-za-path") })].concat(vars.map(function () { return h("td", { class: "za-fm-on", text: "\u25cf" }); })).concat([h("td", { class: pop === "\u2014" ? "za-fm-off" : "za-fm-on", text: pop })]));
       }))
     ]);
-    modal("Filter Manager", h("div", null, [h("p", { class: "tn-learn-hint", text: "The filters of the sidebar apply to every module; the safety modules also keep the safety population (SAFFL = Y), as in the app." }), h("div", { class: "tn-scroll-x" }, [t])]), { size: "xl" });
+    modal("Filter Manager", h("div", null, [h("p", { class: "tn-learn-hint", text: "The filters of the sidebar apply to every page; the safety pages also keep the safety population (SAFFL = Y), the efficacy pages the intent-to-treat population (ITTFL = Y)." }), h("div", { class: "tn-scroll-x" }, [t])]), { size: "xl", sub: "every page's filters" });
   }
 
-  /* ---- TLG Catalog ------------------------------------------------------------------------------ */
+  /* ---- The TLG outputs: their code, their result, the ARD outputs computed here ------------------- */
 
-  function firstTlg() { var b = $(".tn-tlg-item"); return b ? b.getAttribute("data-value") : null; }
-  function catalogEntry(id) { return D.canvas ? D.canvas.catalog.filter(function (e) { return e.id === id; })[0] : null; }
+  function catalogEntry(id) { return D.canvas && D.canvas.catalog ? D.canvas.catalog.filter(function (e) { return e.id === id; })[0] : null; }
   function deckCode(id, card) {
+    if (!id) return "";
     var t = D.canvas && D.canvas.templates && D.canvas.templates[id];
-    var c = t && arr(t.deck).filter(function (x) { return x.id === card; })[0];
-    return c ? c.code : "";
+    var deck = t ? t.deck : S.built[id] && S.built[id].deck;
+    var c = arr(deck).filter(function (x) { return x.id === card; })[0];
+    return c ? c.code : "# the code of " + id + " (" + card + ") is on its way: open it on the canvas (its Code pane)";
   }
-  // an output's code: the Python Zeal runs (the code deck's Python card), else its R
-  function tlgCode(id) {
-    var py = deckCode(id, "python");
-    if (py) return py;
-    var t = D.canvas && D.canvas.templates[id];
-    return DATA_CODE + filterCode() + "\n# ---- " + id + " ----\n" + (t ? t.status.code : "");
+  // the result of a TLG output: the offline page's (built with the page), else the host's (cb(t))
+  function built(id, cb) {
+    var t = D.canvas && D.canvas.tlg && D.canvas.tlg[id];
+    if (t) { cb(t); return; }
+    if (S.built[id]) { cb(S.built[id]); return; }
+    if (!O.fetchTlg) { cb(null); return; }
+    O.fetchTlg(id).then(function (x) { S.built[id] = x; cb(x); }, function () { cb(null); });
   }
   function isNativeId(id) { return /_ARD$/.test(id) && E.outputs.indexOf(id) >= 0; }
   function liveTable(id, caption) {
@@ -550,113 +575,60 @@
       ].concat(r.cells.map(function (x, i) { return h("td", { class: t.columns[i].overall ? "za-col-all" : null, text: x }); }))));
     });
     return h("div", null, [
-      h("div", { class: "tn-tlg-scroll tn-tlg-gt" }, [h("table", { class: "za-table tn-zebra" }, [h("thead", null, [head]), body])]),
-      caption === false ? null : h("p", { class: "tn-tlg-note", text: caption || ("Computed in this page (the definitions of {cards}, as zeal.ard) on " + source().label + ", with the filters of the sidebar.") })
+      h("div", { class: "tn-tlg-scroll tn-tlg-gt" }, [h("table", { class: "za-arm-table tn-zebra" }, [h("thead", null, [head]), body])]),
+      caption === false ? null : h("p", { class: "tn-tlg-note", text: caption || ("Computed in this page (the definitions of {cards}) on " + source().label + ", with the filters of the sidebar.") })
     ]);
-  }
-  function tlgShow(id) {
-    if (!id) return;
-    S.tlg = id;
-    tlgFill(id, $("#tlg-header"), $("#tlg-output"));
-  }
-  // an output's header and result (the TLG Catalog's page, an efficacy module)
-  // an output the page does not carry: Zeal's host computes it (its header, result and code deck)
-  function ensureTlg(id, done) {
-    var have = D.canvas && D.canvas.tlg && D.canvas.tlg[id];
-    if (have || !H.tlg || !id) { done(); return; }
-    H.tlg(id).then(function (r) {
-      D.canvas = D.canvas || { tlg: {}, templates: {}, catalog: [] };
-      D.canvas.tlg = D.canvas.tlg || {};
-      D.canvas.templates = D.canvas.templates || {};
-      D.canvas.tlg[id] = { header: r.header, ok: r.ok, output: r.output };
-      D.canvas.templates[id] = { deck: r.deck || [], status: { code: r.code || "" } };
-      done();
-    }, function (e) {
-      D.canvas.tlg[id] = { header: "", ok: false, output: '<div class="tn-tlg-message tn-tlg-message-error"><h4>The host could not make this output</h4><p>' + esc(String(e && e.message || e)) + "</p></div>" };
-      done();
-    });
-  }
-  function tlgFill(id, hd, out) {
-    if (!hd || !out) return;
-    if (H.tlg && !(D.canvas && D.canvas.tlg && D.canvas.tlg[id])) {
-      out.innerHTML = "";
-      out.appendChild(h("p", { class: "tn-learn-hint", text: "Computing " + id + " on " + source().label + "\u2026" }));
-      ensureTlg(id, function () { tlgFill(id, hd, out); });
-      return;
-    }
-    var t = D.canvas && D.canvas.tlg && D.canvas.tlg[id];
-    hd.innerHTML = t ? t.header : "";
-    out.innerHTML = "";
-    if (isNativeId(id)) { out.appendChild(liveTable(id)); return; }
-    if (t && t.output) { out.innerHTML = t.output; if (t.ok) out.appendChild(h("p", { class: "tn-tlg-note za-built-note", text: (D.host ? "Computed by Zeal's host on " + source().label + " (all the patients); the canvas runs it again on what you change." : "Computed when this page was built, on " + D.sources[0].label + " (all the patients): Zeal's host computes it on the filtered data.") })); return; }
-    var e = catalogEntry(id);
-    var ready = D.outputs.filter(function (o) { return o.legacy === id; })[0];
-    out.appendChild(h("div", { class: "tn-tlg-message tn-tlg-message-info" }, [
-      h("h4", { text: "Not in this page" }),
-      h("p", { text: "The page was built without this output's result: Zeal's host computes it (python -m zeal serve). \u201cShow code\u201d has its code." }),
-      ready ? h("p", null, [id + " is ARD Ready: ", h("button", { type: "button", class: "btn btn-default btn-sm", text: "Show " + ready.id + " (computed in this page) \u203a", onclick: function () { var b = $('.tn-tlg-item[data-value="' + ready.id + '"]'); if (b) b.click(); } })]) : null
-    ]));
-  }
-  function tlgArd(id) {
-    var body = h("div");
-    var rows, cols, where;
-    if (isNativeId(id)) {
-      var res = E.ard(id, source(), filters());
-      body.appendChild(liveTable(id, false));
-      rows = E.flat(res);
-      cols = Object.keys(rows[0] || {});
-      where = "computed in this page, with the filters";
-    } else {
-      var l = learnData(id);
-      if (!l || l.error) { body.appendChild(h("div", { class: "bk-message" }, [h("strong", { text: "No ARD" }), h("p", { text: (l && l.error) || "This output has no ARD in this page." })])); }
-      rows = l && l.rows ? P.rowsOf(l.rows) : [];
-      cols = l && l.rows ? arr(l.rows.cols) : [];
-      where = D.learn ? D.learn.where : "";
-    }
-    if (rows.length) {
-      body.appendChild(h("p", { class: "tn-tlg-note", text: rows.length + " statistics (" + where + ")" }));
-      body.appendChild(P.table({ cols: cols, rows: rows, per: 15, numeric: ["stat"] }));
-    }
-    var code = deckCode(id, "r2");
-    body.appendChild(h("details", { class: "tn-tlg-ard-code" }, [h("summary", { text: "The code: {cards} + {gtsummary}" }), codeBlock(code, "r")]));
-    modal(id + " \u00b7 Analysis Results Dataset", body, { size: "xl", footer: [
-      h("button", { type: "button", class: "btn btn-default", "data-bk-open": id, "data-bk-lang": "ard", "data-bs-dismiss": "modal", text: "Open in Canvas" }),
-      rows.length ? h("button", { type: "button", class: "btn btn-default", text: "Download CSV", onclick: function () { P.download(id.toLowerCase() + "-ard.csv", P.csv(cols, rows), "text/csv"); } }) : null
-    ] });
   }
 
   /* ---- Learn ARD ------------------------------------------------------------------------------- */
 
-  function learnData(id) { return D.learn && D.learn.ards ? D.learn.ards[id] : null; }
+  function learnData(id) { return (D.learn && D.learn.ards && D.learn.ards[id]) || S.learnCache[id] || null; }
   function learnProvide(id) {
     var el = $(".tn-learn");
     if (!el || !el.tnLearn) return;
     var e = catalogEntry(id) || { id: id };
-    var msg;
+    var send = function (msg) {
+      msg.code = { r1: deckCode(id, "r1"), r2: deckCode(id, "r2") };
+      setTimeout(function () { el.tnLearn.receive(msg); }, 0);
+    };
+    if (isNativeId(id) && O.fetchTlg && !(S.built[id] && S.built[id].deck) && !(D.canvas && D.canvas.templates && D.canvas.templates[id])) {
+      O.fetchTlg(id).then(function (t) { S.built[id] = t; learnProvide(id); }, function () { S.built[id] = { deck: [] }; learnProvide(id); });
+      return;
+    }
     if (isNativeId(id)) {
       var rows = E.flat(E.ard(id, source(), filters()));
       var cols = Object.keys(rows[0] || {});
       var data = {};
       cols.forEach(function (c) { data[c] = rows.map(function (r) { return r[c] === undefined ? null : r[c]; }); });
-      msg = { id: id, title: e.title, native: true, todo: 0, n: rows.length, rows: { cols: cols, data: data }, where: "this page's data (" + source().label + "), with the filters of the sidebar" };
-    } else {
-      var l = learnData(id);
-      if (!l && H.learn) {
-        H.learn(id).then(function (m) { D.learn.ards[id] = m; learnProvide(id); }, function (err) { D.learn.ards[id] = { id: id, error: String(err && err.message || err) }; learnProvide(id); });
-        return;
-      }
-      l = l || { id: id, error: "This table's ARD is not in this page." };
-      msg = JSON.parse(JSON.stringify(l));
-      msg.where = (source().key === D.sources[0].key ? "" : D.sources[0].label + ": ") + (D.learn ? D.learn.where : "");
+      send({ id: id, title: e.title, native: true, todo: 0, n: rows.length, rows: { cols: cols, data: data }, where: "this page's data (" + source().label + "), with the filters of the sidebar" });
+      return;
     }
-    var mc = msg.code || {};
-    msg.code = { r1: deckCode(id, "r1") || mc.r1 || "", r2: deckCode(id, "r2") || mc.r2 || "", py: deckCode(id, "python") || mc.py || "" };
-    setTimeout(function () { el.tnLearn.receive(msg); }, 0);
+    var l = learnData(id);
+    if (!l && O.fetchLearn) {
+      // the host computes the table's ARD; its code (the deck) comes with it
+      var deckP = O.fetchTlg && !(S.built[id] && S.built[id].deck) ? O.fetchTlg(id).catch(function () { return null; }) : Promise.resolve(null);
+      Promise.all([O.fetchLearn(id), deckP]).then(function (x) {
+        S.learnCache[id] = x[0];
+        if (x[1]) S.built[id] = x[1];
+        var m = JSON.parse(JSON.stringify(x[0]));
+        m.where = x[0].where || (D.learn ? D.learn.where : "");
+        send(m);
+      }, function (err) { send({ id: id, error: "The ARD could not be computed: " + (err && err.message || err) }); });
+      return;
+    }
+    var msg = JSON.parse(JSON.stringify(l || { id: id, error: "This table's ARD is not in this page." }));
+    msg.where = (source().key === D.sources[0].key ? "" : D.sources[0].label + ": ") + (D.learn ? D.learn.where : "");
+    send(msg);
   }
   function learnRefresh() {
     var el = $(".tn-learn");
     if (!el) return;
-    if (!el.tnLearn) { P.learn(el, learnProvide); return; }
+    if (!el.tnLearn) {
+      P.learn(el, learnProvide);
+      var want = O.learnWant;
+      if (want && el.tnLearn) { O.learnWant = null; el.tnLearn.want(want); }
+      return;
+    }
     var id = el.tnLearn.state.id;
     if (id && isNativeId(id)) learnProvide(id);
   }
@@ -664,54 +636,63 @@
   /* ---- Start --------------------------------------------------------------------------------------- */
 
   function wire() {
-    doc.addEventListener("zeal:tlg", function (e) { if (e.detail && e.detail.id) tlgShow(e.detail.id); });
-    doc.addEventListener("shown.bs.tab", function (e) {
-      var t = e.target;
-      var id = t && (t.getAttribute("data-bs-target") || t.getAttribute("href") || "");
-      var pane = id && id.charAt(0) === "#" ? doc.getElementById(id.slice(1)) : null;
-      if (!pane || !pane.closest(".za-tabbable")) return;
-      if (pane.id === "za-m-report") { renderReport(); return; }
-      if (pane.closest(".tab-content").parentElement.classList.contains("za-tabbable")) shown(pane);
+    doc.addEventListener("zeal:shown", function (e) {
+      var pane = e.detail && e.detail.pane;
+      if (!pane || !pane.classList.contains("za-pane")) return;
+      if (e.detail.query && e.detail.query.id && pane.getAttribute("data-route") === "learn-ard") O.learnWant = e.detail.query.id;
+      if (e.detail.query && e.detail.query.viz) save("viz", e.detail.query.viz);
+      shown(pane);
+      if (O.learnWant) { var el = $(".tn-learn", pane); if (el && el.tnLearn) { el.tnLearn.want(O.learnWant); O.learnWant = null; } }
     });
     doc.addEventListener("click", function (e) {
       var act = e.target.closest && e.target.closest("[data-za-act]");
       if (act) {
-        var pane = paneOf(act) || S.pane;
+        var pane = act.closest(".za-pane") || S.pane;
         if (!pane) return;
-        if (act.getAttribute("data-za-act") === "report") addToReport(pane);
-        else showCode(pane.getAttribute("data-value") + " \u00b7 code (Python)", moduleCode(pane));
+        var a = act.getAttribute("data-za-act");
+        if (a === "report") addToReport(pane);
+        else if (a === "code") showCode((pane.getAttribute("data-value") || "") + " \u00b7 code", pageCode(pane));
+        else if (a === "snapshots") snapshots();
+        else if (a === "filters") filterManager();
         return;
       }
-      var rep = e.target.closest && e.target.closest("[data-za-report]");
+      var rep = e.target.closest && e.target.closest("[data-report]");
       if (rep) {
-        if (rep.getAttribute("data-za-report") === "download") { if (S.report.length) downloadReport(); else toast("The report is empty"); }
-        else { S.report = []; renderReport(); toast("The report is empty"); }
+        if (rep.getAttribute("data-report") === "download") { if (S.report.length) downloadReport(); else toast("The report is empty"); }
+        else { S.report = []; saveReport(); renderReport(); toast("The report is empty"); }
         return;
       }
-      if (e.target.closest && e.target.closest("#za-snapshot")) { snapshots(); return; }
-      if (e.target.closest && e.target.closest("#za-filter-manager")) { filterManager(); return; }
-      // an output's Show code and ARD (the TLG Catalog, the efficacy modules): the output of its header
-      var sc = e.target.closest && e.target.closest('.tn-tlg-toolbar [id$="-show_code"]');
-      var sa = e.target.closest && e.target.closest('.tn-tlg-toolbar [id$="-show_ard"]');
-      if (sc || sa) {
-        var chip = $(".tn-tlg-chip-id", (sc || sa).closest(".tn-tlg-toolbar"));
-        var tid = chip ? chip.textContent.trim() : (S.tlg || firstTlg());
-        if (sc) showCode(tid + " \u00b7 code (Python)", tlgCode(tid)); else tlgArd(tid);
+      var tog = e.target.closest && e.target.closest(".za-side-toggle");
+      if (tog) {
+        var lay = tog.closest(".za-layout");
+        var off = !lay.classList.contains("za-side-off");
+        $$(".za-layout").forEach(function (x) { if (!x.classList.contains("za-no-side")) x.classList.toggle("za-side-off", off); });
+        save("side-off", off);
         return;
       }
+      // "Open in canvas" where the page has no canvas (the host's app page): to the canvas page
+      var open = e.target.closest && e.target.closest("[data-bk-open]");
+      if (open && !$(".bk-app") && window.Zeal && window.Zeal.href) {
+        e.preventDefault();
+        location.href = window.Zeal.href("canvas?template=" + open.getAttribute("data-bk-open"));
+      }
+    });
+    doc.addEventListener("keydown", function (e) {
+      if (e.key !== "\\" || e.ctrlKey || e.metaKey || e.altKey) return;
+      var t = e.target;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      var b = S.pane && $(".za-side-toggle", S.pane);
+      if (b) { e.preventDefault(); b.click(); }
     });
   }
 
-  function start(data, hooks) {
-    H = hooks || {};
+  function start(data, opts) {
     P = window.ZealPages; E = window.ZealEngine; HL = window.zealHighlight; OFF = window.ZealStandIn;
     C = P.chart; h = P.h; svg = P.svg; esc = P.esc;
     D = data;
+    O = opts || {};
     D.learn = D.learn || { ards: {} };
-    D.learn.ards = D.learn.ards || {};
-    D.outputs = D.outputs || [];
-    D.host = !!H.tlg;
-    // CHG is AVAL - BASE (the page does not carry it)
+    // CHG is AVAL - BASE (the pages do not carry it)
     D.sources.forEach(function (src) {
       ["ADLB", "ADVS", "ADEG"].forEach(function (n) {
         var t = src[n];
@@ -720,48 +701,55 @@
       });
     });
     S.source = D.sources[0].key;
-    var saved = load("offline-source", null);
+    var saved = O.mode === "offline" ? load("offline-source", null) : null;
     if (saved && D.sources.some(function (s) { return s.key === saved; })) S.source = saved;
     defaults();
+    var kept = load("filters:" + S.source, null);
+    if (kept && kept.where && kept.range) { S.where = kept.where; S.range = kept.range; }
+    S.report = load("report", []) || [];
+    reportCount();
+    if (load("side-off", false)) $$(".za-layout").forEach(function (x) { if (!x.classList.contains("za-no-side")) x.classList.add("za-side-off"); });
     wire();
-    // bslib's sidebars (their start-up scripts were taken out of the page)
-    try { if (window.bslib && window.bslib.Sidebar) window.bslib.Sidebar.initCollapsibleAll(); } catch (e) { /* ignore */ }
-    if (OFF) {
-      OFF.on("zeal_data_dialog", function () { dataDialog(); });
-      OFF.start(D.canvas || { templates: {}, datasets: [], schemas: {}, catalog: [] }, {
-        liveOutput: function (id) { return liveTable(id); },
-        liveArdView: function (id) {
-          var rows = E.flat(E.ard(id, source(), filters()));
-          return h("div", null, [liveTable(id, false), h("div", { style: "margin-top:12px" }, [P.table({ cols: Object.keys(rows[0] || {}), rows: rows, per: 15, numeric: ["stat"] })])]);
-        },
-        showCode: function (code) { showCode("The code of the canvas", code); }
-      });
+    if (O.mode === "offline") {
+      paintStudy();
+      ["zl-data-btn", "zl-study"].forEach(function (id) { var b = doc.getElementById(id); if (b) b.addEventListener("click", dataDialog); });
+      if (OFF) {
+        OFF.on("zeal_data_dialog", function () { dataDialog(); });
+        OFF.start(D.canvas || { templates: {}, datasets: [], schemas: {}, catalog: [] }, {
+          liveOutput: function (id) { return liveTable(id); },
+          liveArdView: function (id) {
+            var rows = E.flat(E.ard(id, source(), filters()));
+            return h("div", null, [liveTable(id, false), h("div", { style: "margin-top:12px" }, [P.table({ cols: Object.keys(rows[0] || {}), rows: rows, per: 15, numeric: ["stat"] })])]);
+          },
+          showCode: function (code) { showCode("The code of the canvas", code); }
+        });
+      }
     }
-    if (source().key !== D.sources[0].key) setSource(S.source);
-    var pane = activePane();
-    if (pane) shown(pane);
-    // the module a link asks for (#/...) is shown by Zeal.js
+    // the view shown before the data came: shown again, now that its page can be drawn
+    var r = location.hash.indexOf("#/") === 0 ? location.hash.slice(2) : null;
+    if (window.Zeal && window.Zeal.show && (r || O.route)) window.Zeal.show(r || O.route);
+    else { var pane = activePane(); if (pane) shown(pane); }
     doc.documentElement.classList.add("za-ready");
   }
 
-  window.ZealPage = { start: start, modules: MODS, state: S, helpers: null, dataDialog: function () { dataDialog(); }, setSource: function (k) { setSource(k); } };
-  // the page's own modules (below) register here
-  window.ZealPage.register = function (key, mod) { MODS[key] = mod; };
-  window.ZealPage.api = function () {
-    return { D: D, S: S, source: source, filters: filters, mask: mask, rowsOf: rowsOf, adslOf: adslOf, colInfo: colInfo, levelsIn: levelsIn, datasets: datasets, catalogEntry: catalogEntry, deckCode: deckCode, liveTable: liveTable, fmtInt: fmtInt, slug: slug, load: load, save: save };
+  window.ZealApp = { start: start, modules: MODS, state: S };
+  // the app's own modules (below) register here
+  window.ZealApp.register = function (key, mod) { MODS[key] = mod; };
+  window.ZealApp.api = function () {
+    return { D: D, S: S, source: source, filters: filters, mask: mask, rowsOf: rowsOf, adslOf: adslOf, colInfo: colInfo, levelsIn: levelsIn, datasets: datasets, catalogEntry: catalogEntry, deckCode: deckCode, liveTable: liveTable, built: built, fmtInt: fmtInt, slug: slug, load: load, save: save };
   };
 })();
 
 /*
- * The classic modules (after teal.modules.general and
- * teal.modules.clinical): the same labels, defaults and datasets as Gen 4's
- * modules, drawn in the browser on the page's data and the sidebar's
- * filters. Each module: render(el, ctx) and code(ctx), the Python (pandas,
- * matplotlib, statsmodels, Zeal) of what it shows.
+ * The app's own modules (Gen 4 showed teal's: teal.modules.general and
+ * teal.modules.clinical, which need R): the same labels, defaults and
+ * datasets, drawn in the browser on the page's data and the sidebar's
+ * filters. Each module: render(el, ctx) and code(ctx), the code of what it
+ * shows (R, as teal writes it).
  */
 (function () {
   "use strict";
-  var T = window.ZealPage;
+  var T = window.ZealApp;
   var doc = document;
   var arr = function (x) { return Array.isArray(x) ? x : x === null || x === undefined ? [] : [x]; };
   function P() { return window.ZealPages; }
@@ -770,9 +758,9 @@
   function svg() { return P().svg.apply(null, arguments); }
   function C() { return P().chart; }
   function A() { return T.api(); }
-  var q = function (x) { return JSON.stringify(String(x)); };
+  var q = function (x) { return '"' + String(x).replace(/"/g, '\\"') + '"'; };
 
-  /* ---- Layout: the output, and the encodings (teal.widgets' standard layout) ---------------------- */
+  /* ---- Layout: the output, and the encodings (the standard layout of an analysis: output and encodings) ---------------------- */
 
   function layout(el, controls) {
     var out = h("div", { class: "za-mod-out" });
@@ -786,7 +774,7 @@
   // a select: options are strings or [value, label]; onchange(value)
   function select(label, options, current, onchange, opts) {
     opts = opts || {};
-    var s = h("select", { class: "form-select form-select-sm", multiple: opts.multiple ? true : null, size: opts.multiple ? Math.min(6, options.length) : null },
+    var s = h("select", { class: "zl-select", multiple: opts.multiple ? true : null, size: opts.multiple ? Math.min(6, options.length) : null },
       (opts.none ? [h("option", { value: "", text: opts.none })] : []).concat(options.map(function (o) {
         var v = Array.isArray(o) ? o[0] : o, l = Array.isArray(o) ? o[1] : o;
         var on = opts.multiple ? arr(current).indexOf(v) >= 0 : v === current;
@@ -799,9 +787,9 @@
   }
   function check(label, on, onchange) {
     var id = "za-c-" + Math.random().toString(36).slice(2, 8);
-    var cb = h("input", { type: "checkbox", class: "form-check-input", id: id, checked: on ? true : null });
+    var cb = h("input", { type: "checkbox", class: "za-check-input", id: id, checked: on ? true : null });
     cb.addEventListener("change", function () { onchange(cb.checked); });
-    return h("div", { class: "form-check za-check" }, [cb, h("label", { class: "form-check-label", for: id, text: label })]);
+    return h("div", { class: "form-check za-check" }, [cb, h("label", { class: "za-check-label", for: id, text: label })]);
   }
   function title(out, t, sub) {
     out.appendChild(h("h3", { class: "tn-chart-title", text: t }));
@@ -810,7 +798,7 @@
   function empty(out, text) { out.appendChild(h("div", { class: "tn-empty", text: text || "No data with these settings and filters." })); }
   function note(out, text) { out.appendChild(h("p", { class: "za-mod-note", text: text })); }
   function missingDs(out, name) {
-    empty(out, "These data have no " + name + " in this page" + (A().source().study ? " (the sample studies carry ADSL, ADAE and ADTTE: the app's data has the other datasets)" : "") + ".");
+    empty(out, "These data have no " + name + " in this page" + (A().source().study ? " (the sample studies carry ADSL, ADAE and ADTTE: the study's own data has the other datasets)" : "") + ".");
   }
 
   function vars(name, type) {
@@ -836,7 +824,7 @@
   function armVar(src, safety) { return src.ADSL.cols[safety ? "ACTARM" : "ARM"] ? (safety ? "ACTARM" : "ARM") : "ARM"; }
   function statsTable(groups, cols) {
     cols = cols || ["n", "Mean", "SD", "Median", "Q1", "Q3", "Min", "Max"];
-    return h("div", { class: "tn-scroll-x" }, [h("table", { class: "table table-sm tn-zebra za-stats" }, [
+    return h("div", { class: "tn-scroll-x" }, [h("table", { class: "za-table tn-zebra za-stats" }, [
       h("thead", null, [h("tr", null, [h("th", { text: "" })].concat(cols.map(function (c) { return h("th", { class: "tn-num", text: c }); })))]),
       h("tbody", null, groups.map(function (g) {
         var s = g.s;
@@ -994,26 +982,29 @@
   function distinct(rows, subjOf) { var s = {}; rows.forEach(function (r) { s[subjOf(r)] = true; }); return Object.keys(s).length; }
   function tlgNote(id) {
     var e = A().catalogEntry(id);
-    return e ? "As the TLG Catalog's " + id + " (" + e.title + "); Zeal runs it in Python (zeal.tlg); the canvas opens it as blocks." : "";
+    return e ? "As the TLG Catalog's " + id + " (" + e.title + "); on the canvas, its blocks compute it." : "";
   }
-  function tlgCode(id) { return "# the table, as the TLG Catalog's " + id + " (run by Zeal, in Python)\n" + (A().deckCode(id, "python") || A().deckCode(id, "r1")); }
+  function tlgCode(id) { return "# the table, as the TLG Catalog's " + id + " (tern + rtables)\n" + A().deckCode(id, "r1"); }
   function builtResult(out, id, why) {
-    var D = A().D;
-    var t = D.canvas && D.canvas.tlg && D.canvas.tlg[id];
-    if (t && t.ok && t.output) {
-      out.appendChild(h("div", { html: t.output }));
-      note(out, why + " Here: the TLG Catalog's " + id + ", computed when this page was built on " + D.sources[0].label + " (all the patients).");
-    } else {
-      empty(out, why + " Zeal's host computes it (python -m zeal serve); \u201cShow code\u201d has the code of the TLG Catalog's " + id + ".");
-    }
+    var box = h("div", { class: "za-built" }, [h("p", { class: "tn-learn-hint", text: "Opening " + id + "\u2026" })]);
+    out.appendChild(box);
+    A().built(id, function (t) {
+      box.innerHTML = "";
+      if (t && t.ok && t.output) {
+        box.appendChild(h("div", { class: "zl-out", html: t.output }));
+        note(box, why + " Here: the TLG Catalog's " + id + ", computed on " + (t.where || A().D.sources[0].label) + " (all the patients).");
+      } else {
+        empty(box, why + " The canvas computes it (Open in Canvas); \u201cShow code\u201d has the code of the TLG Catalog's " + id + ".");
+      }
+    });
   }
 
   /* ---- Data: Data Table, Variable Browser, File viewer ---------------------------------------------- */
 
   function datasetTabs(ctx, current, onpick) {
     var names = A().datasets();
-    return h("ul", { class: "nav nav-pills za-ds-tabs", role: "tablist" }, names.map(function (n) {
-      return h("li", { class: "nav-item" }, [h("button", { type: "button", class: "nav-link" + (n === current ? " active" : ""), role: "tab", "aria-selected": n === current ? "true" : "false", text: n, onclick: function () { onpick(n); } })]);
+    return h("ul", { class: "za-pills za-ds-tabs", role: "tablist" }, names.map(function (n) {
+      return h("li", { class: "za-pill-item" }, [h("button", { type: "button", class: "za-pill" + (n === current ? " active" : ""), role: "tab", "aria-selected": n === current ? "true" : "false", text: n, onclick: function () { onpick(n); } })]);
     }));
   }
   function tableRows(name, df) {
@@ -1038,7 +1029,7 @@
       var t = tableRows(ctx.st.ds, df);
       var n = A().source()[ctx.st.ds].n;
       el.appendChild(P().table({ cols: t.cols, rows: t.rows, per: 25, numeric: t.numeric, placeholder: "Search the rows",
-        caption: fmt(df.subj_.length) + " of " + fmt(n) + " rows (the filters of the sidebar). The page carries the columns its modules use; the app has every column." }));
+        caption: fmt(df.subj_.length) + " of " + fmt(n) + " rows (the filters of the sidebar). The pages carry the columns their modules use; the canvas has every column." }));
     },
     code: function (ctx) { return ctx.st.ds || "ADSL"; }
   });
@@ -1082,7 +1073,7 @@
         if (keys.length > 30) note(detail, "The 30 most frequent of " + keys.length + " levels.");
       }
     },
-    code: function (ctx) { return (ctx.st.ds || "ADSL") + "[" + q(ctx.st.v || "AGE") + "].describe()"; }
+    code: function (ctx) { return "summary(" + (ctx.st.ds || "ADSL") + "$" + (ctx.st.v || "AGE") + ")"; }
   });
 
   T.register("file-viewer", {
@@ -1098,13 +1089,13 @@
       var lines = csv.split("\n");
       var view = h("div", { class: "za-file-view" }, [
         h("div", { class: "za-file-bar" }, [h("b", { text: ctx.st.ds.toLowerCase() + ".csv" }), h("span", { class: "tn-grow" }),
-          h("button", { type: "button", class: "btn btn-default btn-sm", text: "Download", onclick: function () { P().download(ctx.st.ds.toLowerCase() + ".csv", csv, "text/csv"); } })]),
+          h("button", { type: "button", class: "zl-btn zl-btn-sm", text: "Download", onclick: function () { P().download(ctx.st.ds.toLowerCase() + ".csv", csv, "text/csv"); } })]),
         h("pre", { class: "za-file-pre", text: lines.slice(0, 60).join("\n") + (lines.length > 61 ? "\n\u2026 " + fmt(lines.length - 61) + " more lines" : "") })
       ]);
       el.appendChild(h("div", { class: "za-files-layout" }, [list, view]));
       note(el, "The files of this page: its datasets (the columns it carries), with the filters of the sidebar. The app lists the files of its data folder.");
     },
-    code: function (ctx) { return (ctx.st.ds || "ADSL") + ".to_csv(\"" + (ctx.st.ds || "ADSL").toLowerCase() + ".csv\", index=False)"; }
+    code: function (ctx) { return "write.csv(" + (ctx.st.ds || "ADSL") + ", \"" + (ctx.st.ds || "ADSL").toLowerCase() + ".csv\", row.names = FALSE)"; }
   });
 
   /* ---- Exploratory Analysis ----------------------------------------------------------------------- */
@@ -1126,7 +1117,7 @@
         { max: 1, fmt: function (t) { return Math.round(t * 100) + "%"; }, colors: ["var(--tn-signal)", "color-mix(in srgb, var(--tn-accent) 30%, var(--tn-panel))"], parts: ["missing", "present"] }));
       out.appendChild(C().legend([{ label: "Missing", color: "var(--tn-signal)" }, { label: "Present", color: "color-mix(in srgb, var(--tn-accent) 30%, var(--tn-panel))" }]));
     },
-    code: function (ctx) { var d = ctx.st.ds || "ADSL"; return d + ".isna().mean().sort_values(ascending=False)"; }
+    code: function (ctx) { var d = ctx.st.ds || "ADSL"; return "colSums(is.na(" + d + ")) / nrow(" + d + ")"; }
   });
 
   T.register("distribution", {
@@ -1146,7 +1137,7 @@
       if (st.by) out.appendChild(C().legend(groups.map(function (g) { return { label: g.label }; })));
       out.appendChild(statsTable(groups.map(function (g) { return { label: g.label, s: stats(g.values) }; })));
     },
-    code: function (ctx) { var st = ctx.st; return "import matplotlib.pyplot as plt\n" + (st.by ? "for level, g in ADSL.groupby(" + q(st.by) + ", observed=True):\n    plt.hist(g[" + q(st.v) + "].dropna(), bins=" + (st.bins || 30) + ", alpha=0.5, label=str(level))\nplt.legend()\n" : "plt.hist(ADSL[" + q(st.v) + "].dropna(), bins=" + (st.bins || 30) + ")\n") + "plt.xlabel(" + q(st.v) + ")\nplt.show()"; }
+    code: function (ctx) { return "library(ggplot2)\nggplot(ADSL, aes(x = " + ctx.st.v + (ctx.st.by ? ", fill = " + ctx.st.by : "") + ")) +\n  geom_histogram(bins = " + (ctx.st.bins || 30) + (ctx.st.by ? ", position = \"identity\", alpha = 0.5" : "") + ")"; }
   });
 
   T.register("outliers", {
@@ -1178,7 +1169,7 @@
       out.appendChild(h("h4", { class: "tn-chart-h", text: outl.length + " outlier" + (outl.length === 1 ? "" : "s") + " of " + fmt(nums(df[st.v]).length) + " values" }));
       if (outl.length) out.appendChild(P().table({ cols: ["USUBJID", "category", "PARAMCD", "value"], rows: outl, per: 10, numeric: ["value"] }));
     },
-    code: function (ctx) { var v = q(ctx.st.v || "AVAL"); return "x = ADLB[" + v + "]\nq1, q3 = x.quantile([0.25, 0.75])\niqr = q3 - q1\noutliers = ADLB[(x < q1 - 1.5 * iqr) | (x > q3 + 1.5 * iqr)]"; }
+    code: function (ctx) { return "x <- ADLB$" + (ctx.st.v || "AVAL") + "\nq <- quantile(x, c(0.25, 0.75), na.rm = TRUE)\noutliers <- ADLB[which(x < q[1] - 1.5 * diff(q) | x > q[2] + 1.5 * diff(q)), ]"; }
   });
 
   T.register("association", {
@@ -1206,7 +1197,7 @@
         crossTable(out, df, st.ref, st.v);
       }
     },
-    code: function (ctx) { return "import matplotlib.pyplot as plt\nADSL.boxplot(column=" + q(ctx.st.ref) + ", by=" + q(ctx.st.v) + ")\nplt.show()"; }
+    code: function (ctx) { return "library(ggplot2)\nggplot(ADSL, aes(x = " + ctx.st.v + ", y = " + ctx.st.ref + ")) +\n  geom_boxplot()"; }
   });
 
   function crossTable(out, df, x, y) {
@@ -1218,7 +1209,7 @@
       cnt[a + "\u0001" + b] = (cnt[a + "\u0001" + b] || 0) + 1;
       rowT[a] = (rowT[a] || 0) + 1; colT[b] = (colT[b] || 0) + 1; n++;
     });
-    out.appendChild(h("div", { class: "tn-scroll-x" }, [h("table", { class: "table table-sm tn-zebra za-cross" }, [
+    out.appendChild(h("div", { class: "tn-scroll-x" }, [h("table", { class: "za-table tn-zebra za-cross" }, [
       h("thead", null, [h("tr", null, [h("th", { text: x + " \\ " + y })].concat(yl.map(function (b) { return h("th", { class: "tn-num", text: b }); })).concat([h("th", { class: "tn-num za-col-all", text: "Total" })]))]),
       h("tbody", null, xl.map(function (a) {
         return h("tr", null, [h("th", { text: a })].concat(yl.map(function (b) { var k = cnt[a + "\u0001" + b] || 0; return h("td", { class: "tn-num", text: np(k, colT[b]) }); })).concat([h("td", { class: "tn-num za-col-all", text: np(rowT[a] || 0, n) })]));
@@ -1227,7 +1218,7 @@
     note(out, "Counts, with the share of each column (n (%)); the total column: the share of all.");
   }
 
-  // ADLB of one parameter and visit, one value per subject (the app's "Select lab" and "Select visit")
+  // ADLB of one parameter and visit, one value per subject ("Select lab" and "Select visit")
   function labOf(ctx, param, visit, v) {
     var df = A().rowsOf("ADLB", ctx.mask, ["PARAMCD", "AVISIT", v || "AVAL"]);
     var by = {};
@@ -1290,10 +1281,10 @@
       }
       if (st.color !== false) out.appendChild(C().legend(arms.map(function (a) { return { label: a, dot: true }; })));
     },
-    code: function (ctx) { return "import matplotlib.pyplot as plt\nlab = ADLB[(ADLB[\"PARAMCD\"] == " + q(ctx.st.param) + ") & (ADLB[\"AVISIT\"] == " + q(ctx.st.visit) + ")]\nanl = ADSL.merge(lab[[\"USUBJID\", \"AVAL\"]], on=\"USUBJID\")\nfor arm, g in anl.groupby(\"ARM\", observed=True):\n    plt.scatter(g[" + q(ctx.st.x) + "], g[\"AVAL\"], label=str(arm))\nplt.legend()\nplt.show()"; }
+    code: function (ctx) { return "library(ggplot2)\nanl <- merge(ADSL, subset(ADLB, PARAMCD == " + q(ctx.st.param) + " & AVISIT == " + q(ctx.st.visit) + "), by = \"USUBJID\")\nggplot(anl, aes(x = " + ctx.st.x + ", y = AVAL, colour = ARM.x)) +\n  geom_point()"; }
   });
 
-  // ADRS of one parameter: a response per subject (the app's "Choose endpoint")
+  // ADRS of one parameter: a response per subject ("Choose endpoint")
   function respOf(ctx, param) {
     var df = A().rowsOf("ADRS", ctx.mask, ["PARAMCD", "AVALC"]);
     var by = {};
@@ -1340,7 +1331,7 @@
         out.appendChild(boxes(lv.map(function (l) { return { label: l, values: y.filter(function (_, i) { return x[i] === l; }) }; }), { ylab: st.y, xlab: xname }));
       }
       if (!fit) { note(out, "The model could not be fitted (a regressor with one value?)."); return; }
-      out.appendChild(h("div", { class: "tn-scroll-x" }, [h("table", { class: "table table-sm tn-zebra za-stats" }, [
+      out.appendChild(h("div", { class: "tn-scroll-x" }, [h("table", { class: "za-table tn-zebra za-stats" }, [
         h("thead", null, [h("tr", null, ["", "Estimate", "Std. Error", "t value", "Pr(>|t|)"].map(function (c, i) { return h("th", { class: i ? "tn-num" : null, text: c }); }))]),
         h("tbody", null, fit.coef.map(function (c) { return h("tr", null, [h("td", { text: c.term }), h("td", { class: "tn-num", text: f1(c.est, 4) }), h("td", { class: "tn-num", text: f1(c.se, 4) }), h("td", { class: "tn-num", text: f1(c.t, 3) }), h("td", { class: "tn-num", text: pfmt(c.p) })]); }))
       ])]));
@@ -1348,8 +1339,8 @@
     },
     code: function (ctx) {
       var st = ctx.st;
-      if (st.x === "ADRS:AVALC") return "import statsmodels.formula.api as smf\nrsp = ADRS[ADRS[\"PARAMCD\"] == " + q(st.param) + "][[\"USUBJID\", \"AVALC\"]]\nanl = ADSL.merge(rsp, on=\"USUBJID\")\nfit = smf.ols(\"" + st.y + " ~ C(AVALC)\", data=anl).fit()\nprint(fit.summary())";
-      return "import statsmodels.formula.api as smf\nfit = smf.ols(\"" + st.y + " ~ " + st.x + "\", data=ADSL).fit()\nprint(fit.summary())";
+      if (st.x === "ADRS:AVALC") return "anl <- merge(ADSL, subset(ADRS, PARAMCD == " + q(st.param) + ")[c(\"USUBJID\", \"AVALC\")], by = \"USUBJID\")\nfit <- lm(" + st.y + " ~ AVALC, data = anl)\nsummary(fit)";
+      return "fit <- lm(" + st.y + " ~ " + st.x + ", data = ADSL)\nsummary(fit)";
     }
   });
 
@@ -1380,7 +1371,7 @@
       }), { max: st.counts ? undefined : 1, fmt: st.counts ? undefined : function (t) { return Math.round(t * 100) + "%"; }, parts: rl }));
       out.appendChild(C().legend(rl.map(function (v) { return { label: v }; })));
     },
-    code: function (ctx) { return "import matplotlib.pyplot as plt\nrsp = ADRS[ADRS[\"PARAMCD\"] == " + q(ctx.st.param) + "][[\"USUBJID\", \"AVALC\"]]\nanl = ADSL.merge(rsp, on=\"USUBJID\")\npd.crosstab(anl[" + q(ctx.st.x) + "], anl[\"AVALC\"], normalize=\"index\").plot.bar(stacked=True)\nplt.show()"; }
+    code: function (ctx) { return "library(ggplot2)\nanl <- merge(ADSL, subset(ADRS, PARAMCD == " + q(ctx.st.param) + "), by = \"USUBJID\")\nggplot(anl, aes(x = " + ctx.st.x + ".x, fill = AVALC)) +\n  geom_bar(position = \"fill\")"; }
   });
 
   T.register("scatterplot-matrix", {
@@ -1415,7 +1406,7 @@
       out.appendChild(grid);
       out.appendChild(C().legend(arms.map(function (a) { return { label: a, dot: true }; })));
     },
-    code: function (ctx) { return "import matplotlib.pyplot as plt\npd.plotting.scatter_matrix(ADSL[[" + (ctx.st.vars || []).map(q).join(", ") + "]], c=ADSL[\"ARM\"].astype(\"category\").cat.codes)\nplt.show()"; }
+    code: function (ctx) { return "pairs(ADSL[c(" + (ctx.st.vars || []).map(q).join(", ") + ")], col = as.integer(ADSL$ARM))"; }
   });
 
   T.register("scatterplot", {
@@ -1434,7 +1425,7 @@
       out.appendChild(scatter(df[st.x].map(function (x, i) { return { x: x, y: df[st.y][i], c: lv ? lv.indexOf(df[st.color][i]) : 0 }; }), { xlab: st.x, ylab: st.y, fit: st.fit, groups: lv, r: 2.5 }));
       if (lv) out.appendChild(C().legend(lv.map(function (l) { return { label: l, dot: true }; })));
     },
-    code: function (ctx) { var st = ctx.st; return "import matplotlib.pyplot as plt\nimport numpy as np\n" + (st.color ? "for level, g in ADSL.groupby(" + q(st.color) + ", observed=True):\n    plt.scatter(g[" + q(st.x) + "], g[" + q(st.y) + "], s=25, alpha=0.8, label=str(level))\nplt.legend()\n" : "plt.scatter(ADSL[" + q(st.x) + "], ADSL[" + q(st.y) + "], s=25, alpha=0.8)\n") + (st.fit ? "d = ADSL[[" + q(st.x) + ", " + q(st.y) + "]].dropna()\nb, a = np.polyfit(d[" + q(st.x) + "], d[" + q(st.y) + "], 1)\nplt.plot(d[" + q(st.x) + "], a + b * d[" + q(st.x) + "])\n" : "") + "plt.show()"; }
+    code: function (ctx) { var st = ctx.st; return "library(ggplot2)\nggplot(ADSL, aes(x = " + st.x + ", y = " + st.y + (st.color ? ", colour = " + st.color : "") + ")) +\n  geom_point(size = 2.5, alpha = 0.8)" + (st.fit ? " +\n  geom_smooth(method = \"lm\", se = FALSE)" : ""); }
   });
 
   T.register("table-choices", {
@@ -1450,7 +1441,7 @@
       title(out, "Cross table: " + st.x + " by " + st.y, null);
       crossTable(out, df, st.x, st.y);
     },
-    code: function (ctx) { return "pd.crosstab(ADSL[" + q(ctx.st.x) + "], ADSL[" + q(ctx.st.y) + "], margins=True)"; }
+    code: function (ctx) { return "table(ADSL$" + ctx.st.x + ", ADSL$" + ctx.st.y + ")"; }
   });
 
   T.register("principal-component-analysis", {
@@ -1502,7 +1493,7 @@
         out.appendChild(scatter(pts, { xlab: "PC1 (" + (100 * eg.values[0] / tot).toFixed(1) + "%)", ylab: "PC2 (" + (100 * eg.values[1] / tot).toFixed(1) + "%)", r: 2.6 }));
         out.appendChild(C().legend(arms.map(function (a2) { return { label: a2, dot: true }; })));
       }
-      out.appendChild(h("div", { class: "tn-scroll-x" }, [h("table", { class: "table table-sm tn-zebra za-stats" }, [
+      out.appendChild(h("div", { class: "tn-scroll-x" }, [h("table", { class: "za-table tn-zebra za-stats" }, [
         h("thead", null, [h("tr", null, [h("th", { text: "" })].concat(eg.values.map(function (_, i) { return h("th", { class: "tn-num", text: "PC" + (i + 1) }); })))]),
         h("tbody", null, [h("tr", null, [h("td", { text: "Proportion of variance" })].concat(eg.values.map(function (v) { return h("td", { class: "tn-num", text: (Math.max(0, v) / tot).toFixed(3) }); })))].concat(st.params.map(function (p, j4) {
           return h("tr", null, [h("td", { text: p + " (loading)" })].concat(eg.vectors.map(function (vec) { return h("td", { class: "tn-num", text: vec[j4].toFixed(3) }); })));
@@ -1511,7 +1502,7 @@
     },
     code: function (ctx) {
       var st = ctx.st;
-      return "import numpy as np\nlab = ADLB[(ADLB[\"AVISIT\"] == " + q(st.visit) + ") & ADLB[\"PARAMCD\"].isin([" + (st.params || []).map(q).join(", ") + "])]\nwide = lab.pivot_table(index=\"USUBJID\", columns=\"PARAMCD\", values=\"AVAL\", observed=True).dropna()\nx = wide.to_numpy()\nx = (x - x.mean(axis=0))" + (st.scale !== false ? " / x.std(axis=0, ddof=1)" : "") + "\nu, s, vt = np.linalg.svd(x, full_matrices=False)\nprint(\"variance explained:\", (s ** 2 / (s ** 2).sum()).round(3))\nscores = u * s";
+      return "wide <- reshape(subset(ADLB, AVISIT == " + q(st.visit) + " & PARAMCD %in% c(" + (st.params || []).map(q).join(", ") + "))[c(\"USUBJID\", \"PARAMCD\", \"AVAL\")],\n  idvar = \"USUBJID\", timevar = \"PARAMCD\", direction = \"wide\")\npca <- prcomp(na.omit(wide[-1]), scale. = " + (st.scale !== false ? "TRUE" : "FALSE") + ")\nsummary(pca)\nbiplot(pca)";
     }
   });
 
@@ -1549,9 +1540,9 @@
         }
       });
       title(out, "Demographic Table (Safety)", "ADSL, the safety population, by " + st.arm + ".");
-      out.appendChild(armTable(cols, rows, "Computed in this page (the app: teal.modules.clinical's tm_t_summary(), tern's analyze_vars())."));
+      out.appendChild(armTable(cols, rows, "Computed in this page (as tern's analyze_vars())."));
     },
-    code: function (ctx) { return "from zeal.tlg import api as z\n\nlyt = z.basic_table(show_colcounts=True)\nlyt = z.split_cols_by(lyt, " + q(ctx.st.arm || "ACTARM") + ")\nlyt = z.add_overall_col(lyt, \"All Patients\")\nlyt = z.analyze_vars(lyt, [" + (ctx.st.vars || []).map(q).join(", ") + "])\nprint(z.text(z.build_table(lyt, ADSL)))"; }
+    code: function (ctx) { return "library(tern)\nlyt <- basic_table(show_colcounts = TRUE) %>%\n  split_cols_by(" + q(ctx.st.arm || "ACTARM") + ") %>%\n  add_overall_col(\"All Patients\") %>%\n  analyze_vars(c(" + (ctx.st.vars || []).map(q).join(", ") + "))\nbuild_table(lyt, ADSL)"; }
   });
 
   function nativeModule(id, what) {
@@ -1866,6 +1857,86 @@
       out.appendChild(lines(series, visits, { ylab: st.y + (unit ? " (" + unit + ")" : "") }));
       out.appendChild(C().legend(groups.map(function (g) { return { label: g.label + " (N = " + g.n + ")" }; })));
     },
-    code: function (ctx) { return "import matplotlib.pyplot as plt\nlab = ADLB[ADLB[\"PARAMCD\"] == " + q(ctx.st.param || "ALT") + "].merge(ADSL[[\"USUBJID\", " + q(ctx.st.arm || "ACTARM") + "]], on=\"USUBJID\", suffixes=(\"_lb\", \"\"))\nm = lab.groupby([" + q(ctx.st.arm || "ACTARM") + ", \"AVISIT\"], observed=True)[" + q(ctx.st.y || "AVAL") + "].mean().unstack(0)\nm.plot(marker=\"o\")\nplt.show()"; }
+    code: function (ctx) { return "library(tern)\ng_lineplot(subset(ADLB, PARAMCD == " + q(ctx.st.param || "ALT") + "), ADSL, variables = control_lineplot_vars(x = \"AVISIT\", y = " + q(ctx.st.y || "AVAL") + ", group_var = " + q(ctx.st.arm || "ACTARM") + "))"; }
   });
+
+  /* ---- Efficacy Analysis: the TLG Catalog's output of the same analysis ------------------------------ */
+
+  function builtModule(id, what) {
+    return {
+      render: function (el) { title(el, what, tlgNote(id)); builtResult(el, id, "The efficacy modules show the TLG Catalog's output of the same analysis."); },
+      code: function () { return tlgCode(id); }
+    };
+  }
+  [["kaplan-meier-plot", "KMG01", "Kaplan Meier Plot"], ["time-to-event-table", "TTET01", "Time To Event Table"], ["cox-reg", "COXT01", "Cox Reg"],
+    ["survival-forest-plot", "FSTG02", "Survival Forest Plot"], ["response-forest-plot", "FSTG01", "Response Forest Plot"], ["response-table", "RSPT01", "Response Table"],
+    ["logistic-regression", "LGRT02", "Logistic Regression"], ["ancova-table", "AOVT01", "ANCOVA Table"], ["mmrm", "MMRMT01", "MMRM"]].forEach(function (x) {
+    T.register(x[0], builtModule(x[1], x[2]));
+  });
+})();
+
+/*
+ * Each module's code in Python too (pandas, matplotlib, statsmodels: what
+ * Zeal runs on): "Show code" offers Python first, then R (as teal wrote it).
+ * A TLG module: the Python of its template (the canvas's code deck).
+ */
+(function () {
+  "use strict";
+  var T = window.ZealApp;
+  var M = T.modules;
+  function A() { return T.api(); }
+  var q = function (x) { return '"' + String(x).replace(/"/g, '\\"') + '"'; };
+  var PLT = "import matplotlib.pyplot as plt\n";
+  var PY = {
+    "data-table": function (st) { return (st.ds || "ADSL"); },
+    "variable-browser": function (st) { return (st.ds || "ADSL") + "[" + q(st.v || "AGE") + "].describe()"; },
+    "file-viewer": function (st) { return (st.ds || "ADSL") + ".to_csv(" + q((st.ds || "ADSL").toLowerCase() + ".csv") + ", index=False)"; },
+    "missing-data": function (st) { return (st.ds || "ADSL") + ".isna().mean().sort_values(ascending=False)"; },
+    "distribution": function (st) {
+      return PLT + (st.by ? "for level, rows in ADSL.groupby(" + q(st.by) + ", observed=True):\n    plt.hist(rows[" + q(st.v) + "].dropna(), bins=" + (st.bins || 30) + ", alpha=0.5, label=str(level))\nplt.legend()\n"
+        : "plt.hist(ADSL[" + q(st.v) + "].dropna(), bins=" + (st.bins || 30) + ")\n") + "plt.xlabel(" + q(st.v) + ")\nplt.show()\nADSL[" + q(st.v) + "].describe()";
+    },
+    "outliers": function (st) {
+      var v = q(st.v || "AVAL");
+      return "x = ADLB[" + v + "]\nq1, q3 = x.quantile([0.25, 0.75])\noutliers = ADLB[(x < q1 - 1.5 * (q3 - q1)) | (x > q3 + 1.5 * (q3 - q1))]";
+    },
+    "association": function (st) { return PLT + "ADSL.boxplot(column=" + q(st.ref || "AGE") + ", by=" + q(st.v || "ARMCD") + ")\nplt.show()"; },
+    "bivariate-plots": function (st) {
+      return PLT + "lab = ADLB[(ADLB[\"PARAMCD\"] == " + q(st.param) + ") & (ADLB[\"AVISIT\"] == " + q(st.visit) + ")]\nanl = ADSL.merge(lab[[\"USUBJID\", \"AVAL\"]], on=\"USUBJID\")\n" +
+        "for arm, rows in anl.groupby(\"ARM\", observed=True):\n    plt.scatter(rows[" + q(st.x || "AGE") + "], rows[\"AVAL\"], label=str(arm))\nplt.legend()\nplt.show()";
+    },
+    "regression": function (st) {
+      if (st.x === "ADRS:AVALC") return "import statsmodels.formula.api as smf\nrs = ADRS[ADRS[\"PARAMCD\"] == " + q(st.param) + "][[\"USUBJID\", \"AVALC\"]]\nanl = ADSL.merge(rs, on=\"USUBJID\")\nfit = smf.ols(" + q((st.y || "BMRKR1") + " ~ AVALC") + ", data=anl).fit()\nprint(fit.summary())";
+      return "import statsmodels.formula.api as smf\nfit = smf.ols(" + q((st.y || "BMRKR1") + " ~ " + (st.x || "AGE")) + ", data=ADSL).fit()\nprint(fit.summary())";
+    },
+    "response-plot": function (st) {
+      return PLT + "rs = ADRS[ADRS[\"PARAMCD\"] == " + q(st.param) + "]\nanl = ADSL[[\"USUBJID\", " + q(st.x || "ARM") + "]].merge(rs[[\"USUBJID\", \"AVALC\"]], on=\"USUBJID\")\n" +
+        "pd.crosstab(anl[" + q(st.x || "ARM") + "], anl[\"AVALC\"], normalize=\"index\").plot.barh(stacked=True)\nplt.show()";
+    },
+    "scatterplot-matrix": function (st) { return PLT + "pd.plotting.scatter_matrix(ADSL[[" + (st.vars || []).map(q).join(", ") + "]])\nplt.show()\nADSL[[" + (st.vars || []).map(q).join(", ") + "]].corr()"; },
+    "scatterplot": function (st) {
+      return PLT + (st.color ? "for level, rows in ADSL.groupby(" + q(st.color) + ", observed=True):\n    plt.scatter(rows[" + q(st.x) + "], rows[" + q(st.y) + "], s=12, alpha=0.8, label=str(level))\nplt.legend()\n"
+        : "plt.scatter(ADSL[" + q(st.x) + "], ADSL[" + q(st.y) + "], s=12, alpha=0.8)\n") + "plt.xlabel(" + q(st.x) + ")\nplt.ylabel(" + q(st.y) + ")\nplt.show()";
+    },
+    "table-choices": function (st) { return "pd.crosstab(ADSL[" + q(st.x) + "], ADSL[" + q(st.y) + "], margins=True)"; },
+    "principal-component-analysis": function (st) {
+      return "import numpy as np\nlab = ADLB[(ADLB[\"AVISIT\"] == " + q(st.visit) + ") & ADLB[\"PARAMCD\"].isin([" + (st.params || []).map(q).join(", ") + "])]\n" +
+        "wide = lab.pivot_table(index=\"USUBJID\", columns=\"PARAMCD\", values=\"AVAL\").dropna()\nz = (wide - wide.mean()) / " + (st.scale !== false ? "wide.std()" : "1") + "\n" +
+        "u, s, vt = np.linalg.svd(z, full_matrices=False)\nshare = s ** 2 / (s ** 2).sum()  # the proportion of variance of each component\nloadings = pd.DataFrame(vt.T, index=wide.columns)";
+    },
+    "demographic-table-safety": function (st) { return A().deckCode("DMT01", "python"); },
+    "line-plot": function (st) {
+      return PLT + "lab = ADLB[ADLB[\"PARAMCD\"] == " + q(st.param || "ALT") + "].merge(ADSL[[\"USUBJID\", " + q(st.arm || "ACTARM") + "]], on=\"USUBJID\", suffixes=(\"_lab\", \"\"))\n" +
+        "means = lab.groupby([" + q(st.arm || "ACTARM") + ", \"AVISIT\"], observed=True)[" + q(st.y || "AVAL") + "].agg([\"mean\", \"sem\"]).reset_index()\n" +
+        "for arm, rows in means.groupby(" + q(st.arm || "ACTARM") + ", observed=True):\n    plt.errorbar(rows[\"AVISIT\"].astype(str), rows[\"mean\"], yerr=1.96 * rows[\"sem\"], label=str(arm), capsize=3)\nplt.legend()\nplt.show()";
+    }
+  };
+  var TLG = { "ae-summary": "AET01", "ae-by-term": "AET02", "ae-table-by-grade": "AET04", "ae-rates-adjusted-for-patient-years-at-risk": "AET05",
+    "adverse-events-by-smq-table": "AET09_SMQ", "labs-summary": "LBT01", "grade-laboratory-abnormality-table": "LBT07",
+    "laboratory-test-results-with-highest-grade-post-baseline": "LBT14", "exposure-summary": "EXT01", "duration-of-exposure-table": "RMPT01",
+    "vital-signs-abnormality": "VST02", "concomitant-medication": "CMT01A", "ecg-shift-table-by-arm": "EGT02", "kaplan-meier-plot": "KMG01",
+    "time-to-event-table": "TTET01", "cox-reg": "COXT01", "survival-forest-plot": "FSTG02", "response-forest-plot": "FSTG01", "response-table": "RSPT01",
+    "logistic-regression": "LGRT02", "ancova-table": "AOVT01", "mmrm": "MMRMT01" };
+  Object.keys(PY).forEach(function (k) { if (M[k]) M[k].py = function (ctx) { return PY[k](ctx.st || {}); }; });
+  Object.keys(TLG).forEach(function (k) { if (M[k]) M[k].py = function () { return "# the table, as the TLG Catalog's " + TLG[k] + " (Python: pandas + zeal.tlg)\n" + A().deckCode(TLG[k], "python"); }; });
 })();

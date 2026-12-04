@@ -12,7 +12,7 @@
  *   a block as it was in the template (and all the blocks it depends on)
  *     keeps what it gave then: rows, columns, a table, its result
  *   a block changed, added, or depending on one: "not run in this page"
- *     (running it needs R: the app, run_app())
+ *     (running it needs Zeal's host: python -m zeal serve)
  *   the R code of the canvas is written here, as R writes it (pipes, one
  *     variable per stack), whatever the changes; R v2.0 and SAS are those of
  *     the template as built
@@ -599,7 +599,7 @@
         send("zeal-graph", { graph: kg, implicit: known.implicit || {}, mode: mode, source: "code" });
         return;
       }
-      send("zeal-code-error", { mode: mode, message: "Reading R code into blocks needs R: this page has no R. Open the canvas in the app (run_app()) to draw code as blocks." });
+      send("zeal-code-error", { mode: mode, message: "Reading code into blocks needs Zeal's host: this page reads only the code it was built with (the Tutorial's). Run python -m zeal serve and open its canvas to draw any code as blocks." });
     } else if (name === "show_code") {
       if (hooks.showCode) hooks.showCode(fullCode());
     }
@@ -636,7 +636,7 @@
         nodes[n.id] = dsStatus[n.dataset] || { state: "error", error: "The dataset " + n.dataset + " is not in this page." };
         return;
       }
-      nodes[n.id] = { state: "offline", error: "changed here: not run in this page (run it in the app)" };
+      nodes[n.id] = { state: "offline", error: "changed here: not run in this page (Zeal's host runs it: python -m zeal serve)" };
     });
     S.pristine = pristine(g, tpl, same);
     S.same = same;
@@ -656,7 +656,7 @@
     var g = S.graph;
     if (!g) return "";
     return "# Zeal canvas: " + (g.template ? g.template + " \u00b7 " : "") + (g.title || "Untitled canvas") + "\n" +
-      "# The datasets (ADSL, ADAE, ...) come from the app: run_app(), then \"Show R code\", gives the code that loads them.\n\n" +
+      "# The datasets (ADSL, ADAE, ...) come from the study: Zeal's host (python -m zeal serve) gives the code that loads them.\n\n" +
       (S.status ? S.status.code : "");
   }
   function fullCode() {
@@ -671,13 +671,13 @@
     var own = nat ? "r2" : "r1";
     var note = function (lang) {
       return lang === "sas"
-        ? "/* Of the template as it was: the canvas has changed, and translating it needs R (the app, run_app()). */\n\n"
-        : "# Of the template as it was: the canvas has changed, and translating it needs R (the app, run_app()).\n\n";
+        ? "/* Of the template as it was: the canvas has changed, and translating it needs Zeal's host (python -m zeal serve). */\n\n"
+        : "# Of the template as it was: the canvas has changed, and translating it needs Zeal's host (python -m zeal serve).\n\n";
     };
     if (!cards.length) {
       cards = [
-        { id: "r1", code: "" }, { id: "r2", code: "# Translating this canvas to {cards} + {gtsummary} needs R: open it in the app (run_app()).\n" },
-        { id: "sas", code: "/* Translating this canvas to SAS needs R: open it in the app (run_app()). */\n" }
+        { id: "r1", code: "" }, { id: "r2", code: "# Translating this canvas to {cards} + {gtsummary} needs Zeal's host: open it there (python -m zeal serve).\n" },
+        { id: "sas", code: "/* Translating this canvas to SAS needs Zeal's host: open it there (python -m zeal serve). */\n" }
       ];
     }
     cards.forEach(function (c) {
@@ -725,8 +725,8 @@
     }
     if (st.state === "offline") {
       box.innerHTML = message(S.same && S.same[id] ? "Not run in this page" : "Changed here", S.same && S.same[id]
-        ? "The page was built where this block's package is not installed. The app computes it (run_app()); the code is in the Code tab."
-        : "Running changed blocks needs R: open the canvas in the app (run_app()). The code of your changes is in the Code tab.", "bk-message-blocked");
+        ? "The page was built where this block's package is not installed. Zeal's host computes it (python -m zeal serve); the code is in the Code tab."
+        : "Running changed blocks needs Zeal's host: open the canvas there (python -m zeal serve). The code of your changes is in the Code tab.", "bk-message-blocked");
       return;
     }
     if (st.state === "error" || st.state === "missing") { box.innerHTML = message("This block has a problem", st.error || ""); return; }
@@ -753,16 +753,16 @@
       }).join("") + "</tbody></table>";
     }
     box.innerHTML = '<div class="bk-message"><strong>' + esc(node && node.type === "dataset" ? node.dataset : (node && node.name) || "This block") + " gives " + esc(info) + "</strong><p>" +
-      esc(isResult ? "Its table, listing or graph is shown by the app (run_app()); this page keeps the results of the templates as they are." : "What it gave when the page was built, on the app's data.") + "</p></div>" + cols;
+      esc(isResult ? "Its table, listing or graph is shown by Zeal's host (python -m zeal serve); this page keeps the results of the templates as they are." : "What it gave when the page was built, on the app's data.") + "</p></div>" + cols;
   }
   function renderArd() {
     var box = el("ard");
     if (!box || !S.graph) return;
     var live = S.pristine ? liveArd(S.graph.template) : null;
     if (live) { box.innerHTML = ""; box.appendChild(hooks.liveArdView ? hooks.liveArdView(S.graph.template) : live); return; }
-    box.innerHTML = message("The ARD is computed in the app", S.pristine
-      ? "This page computes the ARD of the four outputs written with {cards} (e.g. AET02_ARD); for this one, open it in the app (run_app())."
-      : "The canvas has changed: computing its ARD needs R. Open it in the app (run_app()).", "bk-message-blocked");
+    box.innerHTML = message("The ARD is computed on Zeal's host", S.pristine
+      ? "This page computes the ARD of the four outputs written with {cards} (e.g. AET02_ARD); for this one, open it on Zeal's host (python -m zeal serve)."
+      : "The canvas has changed: computing its ARD needs Zeal's host (python -m zeal serve).", "bk-message-blocked");
   }
 
   /* ---- Start -------------------------------------------------------------------------------- */

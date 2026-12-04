@@ -130,11 +130,12 @@ def to_html(lst: Listing, max_rows=None) -> str:
     out = ['<table class="zeal-listing">']
     if lst.title:
         out.append(f"<caption>{e(lst.title)}</caption>")
-    out.append("<thead><tr>" + "".join(('<th class="zeal-key">' if j < nk else "<th>") + f"{e(h)}</th>" for j, h in enumerate(heads))
+    key = ' class="zeal-key"'
+    out.append("<thead><tr>" + "".join(f'<th{key if j < nk else ""}>{e(h)}</th>' for j, h in enumerate(heads))
                + "</tr></thead><tbody>")
     shown = rows if max_rows is None else rows[:max_rows]
     for r_ in shown:
-        out.append("<tr>" + "".join(('<td class="zeal-key">' if j < nk else "<td>") + f"{e(c)}</td>" for j, c in enumerate(r_)) + "</tr>")
+        out.append("<tr>" + "".join(f'<td{key if j < nk else ""}>{e(c)}</td>' for j, c in enumerate(r_)) + "</tr>")
     out.append("</tbody>")
     if max_rows is not None and len(rows) > max_rows:
         out.append(f'<tfoot><tr><td colspan="{len(heads)}">… {len(rows) - max_rows} more rows</td></tr></tfoot>')

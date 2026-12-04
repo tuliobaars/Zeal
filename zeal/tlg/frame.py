@@ -204,14 +204,14 @@ def to_series(v: V) -> pd.Series:
         return pd.Series(v.a.astype(np.float64))
     if v.t in ("date", "dttm"):
         # missing values by their mask (what an NA slot holds is not a date); out of range: missing
-        # (as nanoseconds, by hand: pandas 2.2's to_datetime(unit=) trips over NaN on some numpy builds)
         a = np.asarray(v.a, dtype=float)
-        bad = np.asarray(v.na, bool) | ~np.isfinite(a) | (np.abs(np.nan_to_num(a)) > (1e5 if v.t == "date" else 9e9))
-        with np.errstate(all="ignore"):
-            ns = np.rint(np.where(bad, 0.0, a) * (86400e9 if v.t == "date" else 1e9)).astype(np.int64)
-        out = ns.view("datetime64[ns]").copy()
-        out[bad] = np.datetime64("NaT")
-        return pd.Series(out)
+        bad = np.asarray(v.na, bool) | ~np.isfinite(a) | (np.abs(np.nan_to_num(a)) > (1e5 if v.t == "date" else 1e10))
+        # nanoseconds by hand: pandas' own unit conversion trips over NaN with
+        # some pandas/numpy pairs (pandas 2.3 + numpy 2.0 on Python 3.9)
+        ns = np.round(np.where(bad, 0.0, a) * (86400e9 if v.t == "date" else 1e9)).astype(np.int64)
+        out = pd.Series(ns.view("M8[ns]"))
+        out[bad] = pd.NaT
+        return out
     if v.t == "chr":
         return pd.Series([None if v.na[i] else v.a[i] for i in range(len(v))], dtype=object)
     return pd.Series(list(v.a), dtype=object)

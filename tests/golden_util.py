@@ -10,12 +10,12 @@ GOLD = Path(__file__).parent / "golden"
 
 @functools.lru_cache(maxsize=1)
 def gold():
-    return json.loads((GOLD / "gen4_templates.json").read_text())
+    return json.loads((GOLD / "r_templates.json").read_text())
 
 
 @functools.lru_cache(maxsize=1)
 def schemas():
-    return json.loads((GOLD / "gen4_schemas.json").read_text())["schemas"]
+    return json.loads((GOLD / "r_schemas.json").read_text())["schemas"]
 
 
 def status_of(tid):
@@ -29,4 +29,4 @@ def status_of(tid):
     return out
 
 
-IDS = list(json.loads((GOLD / "gen4_templates.json").read_text()))
+IDS = list(json.loads((GOLD / "r_templates.json").read_text()))

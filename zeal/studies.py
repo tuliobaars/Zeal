@@ -46,7 +46,6 @@ import pandas as pd
 
 from .paths import LIBRARY
 from .tlg.rng import RRandom
-from .compat import is_text
 
 EFFECTS = {"none": 0.0, "weaker": 0.5, "designed": 1.0, "stronger": 1.5}
 DEFAULT_SEED = 20250101
@@ -467,7 +466,7 @@ def _reshape(result: dict, settings: dict, rng: RRandom) -> dict:
             else:
                 vals = col.to_numpy(dtype=object)[np.where(miss, 0, at)]
                 vals[miss] = None
-                x[v] = pd.Series(vals, index=x.index).astype(col.dtype) if not is_text(col) else vals
+                x[v] = pd.Series(vals, index=x.index).astype(col.dtype) if col.dtype != object else vals
         x["USUBJID"] = [id_of.get(str(u)) for u in x["USUBJID"]]
         ds[nm] = x.reset_index(drop=True)
     ds["ADSL"] = adsl.reset_index(drop=True)

@@ -32,6 +32,13 @@
   var ROW_GAP = 44;
   var SNAP_DX = 150;
   var SNAP_DY = 56;
+  // lanes (an ADaM pipeline, left to right): a step's column, the gap
+  // between two pipelines, the room of the columns' headers and lane names
+  var LANE_COL_GAP = 44;
+  var LANE_COL_W = BLOCK_W + LANE_COL_GAP;
+  var LANE_GAP = 64;
+  var LANE_HEAD = 24;
+  var LANE_NAME = 64;
 
   /* ---- Utilities ---------------------------------------------------------- */
 
@@ -94,6 +101,7 @@
     undo: '<path d="M5.5 3.5 2.5 6.5l3 3"/><path d="M2.5 6.5h7a4 4 0 0 1 0 8H7"/>',
     redo: '<path d="m10.5 3.5 3 3-3 3"/><path d="M13.5 6.5h-7a4 4 0 0 0 0 8H9"/>',
     arrange: '<rect x="2" y="2.5" width="4.5" height="4" rx="1"/><rect x="9.5" y="2.5" width="4.5" height="4" rx="1"/><rect x="9.5" y="9.5" width="4.5" height="4" rx="1"/><path d="M6.5 4.5h3M11.75 6.5v3"/>',
+    lanes: '<rect x="1.5" y="2.5" width="3.5" height="11" rx="1"/><rect x="6.25" y="2.5" width="3.5" height="11" rx="1"/><rect x="11" y="2.5" width="3.5" height="11" rx="1"/>',
     fit: '<path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/>',
     plus: '<path d="M8 3v10M3 8h10"/>',
     minus: '<path d="M3 8h10"/>',
@@ -120,8 +128,8 @@
     Table: '<rect x="2" y="3" width="12" height="10" rx="2"/><path d="M2 6.5h12M6.5 6.5V13"/>',
     Listing: '<path d="M6 4.5h8M6 8h8M6 11.5h8"/><circle cx="2.8" cy="4.5" r=".6"/><circle cx="2.8" cy="8" r=".6"/><circle cx="2.8" cy="11.5" r=".6"/>',
     Graph: '<path d="M2.5 13.5h11"/><path d="M4.5 11V8M8 11V4.5M11.5 11V6.5"/>',
-    sections: '<rect x="1.5" y="2.5" width="3.6" height="11" rx="1"/><rect x="6.2" y="2.5" width="3.6" height="11" rx="1"/><rect x="10.9" y="2.5" width="3.6" height="11" rx="1"/>',
-    Dataset: '<ellipse cx="8" cy="4" rx="5" ry="2"/><path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>'
+    Dataset: '<ellipse cx="8" cy="4" rx="5" ry="2"/><path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>',
+    pipeline: '<rect x="1.5" y="3" width="3.5" height="3.5" rx="1"/><rect x="6.25" y="6.25" width="3.5" height="3.5" rx="1"/><rect x="11" y="9.5" width="3.5" height="3.5" rx="1"/><path d="M5 4.75h1.5c.6 0 1 .4 1 1v.5M9.75 8h1.5c.6 0 1 .4 1 1v.5"/>'
   };
   function icon(name, size) { return svgIcon(ICON[name] || "", size); }
   function svgIcon(markup, size) {
@@ -424,10 +432,6 @@
     this.codeText = Object.assign({ lang: "R", button: "Show R code", placeholder: "R code" }, cfg.code || {});
     CODE_PLACEHOLDER = this.codeText.placeholder;
     this.templates = arr(cfg.templates);
-    // Sections (the canvas in columns, left to right): on unless the user turned them off
-    var secPref = null;
-    try { secPref = window.localStorage.getItem("zeal:sections"); } catch (e) { secPref = null; }
-    this.sectionsOn = cfg.sections === false ? false : secPref !== "0";
     this.datasets = [];
     this.status = { nodes: {}, rev: -1 };
     this.schemas = {};
@@ -548,17 +552,7 @@
       this.undoBtn, this.redoBtn,
       h("span", { class: "bk-sep" }),
       btn("arrange", "Tidy up: arrange the blocks", function () { self.arrange(true, true); self.fit(true); }),
-      (this.sectionsBtn = h("button", {
-        type: "button", class: "bk-tbtn bk-sections-btn", "aria-pressed": "false",
-        title: "Sections: the canvas in columns, left to right (Data \u2192 Layout & analyses \u2192 Output); a block snaps into the section of its task",
-        "aria-label": "Sections: the canvas in columns, left to right",
-        html: icon("sections") + "<span>Sections</span>", onclick: function () { self.setSections(!self.sectionsOn); }
-      })),
-      (this.boardBtn = h("button", {
-        type: "button", class: "bk-btn bk-board-btn", hidden: true,
-        title: "An ADaM pipeline: the Pipeline board shows it in its regions, left to right, and snaps each block into its step",
-        html: icon("sections") + "<span>Open on the board</span>", onclick: function () { self.openOnBoard(); }
-      })),
+      this.lanesBtn = btn("lanes", "Lanes: the flow left to right, one column per step (data, steps, output), or free positions (off)", function () { self.toggleLanes(); }, "bk-tbtn-lanes"),
       h("span", { class: "bk-sep" }),
       this.statusEl,
       this.tipButton("toolbar", "the toolbar")
@@ -571,8 +565,9 @@
         var r = e.currentTarget.getBoundingClientRect();
         self.openMoreMenu(r.right - 240, r.bottom + 6);
       }),
-      h("button", { type: "button", class: "bk-btn", html: icon("template") + "<span>Templates</span>", onclick: function () { self.showPalette("templates"); } }),
-      h("button", { type: "button", class: "bk-btn", html: icon("file") + "<span>New</span>", title: "Start an empty canvas", onclick: function () { self.newCanvas(); } }),
+      h("button", { type: "button", class: "bk-btn bk-btn-gallery", title: "Canvas templates: whole ADaM pipelines (ADSL, ADAE, a safety study) and the featured tables, listings and graphs", html: icon("pipeline") + "<span>Canvas templates</span>", onclick: function () { self.openGallery(); } }),
+      h("button", { type: "button", class: "bk-btn bk-btn-templates", title: "Every template (" + this.templates.length + "), by topic, in the palette", html: icon("template") + "<span>Templates</span>", onclick: function () { self.showPalette("templates"); } }),
+      h("button", { type: "button", class: "bk-btn bk-btn-new", html: icon("file") + "<span>New</span>", title: "Start an empty canvas", onclick: function () { self.newCanvas(); } }),
       h("button", { type: "button", class: "bk-btn bk-btn-primary", html: icon("code") + "<span>" + esc(self.codeText.button) + "</span>", onclick: function () { self.input("show_code", Date.now(), true); } }),
       btn("panel", "Show / hide the result panel", function () { self.root.classList.toggle("bk-no-panel"); self.deckShown(); self.afterResize(); }, "bk-tbtn-panel"),
       btn("expand", "Full screen (Esc to leave)", function () { self.toggleFull(); }, "bk-tbtn-full")
@@ -1165,8 +1160,8 @@
       try { window.localStorage.setItem("zeal:deck-coach", "1"); } catch (e) { /* ignore */ }
     };
     var box = h("div", { class: "bk-deck-coach", role: "note" }, [
-      h("strong", { text: (this.deck.cards && this.deck.cards.python ? "Four" : "Three") + " versions of this code" }),
-      h("p", { html: "R v1 (tern + rtables), R v2.0 (cards + gtsummary), SAS" + (this.deck.cards && this.deck.cards.python ? " and Python (what Zeal runs)" : "") + ". <b>Swipe the card</b>, click a name above, or use <b>← →</b>." }),
+      h("strong", { text: "Three versions of this code" }),
+      h("p", { html: "R v1 (tern + rtables), R v2.0 (cards + gtsummary) and SAS. <b>Swipe the card</b>, click a name above, or use <b>← →</b>." }),
       h("div", { class: "bk-deck-coach-acts" }, [
         h("button", { type: "button", class: "bk-btn bk-btn-sm bk-btn-primary", text: "Show " + next.label, onclick: function () { close(); self.deckGo(self.deck.idx + 1, 1); } }),
         h("button", { type: "button", class: "bk-btn bk-btn-sm", text: "Got it", onclick: close })
@@ -1793,13 +1788,9 @@
     var cons = consumersOf(g, null);
     var snapped = {};
     var child = {};
-    var regions = this.adamRegions();
-    var self = this;
     g.nodes.forEach(function (n) {
       if (!n.input || !nodes[n.input]) return;
       var c = cons[n.input];
-      // an ADaM pipeline in regions: each step is a stack of its own, in its column (the pipe is a wire)
-      if (regions && (self.stageOf(n) || "finish") !== (self.stageOf(nodes[n.input]) || "finish")) return;
       if (c.length === 1 && c[0].id === n.id && c[0].via === "pipe") { snapped[n.id] = true; child[n.input] = n.id; }
     });
     var stacks = [];
@@ -1856,13 +1847,16 @@
     if (this.pane === "block") this.renderInspector(true);
   };
 
-  // positions: the first block of each stack has x, y; the others follow
   /* ---- Regions: the steps of an ADaM pipeline (Zeal's blocks) ------------------------------
      A pipeline's blocks each do one kind of task, its step (the registry's
      zeal.stage: sources, start, bring in, dates, flags, events, baseline &
-     groups, output), in that order down a stack. Each run of blocks of one
-     step is a band of its colour behind the stack, named on its left; a
-     block added or dropped on such a stack snaps into its step. */
+     groups, output), in that order. With Zeal's blocks on it, the canvas is
+     divided into lanes and columns: one column per step, left to right
+     (the nearer the output, the further right), one lane per pipeline (a
+     dataset: ADSL, ADAE), its sources in the first column. A block sits in
+     its step's column; blocks of one step stack in the column; a block
+     added or dropped on a lane snaps into its step ("Lanes" in the bar
+     turns the lanes off: the stacks go back to free positions). */
   Editor.prototype.stages = function () {
     var z = this.cfg.registry && this.cfg.registry.zeal;
     return (z && z.stages) || [];
@@ -1877,6 +1871,46 @@
     var ids = this.stages().map(function (x) { return x.id; });
     return ids.indexOf(id);
   };
+  Editor.prototype.isZeal = function (n) { var sp = this.spec(n); return !!(sp && sp.zeal); };
+  // lanes (the flow, left to right): on with Zeal's blocks, or for any canvas where the page asks
+  // for it (cfg.flow: the host's and the offline page's canvas); off when turned off, and in the Tutorial
+  Editor.prototype.lanesOn = function () {
+    var self = this;
+    if (this.tutorial || this.g.layout === "free" || !this.g.nodes.length) return false;
+    if (this.stages().length && this.g.nodes.some(function (n) { return self.isZeal(n); })) return true;
+    return !!this.cfg.flow;
+  };
+  // the columns of an analysis (blocks that are not Zeal's): by their category
+  var FLOW = [
+    { id: "data", label: "Data", help: "The datasets the analysis reads", icon: "data", cats: ["data"] },
+    { id: "prep", label: "Prepare", help: "Filter, derive, join and reshape rows; values", icon: "prep", cats: ["prep", "value", "code"] },
+    { id: "layout", label: "Layout", help: "The table's columns, rows and their analyses", icon: "layout", cats: ["layout"] },
+    { id: "analyze", label: "Analyze", help: "Statistics, models, the ARD", icon: "analyze", cats: ["analyze"] },
+    { id: "output", label: "Output", help: "The table, listing or graph", icon: "output", cats: ["output", "plot"] }
+  ];
+  Editor.prototype.flowCat = function (n) {
+    if (n.type === "dataset") return "data";
+    if (n.type === "code" || n.type === "expr") return "prep";
+    var sp = this.spec(n);
+    var c = (sp && sp.cat) || "prep";
+    for (var i = 0; i < FLOW.length; i++) if (FLOW[i].cats.indexOf(c) >= 0) return FLOW[i].id;
+    return "prep";
+  };
+  // the flow's columns: Zeal's steps first (an ADaM pipeline), then the analysis's (only those it uses)
+  Editor.prototype.flowColumns = function () {
+    var self = this;
+    var stages = this.stages();
+    var hasZeal = stages.length && this.g.nodes.some(function (n) { return self.isZeal(n); });
+    var cols = [];
+    if (hasZeal) stages.forEach(function (st, k) { cols.push({ id: st.id, label: st.label, help: st.help, icon: st.icon || "source", zeal: true, color: "var(--zl-flow-" + Math.min(8, k + 1) + ", var(--bk-accent))" }); });
+    var used = {};
+    this.g.nodes.forEach(function (n) { if (!self.isZeal(n) && !(hasZeal && n.type === "dataset")) used[self.flowCat(n)] = true; });
+    FLOW.forEach(function (f) {
+      if (!used[f.id] || (hasZeal && f.id === "data")) return;
+      cols.push({ id: f.id, label: f.label, help: f.help, icon: f.icon, flow: true, color: "var(--bk-c-" + (f.id === "output" ? "output" : f.id) + ", var(--bk-accent))" });
+    });
+    return cols;
+  };
   // where a block of a step goes in a stack of Zeal's blocks: after the last block of its step or an earlier one
   Editor.prototype.snapAfter = function (n, after) {
     var st = this.stageOf(n);
@@ -1884,12 +1918,10 @@
     if (!st || !seg) return after;
     var self = this;
     var k = this.stageIndex(st);
-    // the whole pipe (in regions, a stack is one step of it)
-    var members = this.adamRegions() ? this.pipeChain(after) : seg.members;
-    var zeal = members.filter(function (m) { return self.stageOf(self.node(m)); });
+    var zeal = seg.members.filter(function (m) { return self.stageOf(self.node(m)); });
     if (zeal.length < 1) return after;
-    var best = members[0];
-    members.forEach(function (m) {
+    var best = seg.members[0];
+    seg.members.forEach(function (m) {
       if (m === n.id) return;
       var sm = self.stageOf(self.node(m));
       if (sm && self.stageIndex(sm) <= k) best = m;
@@ -1900,341 +1932,277 @@
     }
     return best;
   };
-  Editor.prototype.drawStageBands = function () {
+  // the dataset a lane makes (ADSL, ADAE): its start block's, else its blocks'
+  Editor.prototype.laneDataset = function (stack) {
     var self = this;
-    $$(".bk-stage-band", this.world).forEach(function (x) { x.remove(); });
-    var stages = this.stages();
-    if (!stages.length) return;
-    var any = this.g.nodes.some(function (n) { var sp = self.spec(n); return sp && sp.zeal; });
-    if (!any) return;
-    this.stacks.forEach(function (sg) {
-      var runs = [];
-      sg.members.forEach(function (m) {
-        var st = self.stageOf(self.node(m));
-        var last = runs[runs.length - 1];
-        if (st && last && last.st === st) last.ids.push(m);
-        else if (st) runs.push({ st: st, ids: [m] });
-        else runs.push({ st: null, ids: [m] });
-      });
-      runs.forEach(function (r) {
-        if (!r.st) return;
-        var k = self.stageIndex(r.st);
-        var info = stages[k] || { label: r.st };
-        var p0 = self.pos[r.ids[0]];
-        if (!p0) return;
-        var hgt = r.ids.reduce(function (t, m) { return t + (self.heights[m] || 60); }, 0);
-        var band = h("div", { class: "bk-stage-band", "data-stage": r.st, title: info.label + ": " + (info.help || ""),
-          style: "--bk-st: var(--zl-flow-" + Math.min(8, k + 1) + ", var(--bk-accent));transform:translate(" + (p0.x - 10) + "px," + (p0.y - 3) + "px);width:" + (BLOCK_W + 20) + "px;height:" + (hgt + 6) + "px" },
-          [h("span", { class: "bk-stage-band-label", text: info.label })]);
-        self.world.insertBefore(band, self.world.firstChild.nextSibling);
-      });
-    });
-  };
-
-  /* ---- Sections: the canvas in columns, left to right, towards the output --------------------
-     A TLG canvas reads left to right: its data (datasets, filters, new
-     columns, values), its layout and analyses (the table's columns, rows and
-     statistics), its output (the table, listing or graph). With Sections on
-     (the default), each stack of blocks sits in the column of its task, the
-     stacks a stack uses to its left; a stack moved or added snaps into its
-     column (its height in the column is kept: the order is the user's). An
-     ADaM pipeline (Zeal's blocks) keeps its steps' bands and gets the
-     Pipeline board, where its regions are columns too. */
-  var SECTIONS = [
-    { id: "data", label: "Data", help: "datasets, filters, new columns, values", cats: ["data", "prep", "value", "code"] },
-    { id: "layout", label: "Layout & analyses", help: "the table's columns, rows and statistics", cats: ["layout", "analyze"] },
-    { id: "output", label: "Output", help: "the table, listing or graph", cats: ["output", "plot"] }
-  ];
-  var SEC_GAP = 120;
-  Editor.prototype.sections = function () {
-    return this.cfg.sections === false ? [] : arr(this.cfg.sections && this.cfg.sections.length ? this.cfg.sections : SECTIONS);
-  };
-  Editor.prototype.isAdam = function () {
-    var self = this;
-    return this.g.nodes.some(function (n) { var sp = self.spec(n); return !!(sp && sp.zeal); });
-  };
-  Editor.prototype.sectionsMode = function () {
-    return !!this.sectionsOn && this.sections().length > 0 && this.g.nodes.length > 0 && !this.isAdam();
-  };
-  Editor.prototype.setSections = function (on) {
-    this.sectionsOn = !!on;
-    try { window.localStorage.setItem("zeal:sections", on ? "1" : "0"); } catch (e) { /* ignore */ }
-    this.paintSectionsBtn();
-    if (this.g.nodes.length) { this.render(); this.arrange(true, true); this.fit(true); }
-    else this.place();
-    if (on && this.g.nodes.length && !this.isAdam()) this.toast("Sections: every stack in the column of its task, left to right");
-  };
-  Editor.prototype.paintSectionsBtn = function () {
-    if (this.sectionsBtn) {
-      this.sectionsBtn.setAttribute("aria-pressed", this.sectionsOn ? "true" : "false");
-      this.sectionsBtn.classList.toggle("bk-on", !!this.sectionsOn);
-      this.sectionsBtn.hidden = this.isAdam() ? !this.stages().length : !this.sections().length;
-      var lab = $("span", this.sectionsBtn);
-      if (lab) lab.textContent = this.isAdam() ? "Regions" : "Sections";
-    }
-    if (this.boardBtn) this.boardBtn.hidden = !this.isAdam() || !this.boardTarget();
-  };
-  // the section of a stack: the furthest task of its blocks (an output stack ends a table)
-  Editor.prototype.sectionOf = function (stack) {
-    var self = this;
-    var secs = this.sections();
-    var at = 0;
+    var ds = null;
     stack.members.forEach(function (m) {
-      var cat = self.info(self.node(m)).cat;
-      secs.forEach(function (sec, k) { if (arr(sec.cats).indexOf(cat) >= 0 && k > at) at = k; });
+      var sp = self.spec(self.node(m));
+      var d = sp && sp.zeal && arr(sp.zeal.dataset);
+      if (!d || !d.length) return;
+      if (sp.zeal.stage === "start" || !ds) ds = d[0];
     });
-    return at;
+    return ds;
   };
-  Editor.prototype.arrangeSections = function (all, undoable) {
+  // The flow: every block in its column (Zeal's step, or the analysis's category), left to right;
+  // every stack a lane (a pipeline: ADSL, ADAE; or a chain of an analysis), its sources (datasets
+  // read by it) in the first column; lanes packed into rows where their columns do not overlap
+  // (less rigid than one lane a row: the dataflow reads left to right)
+  Editor.prototype.computeLanes = function () {
     var self = this;
-    if (undoable) this.remember();
-    var stacks = this.stacks;
-    var secs = this.sections();
-    var idx = {};
-    stacks.forEach(function (st, i) { st.members.forEach(function (m) { idx[m] = i; }); });
-    var implicit = this.implicit();
-    var deps = stacks.map(function () { return {}; });
-    this.g.nodes.forEach(function (n) {
-      var i = idx[n.id];
-      var add = function (src) { if (src && idx[src] !== undefined && idx[src] !== i) deps[i][idx[src]] = true; };
-      if (n.input && self.isHead(n.id)) add(n.input);
-      (n.args || []).forEach(function (a) { add(a.ref); });
-      arr(implicit[n.id]).forEach(add);
+    var cols = this.flowColumns();
+    var nk = cols.length;
+    if (!nk) return null;
+    var byId = {};
+    cols.forEach(function (c, k) { byId[c.id] = k; });
+    var hasZeal = cols.length && cols[0].zeal;
+    var colOf = function (n) {
+      if (self.isZeal(n)) return self.stageIndex(self.stageOf(n));
+      if (n.type === "dataset") return hasZeal ? 0 : byId.data;
+      var k = byId[self.flowCat(n)];
+      return k === undefined ? (hasZeal ? 0 : 0) : k;
+    };
+    var dragHead = this.dragHead;
+    var cons = this.consumers();
+    // sources: a dataset on its own, read by another stack
+    var sourceOf = {};
+    this.stacks.forEach(function (s) {
+      if (s.head === dragHead || s.members.length !== 1) return;
+      var n = self.node(s.head);
+      if (n.type !== "dataset") return;
+      var users = arr(cons[s.head]).filter(function (c) { return c.id !== s.head; });
+      if (users.length) sourceOf[s.head] = users[0].id;
     });
-    var sec = stacks.map(function (st) { return self.sectionOf(st); });
-    var heightOf = function (st) { return st.members.reduce(function (t, m) { return t + (self.heights[m] || 60); }, 0); };
-    var W = BLOCK_W + COL_GAP / 2;
-    var x = 0;
-    var boxes = [];
-    secs.forEach(function (info, k) {
-      var list = [];
-      stacks.forEach(function (st, i) { if (sec[i] === k) list.push(i); });
-      // columns within the section: the stacks a stack uses (in this section) to its left
-      var rank = {};
-      var rankOf = function (i, guard) {
-        if (rank[i] !== undefined) return rank[i];
-        if (guard > stacks.length) return 0;
-        var r = 0;
-        Object.keys(deps[i]).forEach(function (j) { if (sec[+j] === k) r = Math.max(r, rankOf(+j, guard + 1) + 1); });
-        rank[i] = r;
-        return r;
-      };
-      list.forEach(function (i) { rankOf(i, 0); });
-      var cols = [];
-      list.forEach(function (i) { (cols[rank[i]] = cols[rank[i]] || []).push(i); });
-      cols = cols.filter(Boolean);
-      if (!cols.length) cols = [[]];
-      cols.forEach(function (col, c) {
-        // the user's order: by height on the canvas (then the graph's order)
-        col.sort(function (a, b) {
-          var ha = self.node(stacks[a].head), hb = self.node(stacks[b].head);
-          var ya = typeof ha.y === "number" ? ha.y : Infinity, yb = typeof hb.y === "number" ? hb.y : Infinity;
-          return ya - yb || (ha.order || 0) - (hb.order || 0);
-        });
-        var y = 0;
-        col.forEach(function (i) {
-          var hn = self.node(stacks[i].head);
-          hn.x = Math.round(x + c * W);
-          hn.y = Math.round(y);
-          y += heightOf(stacks[i]) + ROW_GAP;
-        });
-      });
-      var w = cols.length * W - COL_GAP / 2;
-      boxes.push({ k: k, x: x, w: w, n: list.length });
-      x += w + SEC_GAP;
-    });
-    this.sectionBoxes = boxes;
-    if (all) { this.place(); this.drawWires(); this.save(); }
-  };
-  Editor.prototype.drawSections = function () {
-    var self = this;
-    $$(".bk-section", this.world).forEach(function (x) { x.remove(); });
-    if (!this.sectionsMode() || !this.sectionBoxes) return;
-    var secs = this.sections();
-    var bottom = 0;
-    this.stacks.forEach(function (st) {
-      var p = self.pos[st.head];
-      if (!p) return;
-      var hgt = st.members.reduce(function (t, m) { return t + (self.heights[m] || 60); }, 0);
-      bottom = Math.max(bottom, p.y + hgt);
-    });
-    var top = -64;
-    this.sectionBoxes.forEach(function (b, i) {
-      var info = secs[b.k];
-      var band = h("div", {
-        class: "bk-section" + (b.n ? "" : " bk-section-empty"), "data-section": info.id, title: info.label + ": " + info.help,
-        style: "transform:translate(" + (b.x - 22) + "px," + top + "px);width:" + (b.w + 44) + "px;height:" + (bottom - top + 36) + "px"
-      }, [
-        h("div", { class: "bk-section-head" }, [
-          h("span", { class: "bk-section-n", text: String(b.k + 1) }),
-          h("b", { text: info.label }),
-          h("small", { text: info.help })
-        ]),
-        b.n ? null : h("div", { class: "bk-section-hint", text: "Drop a block here: it snaps into " + info.label.toLowerCase() }),
-        i < self.sectionBoxes.length - 1 ? h("span", { class: "bk-section-arrow", "aria-hidden": "true", text: "\u2192" }) : null
-      ]);
-      self.world.insertBefore(band, self.world.firstChild.nextSibling);
-    });
-  };
-  /* ADaM pipelines in regions: the columns are the pipeline's steps (the
-     board's regions: Sources, Start, Bring in, Dates, Flags, Events,
-     Baseline & groups, Output), a row per dataset (ADSL, ADAE, ...); each
-     step of a dataset is a stack in its column, piped to the next by a
-     wire; a block added or dropped snaps into its step. */
-  Editor.prototype.adamRegions = function () {
-    return !!this.sectionsOn && this.stages().length > 0 && this.isAdam();
-  };
-  // the pipe chain through a block: from its root (a dataset) down the pipes
-  Editor.prototype.pipeChain = function (id) {
-    var g = this.g;
-    var nodes = byId(g);
-    var cons = consumersOf(g, null);
-    var cur = id;
-    var guard = 0;
-    while (nodes[cur] && nodes[cur].input && nodes[nodes[cur].input] && guard++ < 500) cur = nodes[cur].input;
-    var out = [];
-    var seen = {};
-    while (cur && !seen[cur] && out.length < 500) {
-      seen[cur] = true;
-      out.push(cur);
-      var next = arr(cons[cur]).filter(function (c) { return c.via === "pipe"; });
-      cur = next.length === 1 ? next[0].id : null;
-    }
-    return out;
-  };
-  // the lanes: a pipe chain per dataset built (its root: DM for ADSL, AE for ADAE)
-  Editor.prototype.lanes = function () {
-    var self = this;
-    var out = [];
-    var taken = {};
-    this.g.nodes.forEach(function (n) {
-      if (n.input || taken[n.id]) return;
-      var chain = self.pipeChain(n.id);
-      if (chain.length < 2) return;
-      chain.forEach(function (m) { taken[m] = true; });
-      var ds = null;
-      chain.forEach(function (m) { var sp = self.spec(self.node(m)); if (!ds && sp && sp.zeal && sp.zeal.dataset) ds = arr(sp.zeal.dataset)[0]; });
-      out.push({ root: n.id, chain: chain, dataset: ds || (n.dataset || n.id) });
-    });
-    return out;
-  };
-  Editor.prototype.laneFor = function (n) {
-    var sp = this.spec(n);
-    var want = sp && sp.zeal ? arr(sp.zeal.dataset) : [];
-    var fit = this.lanes().filter(function (L) { return want.indexOf(L.dataset) >= 0; });
-    return fit.length === 1 ? fit[0] : null;
-  };
-  Editor.prototype.arrangeRegions = function (all, undoable) {
-    var self = this;
-    if (undoable) this.remember();
-    var stages = this.stages();
-    var ix = {};
-    stages.forEach(function (st, k) { ix[st.id] = k; });
-    var lanes = this.lanes();
+    var lanes = this.stacks.filter(function (s) { return s.head !== dragHead && !sourceOf[s.head]; }).map(function (s) { return { stack: s, sources: [] }; });
+    if (!lanes.length) return null;
     var laneOf = {};
-    lanes.forEach(function (L, k) { L.chain.forEach(function (m) { laneOf[m] = k; }); });
-    var heightOf = function (st) { return st.members.reduce(function (t, m) { return t + (self.heights[m] || 60); }, 0); };
-    var W = BLOCK_W + 56;
-    // a source read by a lane sits in that lane's row
-    var refLane = {};
-    this.g.nodes.forEach(function (n) {
-      (n.args || []).forEach(function (a) { if (a.ref && laneOf[n.id] !== undefined && refLane[a.ref] === undefined) refLane[a.ref] = laneOf[n.id]; });
+    lanes.forEach(function (l) { l.stack.members.forEach(function (m) { laneOf[m] = l; }); });
+    Object.keys(sourceOf).forEach(function (src) {
+      var l = laneOf[sourceOf[src]];
+      if (l) l.sources.push(self.stackOf[src]); else delete sourceOf[src];
     });
-    var cell = {};
-    this.stacks.forEach(function (st, i) {
-      var k = laneOf[st.head];
-      if (k === undefined) k = refLane[st.head];
-      if (k === undefined) k = lanes.length; // on its own: a row below
-      var c = ix[self.stageOf(self.node(st.head)) || "finish"];
-      if (c === undefined) c = stages.length - 1;
-      var key = k + ":" + c;
-      (cell[key] = cell[key] || []).push(i);
+    // the stacks a lane reads come before it (ranks), then the order they had (a lane dragged up or down moves)
+    var rank = {};
+    var rankOf = function (l, guard) {
+      if (rank[l.stack.head] !== undefined) return rank[l.stack.head];
+      if (guard > lanes.length) return 0;
+      var r = 0;
+      l.stack.members.forEach(function (m) {
+        var n = self.node(m);
+        var refs = (n.args || []).map(function (x) { return x.ref; }).filter(Boolean);
+        if (n.input && self.isHead(m)) refs.push(n.input);
+        refs.forEach(function (ref) { var o = laneOf[ref] || laneOf[sourceOf[ref]]; if (o && o !== l) r = Math.max(r, rankOf(o, guard + 1) + 1); });
+      });
+      rank[l.stack.head] = r;
+      return r;
+    };
+    lanes.forEach(function (l) { rankOf(l, 0); });
+    var key = function (l) { var n = self.node(l.stack.head); return typeof n.y === "number" ? n.y : 1e9 + rank[l.stack.head] * 1e4 + (n.order || 0); };
+    var zealOf = function (l) { return l.stack.members.some(function (m) { return self.isZeal(self.node(m)); }) ? 1 : 0; };
+    // Zeal's pipelines first (their rows), then the analysis's chains in the order of what they read
+    lanes.sort(function (a, b) { return zealOf(b) - zealOf(a) || key(a) - key(b) || (self.node(a.stack.head).order || 0) - (self.node(b.stack.head).order || 0); });
+    var colX = function (k) { return k * LANE_COL_W; };
+    var pos = {}, col = {}, first = {}, last = {};
+    // each lane: its blocks' columns and heights (relative to its top)
+    lanes.forEach(function (l) {
+      var fill = cols.map(function () { return 0; });
+      var used = cols.map(function () { return 0; });
+      var k = 0, prev = null;
+      l.rel = {};
+      l.stack.members.forEach(function (m, i) {
+        var km = colOf(self.node(m));
+        if (km < 0 || km === undefined) km = k;
+        if (i && km < k) km = k; // left to right, always
+        if (prev === null || col[prev] !== km) { first[m] = true; if (prev !== null) last[prev] = true; }
+        if (prev !== null && col[prev] !== km && fill[km]) fill[km] += 14;
+        l.rel[m] = { k: km, y: fill[km] };
+        fill[km] += self.heights[m] || 60;
+        used[km]++;
+        col[m] = km;
+        k = km;
+        prev = m;
+      });
+      if (prev !== null) last[prev] = true;
+      l.sources.forEach(function (s) {
+        var k0 = col[l.stack.head] !== undefined ? Math.min(0, col[l.stack.head]) : 0;
+        k0 = hasZeal ? 0 : (byId.data !== undefined ? byId.data : 0);
+        if (fill[k0]) fill[k0] += 12;
+        l.rel[s.head] = { k: k0, y: fill[k0] };
+        fill[k0] += self.heights[s.head] || 56;
+        used[k0]++;
+        col[s.head] = k0;
+        first[s.head] = last[s.head] = true;
+      });
+      var ks = Object.keys(l.rel).map(function (m) { return l.rel[m].k; });
+      l.k0 = Math.min.apply(null, ks);
+      l.k1 = Math.max.apply(null, ks);
+      l.h = Math.max(l.stack.members.some(function (m) { return self.isZeal(self.node(m)); }) ? 90 : 40, Math.max.apply(null, fill));
+      l.used = used;
+      l.zeal = l.stack.members.some(function (m) { return self.isZeal(self.node(m)); });
+      l.dataset = l.zeal ? self.laneDataset(l.stack) : null;
+      var end = self.node(l.stack.members[l.stack.members.length - 1]);
+      l.name = l.dataset || (end && end.name) || null;
     });
-    var nLanes = lanes.length + 1;
-    var y0 = 0;
-    var laneBoxes = [];
-    for (var k = 0; k < nLanes; k++) {
-      var hmax = 0;
-      for (var c = 0; c < stages.length; c++) {
-        var list = arr(cell[k + ":" + c]);
-        list.sort(function (a, b) {
-          var ha = self.node(self.stacks[a].head), hb = self.node(self.stacks[b].head);
-          var ya = typeof ha.y === "number" ? ha.y : Infinity, yb = typeof hb.y === "number" ? hb.y : Infinity;
-          return ya - yb || (ha.order || 0) - (hb.order || 0);
-        });
-        var y = y0;
-        list.forEach(function (i) {
-          var hn = self.node(self.stacks[i].head);
-          hn.x = c * W;
-          hn.y = Math.round(y);
-          y += heightOf(self.stacks[i]) + 18;
-        });
-        hmax = Math.max(hmax, y - y0);
+    // rows: a lane goes in the first row where its columns are free (after a pipeline, on its row, the
+    // analysis that reads it: SDTM to the table, left to right)
+    var rows = [];
+    lanes.forEach(function (l) {
+      var r = null;
+      for (var i = 0; i < rows.length && !r; i++) {
+        if (rows[i].lanes.every(function (o) { return l.k1 < o.k0 || l.k0 > o.k1; })) r = rows[i];
       }
-      if (hmax > 0) {
-        laneBoxes.push({ y: y0, h: hmax, label: k < lanes.length ? lanes[k].dataset : "" });
-        y0 += hmax + ROW_GAP * 2;
-      }
-    }
-    this.regionBoxes = { cols: stages.map(function (st, c) { return { x: c * W, w: BLOCK_W, st: st, k: c }; }), lanes: laneBoxes, bottom: y0 };
-    if (all) { this.place(); this.drawWires(); this.save(); }
+      if (!r) { r = { lanes: [], h: 0, zeal: l.zeal, rank: rank[l.stack.head] }; rows.push(r); }
+      r.lanes.push(l);
+      r.h = Math.max(r.h, l.h);
+    });
+    var y = 0;
+    rows.forEach(function (r) {
+      r.lanes.forEach(function (l) {
+        l.top = y;
+        Object.keys(l.rel).forEach(function (m) { pos[m] = { x: colX(l.rel[m].k), y: y + l.rel[m].y }; });
+      });
+      y += r.h + LANE_GAP;
+    });
+    return { lanes: lanes, rows: rows, cols: cols, pos: pos, col: col, first: first, last: last, colX: colX, n: nk,
+             x1: -24, x2: colX(nk - 1) + BLOCK_W, y1: -LANE_HEAD, y2: y - LANE_GAP };
   };
-  Editor.prototype.drawRegions = function () {
-    $$(".bk-region, .bk-lane", this.world).forEach(function (x) { x.remove(); });
-    if (!this.adamRegions() || !this.regionBoxes) return;
+  // the columns (a band each), each lane's band and name, and a Zeal pipeline's empty steps;
+  // the columns' names: a bar on top of the canvas (laneBar), readable at any zoom
+  Editor.prototype.drawLanes = function () {
     var self = this;
-    var rb = this.regionBoxes;
-    var top = -64;
-    var bottom = Math.max(rb.bottom, 120);
-    rb.cols.forEach(function (c) {
-      var band = h("div", {
-        class: "bk-region", "data-stage": c.st.id, title: c.st.label + ": " + (c.st.help || ""),
-        style: "--bk-st: var(--zl-flow-" + Math.min(8, c.k + 1) + ");transform:translate(" + (c.x - 14) + "px," + top + "px);width:" + (c.w + 28) + "px;height:" + (bottom - top) + "px"
-      }, [h("div", { class: "bk-section-head" }, [h("span", { class: "bk-section-n", text: String(c.k) }), h("b", { text: c.st.label })])]);
-      self.world.insertBefore(band, self.world.firstChild.nextSibling);
+    $$(".bk-stage-band, .bk-lane-col, .bk-lane, .bk-lane-gap", this.world).forEach(function (x) { x.remove(); });
+    var L = this.lanes;
+    this.drawLaneBar();
+    if (!L) return;
+    var anchor = this.world.firstChild ? this.world.firstChild.nextSibling : null;
+    var add = function (el) { self.world.insertBefore(el, anchor); };
+    L.cols.forEach(function (st, k) {
+      add(h("div", { class: "bk-lane-col" + (k % 2 ? " bk-lane-col-alt" : "") + (st.flow ? " bk-lane-col-flow" : ""), "data-stage": st.id,
+        style: "--bk-st: " + st.color + ";transform:translate(" + (L.colX(k) - LANE_COL_GAP / 2 + 4) + "px," + (L.y1 - 8) + "px);width:" + (LANE_COL_W - 8) + "px;height:" + (L.y2 - L.y1 + 32) + "px" }));
     });
-    rb.lanes.forEach(function (L) {
-      if (!L.label) return;
-      var lane = h("div", { class: "bk-lane", style: "transform:translate(-150px," + L.y + "px);height:" + L.h + "px" }, [h("b", { text: L.label })]);
-      self.world.insertBefore(lane, self.world.firstChild.nextSibling);
+    L.lanes.forEach(function (l, i) {
+      var x0 = L.colX(l.k0) - 16, x1 = L.colX(l.k1) + BLOCK_W + 16;
+      add(h("div", { class: "bk-lane" + (l.zeal ? " bk-lane-zeal" : ""), "data-lane": String(i), style: "transform:translate(" + x0 + "px," + (l.top - 14) + "px);width:" + (x1 - x0) + "px;height:" + (l.h + 28) + "px" }, [
+        l.name ? h("span", { class: "bk-lane-name", title: l.zeal ? "A pipeline: " + l.name + ", from its sources (left) to its output (right)" : "A chain of blocks: " + l.name, text: l.name }) : null
+      ]));
+      if (!l.zeal) return;
+      // a step this pipeline does not have yet: a place to add one
+      L.cols.forEach(function (st, k) {
+        if (!st.zeal || l.used[k] || !k) return;
+        var g = h("button", { type: "button", class: "bk-lane-gap", "data-lane": String(i), "data-stage": st.id, title: "Add a block of this step (" + st.label + ") to " + (l.dataset || "this pipeline"),
+          style: "transform:translate(" + L.colX(k) + "px," + l.top + "px);width:" + BLOCK_W + "px" }, [h("span", { html: icon("plus", 12) }), h("span", { text: st.label })]);
+        g.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+        g.addEventListener("click", function (e) { e.stopPropagation(); var r = g.getBoundingClientRect(); self.openStageMenu(l, st, r.left, r.bottom + 4); });
+        add(g);
+      });
     });
   };
-
-  // an ADaM pipeline on the board: the board of this page (the offline page), else the host's
-  Editor.prototype.boardTarget = function () {
-    if (window.ZealBoard && doc.getElementById("zl-board")) return "here";
-    if (window.Zeal && window.Zeal.url && !window.Zeal.offline) return "host";
+  // the columns' bar: one chip per column, on top of the canvas, following pan and zoom
+  Editor.prototype.drawLaneBar = function () {
+    var self = this;
+    var L = this.lanes;
+    if (!L) { if (this.laneBar) { this.laneBar.remove(); this.laneBar = null; } return; }
+    if (!this.laneBar) {
+      this.laneBar = h("div", { class: "bk-lane-bar", role: "navigation", "aria-label": "The flow's columns, left to right" });
+      this.stage.appendChild(this.laneBar);
+    }
+    this.laneBar.innerHTML = "";
+    L.cols.forEach(function (st, k) {
+      var b = h("button", { type: "button", class: "bk-lane-step" + (st.flow ? " bk-lane-step-flow" : ""), "data-stage": st.id, title: st.label + ": " + (st.help || "") + " (click: to this column)",
+        style: "--bk-st: " + st.color }, [
+        h("span", { class: "bk-lane-num", text: String(k) }),
+        h("span", { class: "bk-lane-ico", html: self.glyph(st.icon || "source", 14) }),
+        h("span", { class: "bk-lane-text" }, [h("b", { text: st.label }), h("small", { text: st.help || "" })])
+      ]);
+      b.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+      b.addEventListener("click", function () { self.panToColumn(k); });
+      self.laneBar.appendChild(b);
+    });
+    this.positionLaneBar();
+  };
+  Editor.prototype.positionLaneBar = function () {
+    var L = this.lanes;
+    if (!L || !this.laneBar) return;
+    var v = this.view;
+    var w = Math.max(40, (LANE_COL_W - 8) * v.k);
+    $$(".bk-lane-step", this.laneBar).forEach(function (b, k) {
+      var x = v.x + (L.colX(k) - LANE_COL_GAP / 2 + 4) * v.k;
+      b.style.transform = "translateX(" + Math.round(x) + "px)";
+      b.style.width = Math.round(w) + "px";
+      b.classList.toggle("bk-lane-step-narrow", w < 150);
+      b.classList.toggle("bk-lane-step-tiny", w < 72);
+    });
+  };
+  Editor.prototype.panToColumn = function (k) {
+    var L = this.lanes;
+    if (!L) return;
+    var r = this.stage.getBoundingClientRect();
+    var v = this.view;
+    var left = (this.insets && this.insets.left) || 0;
+    v.x = left + (r.width - left) / 2 - (L.colX(k) + BLOCK_W / 2) * v.k;
+    this.applyView();
+  };
+  // the blocks of a step for a lane (its dataset's): a menu; the one picked snaps into the lane
+  Editor.prototype.openStageMenu = function (lane, st, cx, cy) {
+    var self = this;
+    var ds = lane.dataset;
+    var items = Object.keys(this.reg).map(function (k) { return self.reg[k]; }).filter(function (b) {
+      return b.zeal && b.zeal.stage === st.id && (!ds || !b.zeal.dataset || arr(b.zeal.dataset).indexOf(ds) >= 0);
+    }).map(function (b) {
+      return { label: b.label, sub: b.help ? b.help.split(/[.:]/)[0] : "", icon: b.icon || b.cat, action: function () {
+        var n = self.newNode("call", b.fn);
+        self.addNode(n, null, lane.stack.members[lane.stack.members.length - 1]);
+      } };
+    });
+    if (!items.length) items = [{ label: "No block of this step for " + (ds || "this pipeline"), disabled: true }];
+    this.openMenu(items, cx, cy);
+  };
+  // the lane under a point of the canvas (a block dropped there goes into it)
+  Editor.prototype.laneAt = function (x, y) {
+    var L = this.lanes;
+    if (!L) return null;
+    for (var i = 0; i < L.lanes.length; i++) {
+      var l = L.lanes[i];
+      if (x < L.colX(l.k0) - 60 || x > L.colX(l.k1) + BLOCK_W + 60) continue;
+      if (l.zeal && (x < L.x1 - 40 || x > L.x2 + 80)) continue;
+      if (y >= l.top - LANE_GAP / 2 && y <= l.top + l.h + LANE_GAP / 2) return l;
+    }
     return null;
   };
-  Editor.prototype.openOnBoard = function () {
-    var g = this.semantic();
-    var where = this.boardTarget();
-    if (where === "here") {
-      if (window.ZealNav) window.ZealNav.go("#za-m-pipeline-board");
-      if (window.ZealBoard.load) window.ZealBoard.load(g, "Opened from the canvas: every block in its region.");
-      return;
-    }
-    try { window.localStorage.setItem("zeal:board", JSON.stringify(g)); } catch (e) { /* ignore */ }
-    window.location.href = window.Zeal.url("/");
-  };
 
+  // positions: the first block of each stack has x, y; the others follow (or, with lanes, their column)
   Editor.prototype.place = function () {
     var self = this;
     this.pos = {};
+    this.lanes = this.lanesOn() ? this.computeLanes() : null;
+    var L = this.lanes;
+    this.root.classList.toggle("bk-with-lanes", !!L);
     this.stacks.forEach(function (s) {
       var head = self.node(s.head);
+      if (L && L.pos[s.head]) {
+        // a pipeline's head keeps its lane's place (the lanes keep their order)
+        head.x = L.pos[s.head].x;
+        head.y = L.pos[s.head].y;
+      }
       var y = head.y;
       s.members.forEach(function (id) {
-        self.pos[id] = { x: head.x, y: y };
+        var p = L && L.pos[id] ? L.pos[id] : { x: head.x, y: y };
+        self.pos[id] = p;
         var el = self.els[id];
-        el.style.transform = "translate(" + head.x + "px," + y + "px)";
+        el.style.transform = "translate(" + p.x + "px," + p.y + "px)";
+        if (L && L.pos[id]) {
+          el.classList.toggle("bk-head", !!(L.first[id] || self.isHead(id)));
+          el.classList.toggle("bk-end", !!(L.last[id] || self.stackEnd(id) === id));
+          el.classList.add("bk-in-lane");
+          var cc = L.cols[L.col[id] || 0];
+          if (cc && cc.zeal) el.style.setProperty("--bk-st", cc.color); else el.style.removeProperty("--bk-st");
+        } else {
+          el.classList.remove("bk-in-lane");
+        }
         y += self.heights[id];
       });
     });
-    if (this.adamRegions()) $$(".bk-stage-band", this.world).forEach(function (x) { x.remove(); }); else this.drawStageBands();
-    this.drawSections();
-    this.drawRegions();
-    this.paintSectionsBtn();
+    this.drawLanes();
   };
 
   Editor.prototype.info = function (n) {
@@ -2432,7 +2400,8 @@
     model: { label: "model", what: "Model / ARD: a fitted model or an analysis results dataset" },
     output: { label: "output", what: "Output: a table, listing or graph" },
     value: { label: "value", what: "Value: a vector or setting used by the block" },
-    implicit: { label: "uses", what: "Uses: the block's code mentions the other block's variable" }
+    implicit: { label: "uses", what: "Uses: the block's code mentions the other block's variable" },
+    flow: { label: "flow", what: "Flow: the next block of the same chain, in the next column" }
   };
   function wireRole(formal, srcKind, srcFn) {
     var f = String(formal || "").replace(/^\./, "");
@@ -2448,7 +2417,7 @@
   Editor.prototype.wireLegend = function () {
     if (this.legendEl || !this.stage) return;
     var self = this;
-    var rows = ["rows", "denom", "layout", "merge", "source", "model", "output", "implicit"].map(function (k) {
+    var rows = ["rows", "denom", "layout", "merge", "source", "model", "output", "flow", "implicit"].map(function (k) {
       return '<li><svg width="34" height="10" aria-hidden="true"><path class="bk-wire bk-role-' + k + (k === "implicit" ? " bk-wire-implicit" : "") + '" d="M1,5 L33,5"/></svg><b>' +
         esc(WIRE_ROLES[k].label) + "</b><span>" + esc(WIRE_ROLES[k].what.split(": ")[1]) + "</span></li>";
     }).join("");
@@ -2570,17 +2539,7 @@
         if (a && b) {
           var dy = Math.max(50, Math.abs(b.y - a.y) / 2);
           var prole = wireRole("", kindOf(src), (self.node(src) || {}).fn);
-          var pd = "M" + a.x + "," + a.y + " C" + a.x + "," + (a.y + dy) + " " + b.x + "," + (b.y - dy) + " " + b.x + "," + b.y;
-          // left to right (regions, sections): from the right of the stack to the left of the next one
-          var se = self.stackEnd(src);
-          var ps = self.pos[se], ph = self.pos[n.id];
-          if ((self.adamRegions() || self.sectionsMode()) && ps && ph && ph.x > ps.x + BLOCK_W / 2) {
-            var a2 = { x: ps.x + BLOCK_W, y: ps.y + Math.min(40, (self.heights[se] || 60) / 2) };
-            var b2 = { x: ph.x - 2, y: ph.y + 22 };
-            var ddx = Math.max(28, (b2.x - a2.x) / 2);
-            pd = "M" + a2.x + "," + a2.y + " C" + (a2.x + ddx) + "," + a2.y + " " + (b2.x - ddx) + "," + b2.y + " " + b2.x + "," + b2.y;
-          }
-          paths.push({ d: pd, cls: "bk-wire bk-wire-pipe bk-wk-" + kindOf(src) + " bk-role-" + prole, hot: sel === n.id || sel === src, label: says(prole, src, ""), role: prole });
+          paths.push({ d: "M" + a.x + "," + a.y + " C" + a.x + "," + (a.y + dy) + " " + b.x + "," + (b.y - dy) + " " + b.x + "," + b.y, cls: "bk-wire bk-wire-pipe bk-wk-" + kindOf(src) + " bk-role-" + prole, hot: sel === n.id || sel === src, label: says(prole, src, ""), role: prole });
         }
       }
       // arguments wired to other blocks
@@ -2615,6 +2574,24 @@
         paths.push({ d: "M" + a.x + "," + a.y + " C" + a.x + "," + (a.y + down) + " " + (b.x + side * dx) + "," + b.y + " " + b.x + "," + b.y, cls: "bk-wire bk-wire-implicit bk-role-implicit", hot: sel === n.id || sel === src, role: "implicit", label: sel === n.id || sel === src ? "uses " + (self.varOf ? self.varOf(src) || "" : "") : null });
       });
     });
+    // lanes: the pipe from one step's column to the next, left to right
+    var L = this.lanes;
+    if (L) {
+      this.stacks.forEach(function (s) {
+        for (var i = 1; i < s.members.length; i++) {
+          var a = s.members[i - 1], b = s.members[i];
+          if (!L.pos[a] || !L.pos[b] || L.col[a] === L.col[b]) continue;
+          var pa = self.pos[a], pb = self.pos[b];
+          var ya = pa.y + Math.min(26, (self.heights[a] || 60) / 2), yb = pb.y + 22;
+          var xa = pa.x + BLOCK_W, xb = pb.x - 5;
+          var dx = Math.max(16, (xb - xa) / 2);
+          var n = rows(a);
+          paths.push({ d: "M" + xa + "," + ya + " C" + (xa + dx) + "," + ya + " " + (xb - dx) + "," + yb + " " + xb + "," + yb,
+            cls: "bk-wire bk-wire-lane bk-wk-" + kindOf(a) + " bk-role-flow", hot: sel === a || sel === b,
+            label: (sel === a || sel === b) && n ? n + " rows" : null, role: "flow" });
+        }
+      });
+    }
     if (this.pending) paths.push({ d: this.pending, cls: "bk-wire bk-wire-pending", hot: true });
     var defs = "<defs>" + Object.keys(WIRE_ROLES).map(function (k) {
       return '<marker id="bk-arrow-' + k + '" class="bk-arrow bk-role-' + k + '" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker>';
@@ -2646,6 +2623,7 @@
     this.stage.style.backgroundSize = (22 * v.k) + "px " + (22 * v.k) + "px";
     var lvl = $(".bk-zoom-level", this.stage);
     if (lvl) lvl.textContent = Math.round(v.k * 100) + "%";
+    this.positionLaneBar();
   };
   Editor.prototype.toWorld = function (cx, cy) {
     var r = this.stage.getBoundingClientRect();
@@ -2666,7 +2644,7 @@
   Editor.prototype.zoomTo = function (k) { this.zoomAt(k); };
   Editor.prototype.bounds = function () {
     var self = this;
-    var b = null;
+    var b = this.lanes ? { x1: this.lanes.x1, y1: this.lanes.y1, x2: this.lanes.x2, y2: this.lanes.y2 } : null;
     Object.keys(this.pos).forEach(function (id) {
       var p = self.pos[id];
       var x2 = p.x + BLOCK_W;
@@ -2685,12 +2663,19 @@
     var width = r.width - left;
     var k = clamp(Math.min((width - 2 * pad) / (b.x2 - b.x1), (r.height - 2 * pad - 40) / (b.y2 - b.y1)), 0.3, 1);
     var v = this.view;
-    // regions (an ADaM pipeline, eight columns wide): readable first, from the sources on the left; pan right
-    var wide = this.adamRegions() && k < 0.55;
-    if (wide) k = Math.min(0.55, Math.max(k, (r.height - 2 * pad - 40) / (b.y2 - b.y1)));
+    if (this.lanes) {
+      // lanes: readable (at least 55%), from the sources on the left; the bar of steps on top
+      var minK = this.lanes.cols.length && this.lanes.cols[0].zeal ? 0.55 : 0.45;
+      k = clamp(Math.min((width - 2 * pad) / (b.x2 - b.x1), (r.height - 2 * pad - 56) / (b.y2 - b.y1)), minK, 1);
+      v.k = k;
+      v.x = (b.x2 - b.x1) * k <= width - 2 * pad ? left + (width - (b.x2 - b.x1) * k) / 2 - b.x1 * k : left + 24 - b.x1 * k;
+      v.y = 72 - b.y1 * k;
+      this.applyView();
+      return;
+    }
     v.k = k;
-    v.x = wide ? left + pad + 40 - b.x1 * k : left + (width - (b.x2 - b.x1) * k) / 2 - b.x1 * k;
-    v.y = (wide ? pad + 30 : Math.max(pad, (r.height - (b.y2 - b.y1) * k) / 2)) - b.y1 * k;
+    v.x = left + (width - (b.x2 - b.x1) * k) / 2 - b.x1 * k;
+    v.y = Math.max(pad, (r.height - (b.y2 - b.y1) * k) / 2) - b.y1 * k;
     if (animate && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       this.world.classList.add("bk-animate");
       var w = this.world;
@@ -2706,9 +2691,15 @@
   // (undoable when `undoable`); false: only place the stacks without a position.
   Editor.prototype.arrange = function (all, undoable) {
     var self = this;
-    if (this.sectionsMode()) return this.arrangeSections(all, all && undoable);
-    if (this.adamRegions()) return this.arrangeRegions(all, all && undoable);
     if (all && undoable) this.remember();
+    // with lanes, tidy up is the flow from scratch: the lanes in the order of what they read
+    if (all && this.lanesOn()) {
+      this.g.nodes.forEach(function (n) { delete n.x; delete n.y; });
+      this.place();
+      this.drawWires();
+      this.save();
+      return;
+    }
     var stacks = this.stacks;
     var idx = {};
     stacks.forEach(function (s, i) { s.members.forEach(function (m) { idx[m] = i; }); });
@@ -3090,10 +3081,6 @@
     this.remember();
     this.g.nodes.push(n);
     var spec = this.spec(n);
-    if (!after && n.type === "call" && spec && spec.zeal && this.adamRegions()) {
-      var lane = this.laneFor(n);
-      if (lane) after = lane.chain[lane.chain.length - 1];
-    }
     if (after && n.type === "call") {
       this.computeStacks();
       this.insertAfter(n.id, n.id, this.snapAfter(n, after));
@@ -3160,7 +3147,7 @@
     stage.addEventListener("pointerdown", function (e) {
       if (e.button !== 0) return;
       var t = e.target;
-      if (t.closest(".bk-zoom, .bk-empty-state, .bk-toast, .bk-menu, .bk-hint-bar, .bk-stage-tip, .bk-coach, .bk-pop, .bk-wire-legend")) return;
+      if (t.closest(".bk-zoom, .bk-empty-state, .bk-toast, .bk-menu, .bk-hint-bar, .bk-stage-tip, .bk-coach, .bk-pop, .bk-wire-legend, .bk-lane-bar, .bk-lane-gap")) return;
       self.closeMenu();
       var blockEl = t.closest(".bk-block");
       var id = blockEl && blockEl.getAttribute("data-id");
@@ -3242,9 +3229,25 @@
 
   // Where would a block dropped at world point (x, y) go? Below a block of
   // another stack, if close enough.
-  Editor.prototype.findSlot = function (x, y, exclude) {
+  Editor.prototype.findSlot = function (x, y, exclude, fn) {
     var self = this;
     var best = null;
+    if (this.lanes) {
+      var probe = exclude ? this.node(exclude.head) : fn ? { type: "call", fn: fn } : null;
+      if (probe && this.isZeal(probe)) {
+        var lane = this.laneAt(x + BLOCK_W / 2, y + 20);
+        if (lane && !(exclude && lane.stack === exclude)) {
+          var members = lane.stack.members;
+          var k = Math.max(0, this.stageIndex(this.stageOf(probe)));
+          var after = members[0];
+          members.forEach(function (m) { var c = self.lanes.col[m]; if (c !== undefined && c <= k) after = m; });
+          var p = this.pos[after];
+          var inCol = this.lanes.col[after] === k;
+          return { after: members[members.length - 1], lane: lane, x: this.lanes.colX(k), y: inCol ? p.y + (this.heights[after] || 60) : lane.top, stage: k };
+        }
+        if (lane) return null;
+      }
+    }
     this.stacks.forEach(function (s) {
       if (exclude && s.members.indexOf(exclude.head) >= 0) return;
       s.members.forEach(function (id) {
@@ -3282,14 +3285,19 @@
     track(e, function (ev) {
       var w = self.toWorld(ev.clientX, ev.clientY);
       if (!seg) {
+        // where the block was when the drag began: it stays under the pointer from there
+        var p = self.pos[id] || { x: w.x, y: w.y };
+        off = { x: w.x - p.x, y: w.y - p.y };
         self.remember();
+        // the dragged stack follows the pointer, out of the lanes (from now on: its head is `id`)
+        self.dragHead = id;
         if (!self.isHead(id)) {
           if (shift) self.detachTail(id); else self.detach(id);
-          self.render();
         }
+        n.x = Math.round(w.x - off.x);
+        n.y = Math.round(w.y - off.y);
+        self.render();
         seg = self.stackOf[id];
-        var p = self.pos[id];
-        off = { x: w.x - p.x, y: w.y - p.y };
         seg.members.forEach(function (m) { self.els[m].classList.add("bk-dragging"); });
       }
       n.x = Math.round(w.x - off.x);
@@ -3302,11 +3310,10 @@
       self.drawWires();
     }, function (ev, moved) {
       self.showSlot(null);
-      if (!moved) { self.select(id); self.showPane("block"); return; }
+      self.dragHead = null;
+      if (!moved) { self.place(); self.select(id); self.showPane("block"); return; }
       seg.members.forEach(function (m) { if (self.els[m]) self.els[m].classList.remove("bk-dragging"); });
-      if (slot) self.insertAfter(seg.head, seg.members[seg.members.length - 1], seg.members.length === 1 ? self.snapAfter(n, slot.after) : slot.after);
-      if (self.sectionsMode()) { self.computeStacks(); self.arrangeSections(false); }
-      else if (self.adamRegions()) { self.computeStacks(); self.arrangeRegions(false); }
+      if (slot) self.insertAfter(seg.head, seg.members[seg.members.length - 1], seg.members.length === 1 || slot.lane ? self.snapAfter(n, slot.after) : slot.after);
       self.changed();
     }, this.stage);
   };
@@ -3601,7 +3608,7 @@
         var r = self.stage.getBoundingClientRect();
         over = ev.clientX > r.left && ev.clientX < r.right && ev.clientY > r.top && ev.clientY < r.bottom;
         var w = self.toWorld(ev.clientX, ev.clientY);
-        slot = over && item.hasAttribute("data-fn") ? self.findSlot(w.x - 20, w.y - 10, null) : null;
+        slot = over && item.hasAttribute("data-fn") ? self.findSlot(w.x - 20, w.y - 10, null, item.getAttribute("data-fn")) : null;
         self.showSlot(slot);
         ghost.classList.toggle("bk-ghost-off", !over);
       }, function (ev, moved) {
@@ -3638,6 +3645,19 @@
   Editor.prototype.addFromClick = function (n) {
     var sel = this.selected && this.node(this.selected);
     var spec = this.spec(n);
+    // a Zeal block, with lanes: into the lane of its dataset (the selected block's lane first)
+    if (this.lanes && spec && spec.zeal && spec.input) {
+      var self = this;
+      var dss = arr(spec.zeal.dataset);
+      var lanes = this.lanes.lanes;
+      var lane = (sel && lanes.filter(function (l) { return l.stack.members.indexOf(sel.id) >= 0 && (!dss.length || dss.indexOf(l.dataset) >= 0); })[0]) ||
+        lanes.filter(function (l) { return !dss.length || dss.indexOf(l.dataset) >= 0; })[0];
+      if (lane) {
+        this.addNode(n, null, lane.stack.members[lane.stack.members.length - 1]);
+        setTimeout(function () { self.reveal(n.id); }, 0);
+        return;
+      }
+    }
     // steps (filter, a plot layer, ...) go below the selected block
     if (sel && sel.type !== "code" && spec && spec.input) {
       this.addNode(n, null, this.selected);
@@ -3822,7 +3842,6 @@
     var help = info.spec ? info.spec.help : n.type === "dataset" ? "The rows of " + (this.dsLabels[n.dataset] || n.dataset) + ", after the app's filters." : n.type === "code" ? "R code run as it is. It can create variables that other blocks use." : n.type === "expr" ? "A value computed with R code." : "A function call: its settings are R code.";
     box.appendChild(h("p", { class: "bk-insp-help", text: help }));
     if (info.spec && info.spec.zeal) box.appendChild(this.plainWords(n, info.spec));
-    else if (this.sections().length) box.appendChild(this.plainWordsTlg(n, info));
     if (n.note) box.appendChild(h("p", { class: "bk-insp-note", text: n.note }));
 
     var form = h("div", { class: "bk-form" });
@@ -3846,56 +3865,42 @@
 
   // A Zeal block in plain words: its step, what it reads, what it needs above it, what it adds, its rows
   Editor.prototype.plainWords = function (n, sp) {
+    var self = this;
     var z = sp.zeal;
     var k = this.stageIndex(z.stage);
     var st = this.stages()[k];
     var rows = { preserve: "Keeps every row: one row out for each row in.", filter: "Keeps some rows only.", expand: "Adds rows.",
-      start: "Makes the rows the others build on." }[z.rows] || "";
-    var list = function (xs) { return (xs || []).join(", "); };
-    var items = [];
-    if (st) items.push(h("div", { class: "bk-plain-step", style: "--bk-st: var(--zl-flow-" + Math.min(8, k + 1) + ", var(--bk-accent))" },
-      [h("b", { text: "Step " + (k + 1) + " of " + this.stages().length + ": " + st.label }), h("span", { text: st.help || "" })]));
+      start: "Makes the rows the others build on.", subject: "One row per subject.", any: "One row per record of its source." }[z.rows] || "";
+    // a list of columns, or the columns an argument names (e.g. the qualifiers of SUPPDM)
+    var list = function (xs) {
+      if (Array.isArray(xs)) return xs.join(", ");
+      if (xs && xs.arg) return "the columns named in \u201c" + xs.arg + "\u201d" + (xs.suffixes ? " (" + xs.suffixes.join(", ") + ")" : "");
+      return "";
+    };
+    var items = [h("h4", { class: "bk-plain-h", text: "What this block does" })];
+    if (st) {
+      var where = "";
+      var lane = this.lanes && this.lanes.lanes.filter(function (l) { return l.stack.members.indexOf(n.id) >= 0; })[0];
+      if (lane) where = "In the " + (lane.dataset || "pipeline") + " lane, column " + k + " (" + st.label + ").";
+      items.push(h("div", { class: "bk-plain-step", style: "--bk-st: var(--zl-flow-" + Math.min(8, k + 1) + ", var(--bk-accent))" },
+        [h("b", { text: "Step " + (k + 1) + " of " + this.stages().length + ": " + st.label }), h("span", { text: st.help || "" }), where ? h("span", { class: "bk-plain-where", text: where }) : null]));
+    }
+    var seg = this.stackOf[n.id];
+    if (seg) {
+      var i = seg.members.indexOf(n.id);
+      var name = function (id) { var m = id && self.node(id); return m ? self.info(m).label : null; };
+      var before = name(seg.members[i - 1]), after = name(seg.members[i + 1]);
+      if (before || after) items.push(h("p", { class: "bk-plain-flow", text: (before ? "After \u201c" + before + "\u201d" : "First") + (after ? "; then \u201c" + after + "\u201d." : "; the last step.") }));
+    }
     var dl = h("dl", { class: "bk-plain" });
     var row = function (dt, dd) { if (dd) { dl.appendChild(h("dt", { text: dt })); dl.appendChild(h("dd", { text: dd })); } };
-    (z.reads || []).forEach(function (r) { row("Reads " + r.domain, list(r.vars) + (r.arg && r.arg !== (sp.formals || [])[0] ? " (wired to “" + r.arg + "”)" : "")); });
+    (z.reads || []).forEach(function (r) { row("Reads " + r.domain, list(r.vars) + (r.arg && r.arg !== (sp.formals || [])[0] ? " (wired to \u201c" + r.arg + "\u201d)" : "")); });
     row("Needs above it", list(z.requires));
     row("Adds", list(z.derives));
     row("Rows", rows);
     if ((z.dataset || []).length) row("Builds", list(z.dataset));
     items.push(dl);
     return h("section", { class: "bk-insp-plain", "aria-label": "What this block does, in plain words" }, items);
-  };
-
-  // a TLG block in plain words: its section (left to right), what it reads, what it gives, who uses it
-  Editor.prototype.plainWordsTlg = function (n, info) {
-    var self = this;
-    var secs = this.sections();
-    var k = 0;
-    secs.forEach(function (sec, i) { if (arr(sec.cats).indexOf(info.cat) >= 0) k = i; });
-    var sec = secs[k];
-    var name = function (id) {
-      var m = self.node(id);
-      if (!m) return id;
-      var i2 = self.info(m);
-      var s0 = self.stackOf[id];
-      var head = s0 ? self.node(s0.head) : null;
-      return i2.label + (head && head.id !== id && head.type === "dataset" ? " (" + head.dataset + ")" : m.type === "dataset" ? "" : "");
-    };
-    var items = [h("div", { class: "bk-plain-step bk-plain-sec", "data-section": sec.id },
-      [h("b", { text: "Section " + (k + 1) + " of " + secs.length + ": " + sec.label }), h("span", { text: sec.help })])];
-    var dl = h("dl", { class: "bk-plain" });
-    var row = function (dt, dd) { if (dd) { dl.appendChild(h("dt", { text: dt })); dl.appendChild(h("dd", { text: dd })); } };
-    if (n.input) row("Reads", "what " + name(n.input) + " gives (piped in)");
-    (n.args || []).forEach(function (a) { if (a.ref) row(a.name ? "Takes " + a.name : "Takes", "what " + name(a.ref) + " gives (wired)"); });
-    var st = this.status.nodes[n.id] || {};
-    var gives = st.state === "ok" ? (st.kind === "data" || st.kind === "listing" ? fmtInt(st.rows) + " rows · " + fmtInt(st.cols) + " columns" :
-      st.kind === "layout" ? "a table layout (columns, rows, statistics): build_table() makes the table" : st.kind ? "a " + st.kind : "") : "";
-    row("Gives", gives);
-    var users = this.g.nodes.filter(function (m) { return m.input === n.id || (m.args || []).some(function (a) { return a.ref === n.id; }); });
-    row("Used by", users.map(function (m) { return self.info(m).label; }).join(", "));
-    if (this.g.result === n.id) row("Result", "this block's value is the canvas's result");
-    items.push(dl);
-    return h("section", { class: "bk-insp-plain bk-insp-plain-tlg", "aria-label": "What this block does, in plain words" }, items);
   };
 
   // the status part of the inspector (updated on its own while editing)
@@ -4597,6 +4602,17 @@
       h("button", { type: "button", class: "bk-link", text: info.label + (n.name ? " (" + n.name + ")" : ""), onclick: function () { self.select(id); self.reveal(id); self.showPane("block"); } }),
       h("span", { class: "bk-result-status " + line.cls, html: " \u00b7 " + line.html })
     ]));
+    // the result into the report (the header's Report menu: preview, download)
+    if (window.Zeal && window.Zeal.report) {
+      el.appendChild(h("button", { type: "button", class: "bk-btn bk-btn-report", title: "Add this result to the report (Report \u203a Preview)", html: icon("plus", 13) + "<span>Add to report</span>", onclick: function () {
+        var out = self.panes.result && self.panes.result.querySelector(".bk-output, .shiny-html-output");
+        var body = out ? out.cloneNode(true) : null;
+        if (body) Array.prototype.forEach.call(body.querySelectorAll("button, input, select, .bk-result-tools"), function (x) { x.remove(); });
+        var k = window.Zeal.report.add({ title: (self.g.template ? self.g.template + " \u00b7 " : "") + (self.g.title || info.label), when: new Date().toLocaleString(),
+          html: body ? body.innerHTML : "", code: (self.deck && self.deck.cards && self.deck.cards.python && self.deck.cards.python.code) || self.canvasCode(), source: (doc.getElementById("zl-study") || {}).textContent || "" });
+        self.toast("Added to the report (" + k + "): Report \u203a Preview");
+      } }));
+    }
   };
 
   /* ---- Templates, new canvas, saving ---------------------------------------------------------------- */
@@ -4646,21 +4662,88 @@
 
   /* ---- Empty state and toolbar ------------------------------------------------------------------------ */
 
+  /* ---- Canvas templates: whole pipelines (and the featured outputs) ------------------------------ */
+  // a pipeline's card: its lanes, its blocks, and a strip of its steps (how many blocks in each)
+  Editor.prototype.galleryCard = function (t) {
+    var self = this;
+    var stages = this.stages();
+    var strip = h("span", { class: "bk-gal-strip", "aria-hidden": "true" }, stages.map(function (sg, k) {
+      var n = sg.id === "source" ? arr(t.sources).length : (t.stages || {})[sg.id] || 0;
+      return h("span", { class: "bk-gal-mm" + (n ? "" : " bk-gal-mm-0"), style: "--bk-st: var(--zl-flow-" + Math.min(8, k + 1) + ")", title: sg.label + ": " + n, text: n ? String(n) : "" });
+    }));
+    return h("button", { type: "button", class: "bk-gal-card", "data-template": t.id, onclick: function () { self.closeGallery(); self.loadTemplate(t.id); } }, [
+      h("span", { class: "bk-gal-head" }, [
+        h("span", { class: "bk-gal-ico", html: t.icon && (this.icons[t.icon] || ICON[t.icon]) ? this.glyph(t.icon, 18) : icon("pipeline", 18) }),
+        h("span", { class: "bk-gal-title" }, [h("b", { text: t.title }), h("span", { class: "bk-gal-meta" }, arr(t.lanes).map(function (l) { return h("span", { class: "bk-gal-chip", text: l }); })
+          .concat(t.output ? [h("span", { class: "bk-gal-arrow", text: "\u2192" }), h("span", { class: "bk-gal-chip bk-gal-chip-out", text: t.output })] : [])
+          .concat([h("span", { text: (t.blocks || 0) + " blocks" })]))])
+      ]),
+      h("span", { class: "bk-gal-desc", text: t.description || "" }),
+      strip
+    ]);
+  };
+  Editor.prototype.openGallery = function () {
+    var self = this;
+    this.closeGallery();
+    var pipes = arr(this.cfg.pipelines);
+    var kinds = [["pipeline", "ADaM pipelines", "Datasets built from SDTM, in lanes: one column per step"],
+      ["flow", "From SDTM to an output", "A pipeline, then a table or a listing read from what it builds: the whole dataflow, left to right"]];
+    var grid = h("div", { class: "bk-gal-sections" }, kinds.map(function (kd) {
+      var ts = pipes.filter(function (t) { return (t.kind || "pipeline") === kd[0]; });
+      if (!ts.length) return null;
+      return h("section", { class: "bk-gal-section", "data-kind": kd[0] }, [
+        h("h3", { class: "bk-gal-h" }, [h("span", { text: kd[1] + " (" + ts.length + ")" }), h("small", { text: kd[2] })]),
+        h("div", { class: "bk-gal-grid" }, ts.map(function (t) { return self.galleryCard(t); }))
+      ]);
+    }));
+    var outs = h("div", { class: "bk-gal-outs" }, this.templates.filter(function (t) { return arr(self.cfg.featured_outputs).indexOf(t.id) >= 0; }).map(function (t) {
+      return h("button", { type: "button", class: "bk-gal-out " + topicClass(t.topic), onclick: function () { self.closeGallery(); self.loadTemplate(t.id); } }, [
+        h("span", { class: "bk-card-ico bk-ttype-" + String(t.type).toLowerCase(), html: icon(t.type, 16) }),
+        h("span", null, [h("b", { text: t.id }), h("small", { text: t.title })])
+      ]);
+    }));
+    var d = h("dialog", { class: "bk-gallery", "aria-label": "Canvas templates" }, [
+      h("div", { class: "bk-gal-top" }, [
+        h("div", null, [h("h2", { text: "Canvas templates" }), h("p", { text: "Whole canvases to start from: ADaM pipelines (their datasets as lanes, their blocks in the columns of their steps, from the SDTM sources on the left to the finished dataset on the right), and flows from SDTM to a table or a listing. Every block stays editable; the canvas you have now stays in Undo." })]),
+        h("button", { type: "button", class: "bk-tbtn bk-gal-close", "aria-label": "Close", html: icon("close"), onclick: function () { self.closeGallery(); } })
+      ]),
+      pipes.length ? grid : h("p", { class: "bk-gal-none", text: "No canvas template here." }),
+      outs.childNodes.length ? h("h3", { class: "bk-gal-h", text: "Tables, listings and graphs" }) : null,
+      outs.childNodes.length ? outs : null,
+      h("div", { class: "bk-gal-foot" }, [h("button", { type: "button", class: "bk-btn", html: icon("template") + "<span>Every template (" + this.templates.length + ")</span>", onclick: function () { self.closeGallery(); self.showPalette("templates"); } })])
+    ]);
+    d.addEventListener("close", function () { d.remove(); });
+    d.addEventListener("click", function (e) { if (e.target === d) self.closeGallery(); });
+    doc.body.appendChild(d);
+    this.galleryEl = d;
+    if (d.showModal) d.showModal(); else d.setAttribute("open", "");
+  };
+  Editor.prototype.closeGallery = function () {
+    var d = this.galleryEl;
+    this.galleryEl = null;
+    if (!d) return;
+    if (d.open && d.close) d.close();
+    d.remove();
+  };
+
   Editor.prototype.renderEmpty = function () {
     var self = this;
     var empty = !this.g.nodes.length;
     this.emptyEl.hidden = !empty || this.tutorial; // the tutorial's lessons say what to do
     this.root.classList.toggle("bk-is-empty", empty);
     if (!empty || this.emptyEl.childNodes.length) return;
+    var pipes = arr(this.cfg.pipelines).filter(function (t) { return t.featured; });
+    var gal = pipes.length ? h("div", { class: "bk-gal-grid bk-gal-grid-empty" }, pipes.slice(0, 3).map(function (t) { return self.galleryCard(t); })) : null;
     var cards = h("div", { class: "bk-cards" });
     arr(this.cfg.featured).forEach(function (id) {
+      if (pipes.some(function (t) { return t.id === id; })) return;
       var t = self.templates.filter(function (x) { return x.id === id; })[0];
       if (!t) return;
       cards.appendChild(h("button", {
         type: "button", class: "bk-card " + topicClass(t.topic), onclick: function () { self.loadTemplate(t.id); }
       }, [
         h("span", { class: "bk-card-top" }, [
-          h("span", { class: "bk-card-ico bk-ttype-" + String(t.type).toLowerCase(), html: t.icon ? self.glyph(t.icon, 18) : icon(t.type, 18) }),
+          h("span", { class: "bk-card-ico bk-ttype-" + String(t.type).toLowerCase(), html: icon(t.type, 18) }),
           h("span", { class: "bk-card-id", text: t.id })
         ]),
         h("span", { class: "bk-card-title", text: t.title }),
@@ -4669,10 +4752,12 @@
     });
     this.emptyEl.appendChild(h("div", { class: "bk-empty-inner" }, [
       h("div", { class: "bk-empty-kicker", text: "Zeal canvas" }),
-      h("h2", { class: "bk-empty-title", text: "Build a table, a listing or a graph, block by block" }),
-      h("p", { class: "bk-empty-lead", text: "Start from a TLG template: its steps appear as blocks you can change, remove or add to, and the result updates as you go. Or drag blocks from the left onto the canvas." }),
-      cards,
+      h("h2", { class: "bk-empty-title", text: "Build a dataset, a table, a listing or a graph, block by block" }),
+      h("p", { class: "bk-empty-lead", text: "Start from a canvas template (a whole ADaM pipeline, in lanes) or a TLG template: its steps appear as blocks you can change, remove or add to, and the result updates as you go. Or drag blocks from the left onto the canvas." }),
+      gal,
+      cards.childNodes.length ? cards : null,
       h("div", { class: "bk-empty-more" }, [
+        pipes.length ? h("button", { type: "button", class: "bk-btn bk-btn-primary", html: icon("pipeline") + "<span>Canvas templates</span>", onclick: function () { self.openGallery(); } }) : null,
         h("button", { type: "button", class: "bk-btn", html: icon("template") + "<span>Browse all " + this.templates.length + " templates</span>", onclick: function () { self.showPalette("templates"); } }),
         h("button", { type: "button", class: "bk-btn", html: icon("data") + "<span>Start from a dataset</span>", onclick: function () { self.showPalette("blocks"); } }),
         h("button", { type: "button", class: "bk-btn", title: "Your R code becomes blocks (or press " + (isMac ? "\u2318" : "Ctrl+") + "V here)", html: icon("code") + "<span>Paste R code</span>", onclick: function () { self.openPaste(""); } })
@@ -4680,8 +4765,26 @@
     ]));
   };
 
+  Editor.prototype.toggleLanes = function () {
+    this.remember();
+    var on = this.lanesOn();
+    if (on) this.g.layout = "free"; else delete this.g.layout;
+    if (on) { this.place(); this.arrange(true, false); } else this.place();
+    this.drawWires();
+    this.fit(true);
+    this.save();
+    this.renderTop();
+    this.toast(on ? "Lanes off: the blocks stand where you put them" : "Lanes on: every block in its column, left to right (data, steps, output)");
+  };
   Editor.prototype.renderTop = function () {
     var g = this.g;
+    if (this.lanesBtn) {
+      var self = this;
+      var zeal = this.stages().length && g.nodes.some(function (n) { return self.isZeal(n); });
+      this.lanesBtn.hidden = this.tutorial || !g.nodes.length || !(zeal || this.cfg.flow);
+      this.lanesBtn.classList.toggle("bk-on", this.lanesOn());
+      this.lanesBtn.setAttribute("aria-pressed", this.lanesOn() ? "true" : "false");
+    }
     this.titleEl.innerHTML = "";
     if (g.template) this.titleEl.appendChild(h("span", { class: "bk-tpl-chip", text: g.template }));
     this.titleEl.appendChild(h("span", { class: "bk-title-text", title: "Click to rename", text: g.title || (g.nodes.length ? "Untitled canvas" : "Empty canvas") }));
@@ -4785,7 +4888,8 @@
   }
   // hide teal's buttons next to the canvas; the Tutorial button goes there
   function dockTutorial(page) {
-    var isTeal = function (b) { return !b.closest(".bk-page, .zl-header, .modal") && TEAL_BUTTON.test(b.textContent || ""); };
+    // (Zeal's own tools, in its header and its pages, stay where they are)
+    var isTeal = function (b) { return !b.closest(".bk-page, .tn-header, .modal, .zl-header, .za-app, .za-tools") && TEAL_BUTTON.test(b.textContent || ""); };
     // buttons outside every tab (a toolbar shared by the modules, if teal
     // draws one): hidden only while the canvas is shown
     var shown = isShown(page);
@@ -4829,8 +4933,6 @@
         pagesReady[page.id] = true;
         var saved = null;
         try { saved = window.sessionStorage.getItem("zeal:view:" + page.id); } catch (e) { saved = null; }
-        // #tutorial in the address (the top bar's Learn › Tutorial) opens the lessons
-        if (window.location.hash === "#tutorial" && $('.bk-view[data-view="tutorial"]', page)) saved = "tutorial";
         if (saved === "tutorial") showView(page, "tutorial"); else paintTutorialButtons(page);
       }
       dockTutorial(page);

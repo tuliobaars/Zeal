@@ -105,8 +105,8 @@ def test_block_matches_its_implementation(fn):
 
 
 def test_no_clash_with_the_r_blocks_and_they_come_first():
-    from zeal import gen4
-    td = gen4.registry()
+    from zeal import r_build
+    td = r_build.registry()
     merged = registry.registry_client(td)
     fns = [b["fn"] for b in merged["blocks"]]
     assert len(fns) == len(set(fns))

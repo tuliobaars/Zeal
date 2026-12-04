@@ -3,24 +3,28 @@
 
   fixtures   (re)write the synthetic SDTM in fixtures/sdtm/
   build      run the ADSL pipeline on the fixtures; write build/: the registry
-             (Zeal's, and with the canvas's blocks), the graph, its status and
+             (Zeal's, and merged with Gen 4's), the graph, its status and
              Python code, ADSL (CSV + JSON with metadata), ADSL as a source of
-             the offline page, the QC compare, and build/index.html (the whole
-             app in one file; written again when its sources change)
+             Gen 4's offline page, and the QC compare
   qc         print the QC compare
   theme      write www/zeal_tokens.css (and .json) from zeal/theme.py
-  serve      the pipeline board and the free canvas on http://127.0.0.1:8765/
-             (--port, --host, --sdtm): Zeal's host, no R, no Shiny
+  serve      Zeal's host on http://127.0.0.1:8765/ (--port, --host, --sdtm): the
+             pipeline board (/), the canvas (/canvas), the TLG Catalog
+             (/catalog) and the app's pages (/app: Learn ARD, Why ARD, the
+             Visualizations, the modules, the report); no R, no Shiny
   run        read a graph (JSON, as the canvas sends it: with `rev`) on stdin,
              run it on the fixtures, write its status message on stdout
-  offline    Zeal in one HTML file (no server): the whole app, every template on
-             the canvas with its results and code, the board, Learn ARD, the
-             classic modules, the six sample studies (zeal/offline.py; default
-             file index.html; --templates, --studies, --no-results)
-  tlg        run a TLG template (its Python script, zeal/library/templates_py)
-             and print its table / listing: python -m zeal tlg AET02
-             [--code: the script; --r: its R source, by Zeal's R interpreter]
-  templates-py  write every template as a Python script
+  offline    Zeal in one HTML file, no server: index.html at the project's root
+             (or the file given): the canvas with every template, its results
+             and code, the Tutorial, the TLG Catalog and the app's pages
+             (zeal/offline.py; --templates, --no-results, --studies, --no-learn)
+  admin      the team's accounts from a terminal (the first administrator
+             without a browser): python -m zeal admin create NAME --role admin
+             [--password P] | list | reset NAME | role NAME ROLE | access login|open
+  ard        the {cards} code of an rtables program (a file) or of a TLG
+             Catalog output (an id): python -m zeal ard my_table.R
+  tlg        run a TLG template (its R code, by Zeal's interpreter) and print
+             its table / listing: python -m zeal tlg AET02 [--python]
 """
 import json
 import sys
@@ -28,7 +32,7 @@ import time
 
 import pandas as pd
 
-from . import adam, fixtures, graph, pipelines, qc, registry, schema, gen4
+from . import adam, fixtures, graph, pipelines, qc, registry, schema, r_build
 from .paths import BUILD, FIXTURES
 
 
@@ -67,7 +71,7 @@ def build() -> dict:
     ids = {n["name"]: n["id"] for n in g["nodes"] if n.get("name")}
     adsl, adae = res.values[ids["adsl"]], res.values[ids["adae"]]
     s_adsl, s_adae = adam.spec_of("ADSL"), adam.spec_of("ADAE")
-    td_reg = gen4.registry()
+    td_reg = r_build.registry()
     _json(BUILD / "registry.zeal.json", registry.registry_client())
     _json(BUILD / "registry.json", registry.registry_client(td_reg))
     for name, gr in (("adsl", pipelines.adsl_graph()), ("study", g)):
@@ -77,7 +81,7 @@ def build() -> dict:
         (BUILD / f"{name}.py").write_text(r.status["code"])
     _dataset_files(adsl, s_adsl, "adsl")
     _dataset_files(adae, s_adae, "adae")
-    _json(BUILD / "adsl.source.json", gen4.encode_source(adsl, spec=s_adsl, adae=adae, adae_spec=s_adae))
+    _json(BUILD / "adsl.source.json", r_build.encode_source(adsl, spec=s_adsl, adae=adae, adae_spec=s_adae))
     from . import codegen_cases
     _json(BUILD / "codegen.cases.json", codegen_cases.cases())
     _json(BUILD / "datasets.json", [{"name": k, "label": registry.SDTM_LABELS.get(k, k), "rows": int(len(v)), "cols": int(v.shape[1])}
@@ -92,18 +96,64 @@ def build() -> dict:
                "schema_errors": {"registry": len(schema.errors("zeal-registry", registry.registry_client(td_reg))),
                                  "graph": len(schema.errors("zeal-graph", g)),
                                  "status": len(schema.errors("zeal-status", res.status))}}
-    # the whole app in one file (as index.html at the root of the project): written again when its sources change
-    from . import offline
-    t1 = time.perf_counter()
-    page, written = offline.build_if_needed(BUILD / "index.html")
-    summary["index_html"] = {"file": str(page.relative_to(BUILD.parent)), "written": written, "seconds": round(time.perf_counter() - t1, 1)}
     _json(BUILD / "build.json", summary)
     return summary
 
 
-def main(argv=None):
-    if argv is None:
-        argv = sys.argv
+def _admin(args) -> int:
+    """python -m zeal admin ...: the accounts of the state directory (ZEAL_STATE_DIR). 0: done; 1: refused (said
+    why: a name taken, the last administrator, ...); 2: not understood (the usage)."""
+    from . import accounts as A
+    try:
+        return _admin_do(args)
+    except A.AccessError as e:
+        print(f"refused: {e}", file=sys.stderr)
+        return 1
+    except (IndexError, ValueError):
+        print(__doc__)
+        return 2
+
+
+def _admin_do(args) -> int:
+    import getpass
+    from . import accounts as A
+    s = A.store()
+    system = {"id": 0, "username": "(terminal)"}
+    if not args or args[0] == "list":
+        for u in A.users(s):
+            print(f"{u['username']:<20} {u['role']:<11} {'active' if u['active'] else 'off':<7} {u['name']}")
+        print(f"{A.count(s)} accounts in {s.path}; access: {A.access_mode(s)}")
+        return 0
+    if args[0] == "create" and len(args) >= 2:
+        role = args[args.index("--role") + 1] if "--role" in args else "admin"
+        pw = args[args.index("--password") + 1] if "--password" in args else None
+        if pw is None and sys.stdin.isatty():
+            pw = getpass.getpass("Password (empty: a temporary one): ") or None
+        u, temp = A.create_user(s, args[1], role, password=pw, by="(terminal)")
+        print(f"created {u['username']} ({u['role']})" + (f"; temporary password: {temp}" if temp else ""))
+        return 0
+    if args[0] == "reset" and len(args) >= 2:
+        u = A.user(s, username=args[1])
+        if u is None:
+            print("no such user")
+            return 1
+        print("temporary password:", A.reset_password(s, u["id"], system))
+        return 0
+    if args[0] == "role" and len(args) >= 3:
+        u = A.user(s, username=args[1])
+        if u is None:
+            print("no such user")
+            return 1
+        print(A.update_user(s, u["id"], system, role=args[2]))
+        return 0
+    if args[0] == "access" and len(args) >= 2:
+        print(A.set_settings(s, system, access=args[1]))
+        return 0
+    print(__doc__)
+    return 2
+
+
+def main(argv):
     cmd = argv[1] if len(argv) > 1 else "build"
     if cmd == "fixtures":
         m = fixtures.write_sdtm(FIXTURES)
@@ -127,22 +177,24 @@ def main(argv=None):
         from . import offline
         offline.main(argv[2:])
     elif cmd == "tlg":
-        # a TLG template: its Python script (zeal/library/templates_py), run; --code: the script;
-        # --r: its R source instead, read and run by Zeal's R interpreter (no R installed)
         from .tlg import data, library, pyexport, run as tlgrun
-        tid = argv[2] if len(argv) > 2 and not argv[2].startswith("--") else "DMT01"
+        tid = argv[2] if len(argv) > 2 else "DMT01"
         t = next((x for x in library.templates() if x["id"] == tid), None)
         code = t["code"] if t else next(x["zeal_code"] for x in library.cardinal()["templates"] if x["id"] == tid)
-        script = __import__("pathlib").Path(__file__).parent / "library" / "templates_py" / f"{tid}.py"
-        if "--python" in argv or "--code" in argv:
-            print(script.read_text() if script.is_file() else pyexport.to_python(__import__("zeal.templates", fromlist=["graph_of"]).graph_of(tid), tid))
-            return 0
-        if "--r" not in argv and script.is_file():
-            import runpy
-            runpy.run_path(str(script), run_name="__main__")
+        if "--python" in argv:
+            from .templates import graph_of
+            print(pyexport.to_python(graph_of(tid), tid))
             return 0
         _, res = tlgrun.run_code(code, data.study())
         print(tlgrun.to_text(res))
+    elif cmd == "admin":
+        return _admin(argv[2:])
+    elif cmd == "ard":
+        from . import ard
+        if len(argv) < 3:
+            print("python -m zeal ard <my_table.R | AET02>: the {cards} code of an rtables program or a TLG Catalog output")
+            return 2
+        print(ard.ard_code(argv[2]))
     elif cmd == "templates-py":
         from .tlg import templates_py
         idx = templates_py.write()

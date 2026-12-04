@@ -7,7 +7,7 @@ ADAE flags consistent, deterministic."""
 import pandas as pd
 import pytest
 
-from zeal import gen4
+from zeal import r_build
 from zeal.tlg import data
 
 
@@ -17,7 +17,7 @@ def s():
 
 
 def test_every_dataset_of_the_contract_with_its_columns(s):
-    for ds, cols in gen4.adam_contract().items():
+    for ds, cols in r_build.adam_contract().items():
         if ds not in s:
             continue
         miss = [c for c in cols if c not in s[ds].columns]

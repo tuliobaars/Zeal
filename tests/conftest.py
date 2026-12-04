@@ -9,6 +9,8 @@ import pytest
 _TMP = tempfile.mkdtemp(prefix="zeal-tests-")
 os.environ.setdefault("ZEAL_CACHE_DIR", os.path.join(_TMP, "cache"))
 os.environ.setdefault("ZEAL_UPLOAD_DIR", os.path.join(_TMP, "uploads"))
+os.environ.setdefault("ZEAL_STATE_DIR", os.path.join(_TMP, "state"))  # the team's database: never the project's instance/
+os.environ.setdefault("ZEAL_PBKDF2_ITER", "2000")  # password hashing, fast for the tests (the host's default: 240,000)
 
 from zeal import adam, fixtures, graph, pipelines
 from zeal.paths import FIXTURES

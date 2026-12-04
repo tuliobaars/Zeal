@@ -40,6 +40,7 @@ def _defaults() -> dict:
         "data_dialog": True,
         "upload_dir": env("ZEAL_UPLOAD_DIR", str(Path(tempfile.gettempdir()) / "zeal-uploads")),
         "canvas_height": None,
+        "state_dir": env("ZEAL_STATE_DIR") or None,  # the team's database (zeal/accounts.py); None: instance/ in the project
     }
 
 

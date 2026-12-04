@@ -16,7 +16,6 @@ import re
 import warnings
 
 import pandas as pd
-from ..compat import is_text
 
 AE = {
     "A": "Gastrointestinal disorders", "B": "Cardiovascular disorders", "C": "Infections and immune system disorders",
@@ -76,7 +75,7 @@ def recode_column(s: pd.Series, fun) -> pd.Series:
             return s.cat.rename_categories(new)
         return pd.Series(pd.Categorical([None if pd.isna(x) else dict(zip(s.cat.categories, new))[x] for x in s],
                                         categories=list(dict.fromkeys(new))), index=s.index)
-    if is_text(s):
+    if s.dtype == object:
         u = list(dict.fromkeys(s.tolist()))
         m = dict(zip([("__na__" if pd.isna(x) else x) for x in u], fun(u)))
         return s.map(lambda x: x if pd.isna(x) else m[x])

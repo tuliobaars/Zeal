@@ -18,7 +18,7 @@ import warnings
 
 import pandas as pd
 
-from . import gen4
+from . import r_build
 
 
 class ContractError(ValueError):
@@ -31,12 +31,12 @@ class DataWarning(UserWarning):
 
 def adam_contract() -> dict[str, list[str]]:
     """{dataset: the columns the app needs}."""
-    return {k: list(v) for k, v in gen4.adam_contract().items()}
+    return {k: list(v) for k, v in r_build.adam_contract().items()}
 
 
 def adam_app_defaults() -> list[tuple[str, str, list[str]]]:
     """[(dataset, column, values the app selects by default)]."""
-    return [(d, c, list(v)) for d, c, v in gen4.app_defaults()]
+    return [(d, c, list(v)) for d, c, v in r_build.app_defaults()]
 
 
 def validate_adam(raw: dict, contract: dict | None = None, require_all: bool = True) -> bool:

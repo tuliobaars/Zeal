@@ -1,28 +1,39 @@
 /* SPDX-License-Identifier: MIT
- * /app on Zeal's host: the frame's pages (zeal/frame.py) on the host's data.
- * The page reads what the offline page carries from the host instead:
- * /api/appdata (the data, coded for the page's engine), /api/tlg?id= (an
- * output: its header, result and code deck, computed in Python), /api/learn?id=
- * (an output's ARD for Learn ARD, computed by zeal.ard). */
+ * The host's app page (/app): the pages drawn in the browser (zeal_app.js)
+ * on the host's data. Their data come from the host: the study's data
+ * sources (/api/app/data), a table's ARD for Learn ARD (/api/app/learn), a
+ * TLG output's code and result (/api/app/tlg). The offline page has the
+ * same pages with the data inside (zeal/offline.py). */
 (function () {
   "use strict";
-  var Z = window.Zeal;
   function get(path) {
-    return fetch(Z.url(path)).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || r.statusText); return j; }); });
+    var u = window.Zeal && window.Zeal.url ? window.Zeal.url(path) : path;
+    return fetch(u).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || r.statusText); return j; }); });
   }
-  var hooks = {
-    tlg: function (id) { return get("/api/tlg?id=" + encodeURIComponent(id)); },
-    learn: function (id) { return get("/api/learn?id=" + encodeURIComponent(id)); }
-  };
+  var decks = {};
+  function deck(id) {
+    if (decks[id]) return decks[id];
+    decks[id] = get("/api/app/tlg?id=" + encodeURIComponent(id)).then(function (t) {
+      var S = window.ZealApp && window.ZealApp.state;
+      if (S) S.built[id] = t;
+      return t;
+    });
+    return decks[id];
+  }
   function start() {
-    get("/api/appdata").then(function (data) {
-      window.ZealPage.start(data, hooks);
+    var app = document.getElementById("za-app");
+    if (!app) return;
+    get("/api/app/data").then(function (data) {
+      window.ZealApp.start(data, {
+        mode: "host",
+        route: (window.Zeal.boot && window.Zeal.boot.route) || "learn-ard",
+        fetchLearn: function (id) { return get("/api/app/learn?id=" + encodeURIComponent(id)); },
+        fetchTlg: function (id) { return deck(id); },
+        deck: function (id) { deck(id); }
+      });
     }).catch(function (e) {
-      var m = document.querySelector(".za-main");
-      if (m) m.insertAdjacentHTML("afterbegin", '<p class="zl-fatal">The pages could not start: ' + String(e.message || e) + "</p>");
+      app.insertAdjacentHTML("afterbegin", '<p class="zl-fatal">The pages could not get their data: ' + String(e.message || e) + "</p>");
     });
   }
-  // new data in the Data dialog: the page again, on them (the view stays)
-  document.addEventListener("zeal:data", function () { location.reload(); });
-  Z.ready.then(start, start);
+  if (window.Zeal && window.Zeal.ready) window.Zeal.ready.then(start); else document.addEventListener("DOMContentLoaded", start);
 })();
