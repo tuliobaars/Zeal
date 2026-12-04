@@ -1,0 +1,171 @@
+/*
+ * Zeal: syntax highlighting (zeal_highlight.js). Quiet on purpose:
+ * most code keeps the text colour; colour marks what a function belongs to
+ * (violet: tern + rtables, mint: cards + gtsummary, teal: dplyr; Zeal's palette), datasets
+ * are bold, comments recede, TODO stands out, and a thin mark in the gutter
+ * shows the lines that make the table. Light surfaces by default; dark
+ * surfaces (dark mode, or the app's dark code blocks) use .tn-hl-dark.
+ *
+ * SPDX-License-Identifier: MIT
+ */
+.tn-hl {
+  --hl-cm: var(--zl-neutral-600);
+  --hl-str: var(--zl-crimson-700);
+  --hl-num: var(--zl-crimson-700);
+  --hl-kw: var(--zl-neutral-800);
+  --hl-op: var(--zl-neutral-500);
+  --hl-ns: var(--zl-neutral-500);
+  --hl-tern: var(--zl-violet-700);
+  --hl-cards: var(--zl-mint-700);
+  --hl-dplyr: var(--zl-teal-700);
+  --hl-proc: var(--zl-teal-700);
+  --hl-key: color-mix(in srgb, var(--zl-mint-500) 60%, transparent);
+  --hl-todo: var(--zl-violet-800);
+  --hl-todo-bg: var(--zl-violet-100);
+}
+.tn-hl-dark,
+.tn-story .tn-hl,
+html[data-zl-theme="dark"] .tn-hl,
+html[data-theme="dark"] .tn-hl,
+pre > code.tn-hl {
+  --hl-cm: var(--zl-neutral-500);
+  --hl-str: var(--zl-crimson-300);
+  --hl-num: var(--zl-crimson-300);
+  --hl-kw: var(--zl-neutral-200);
+  --hl-op: var(--zl-neutral-500);
+  --hl-ns: var(--zl-neutral-500);
+  --hl-tern: var(--zl-violet-300);
+  --hl-cards: var(--zl-mint-300);
+  --hl-dplyr: var(--zl-teal-300);
+  --hl-proc: var(--zl-teal-300);
+  --hl-key: color-mix(in srgb, var(--zl-mint-300) 70%, transparent);
+  --hl-todo: var(--zl-violet-200);
+  --hl-todo-bg: color-mix(in srgb, var(--zl-violet-300) 20%, transparent);
+}
+/* the app's code blocks are dark in light mode too */
+html:not([data-zl-theme="dark"]) .bk-deck-card pre > code.tn-hl,
+html:not([data-zl-theme="dark"]) .tn-learn-code pre > code.tn-hl {
+  --hl-cm: var(--zl-neutral-600);
+  --hl-str: var(--zl-crimson-700);
+  --hl-num: var(--zl-crimson-700);
+  --hl-kw: var(--zl-neutral-800);
+  --hl-op: var(--zl-neutral-500);
+  --hl-ns: var(--zl-neutral-500);
+  --hl-tern: var(--zl-violet-700);
+  --hl-cards: var(--zl-mint-700);
+  --hl-dplyr: var(--zl-teal-700);
+  --hl-proc: var(--zl-teal-700);
+  --hl-key: color-mix(in srgb, var(--zl-mint-500) 60%, transparent);
+  --hl-todo: var(--zl-violet-800);
+  --hl-todo-bg: var(--zl-violet-100);
+}
+.tn-hl-cm { color: var(--hl-cm); }
+.tn-hl-str { color: var(--hl-str); }
+.tn-hl-num { color: var(--hl-num); }
+.tn-hl-kw { color: var(--hl-kw); font-weight: 600; }
+.tn-hl-op, .tn-hl-ns { color: var(--hl-op); }
+.tn-hl-tern { color: var(--hl-tern); }
+.tn-hl-cards { color: var(--hl-cards); }
+.tn-hl-dplyr { color: var(--hl-dplyr); }
+.tn-hl-proc { color: var(--hl-proc); font-weight: 700; }
+.tn-hl-data { font-weight: 700; }
+.tn-hl-todo { padding: 0 2px; border-radius: 3px; background: var(--hl-todo-bg); color: var(--hl-todo); font-weight: 700; }
+/* the lines that make the table: a mark in the gutter */
+pre:has(.tn-ln-key), pre.tn-hl-pre { position: relative; }
+.tn-ln-key::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  width: 3px;
+  height: 1.55em;
+  border-radius: 0 2px 2px 0;
+  background: var(--hl-key);
+}
+/* the legend of the colours */
+.tn-hl-legend { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 11px; color: inherit; }
+.tn-hl-legend > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.tn-hl-legend > span::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: currentColor; }
+.tn-hl-legend .tn-hl-key-tern::before { background: var(--hl-tern); }
+.tn-hl-legend .tn-hl-key-cards::before { background: var(--hl-cards); }
+.tn-hl-legend .tn-hl-key-dplyr::before { background: var(--hl-dplyr); }
+.tn-hl-legend .tn-hl-key-line::before { width: 3px; height: 11px; border-radius: 1px; background: var(--hl-key); }
+
+/*
+ * Categories (topics of the TLG Catalog): one colour each, from the neue
+ * palette (Zeal's mint, teal, violet, crimson and neutral), muted. Set --tn-topic on an
+ * element with class tn-topic-<topic> (tlg_topic_class() in R,
+ * topicClass() in the scripts); the catalog, the canvas's templates and the
+ * offline page use it for a dot, an icon or a thin bar.
+ */
+.tn-topic { --tn-topic: var(--zl-neutral-700); }
+.tn-topic-ard-cards-gtsummary { --tn-topic: var(--zl-mint-700); }
+.tn-topic-adverse-events { --tn-topic: var(--zl-crimson-700); }
+.tn-topic-concomitant-medications { --tn-topic: var(--zl-mint-600); }
+.tn-topic-deaths { --tn-topic: var(--zl-neutral-800); }
+.tn-topic-demography { --tn-topic: var(--zl-teal-700); }
+.tn-topic-disclosures { --tn-topic: var(--zl-neutral-600); }
+.tn-topic-disposition { --tn-topic: var(--zl-violet-600); }
+.tn-topic-ecg { --tn-topic: var(--zl-crimson-600); }
+.tn-topic-efficacy { --tn-topic: var(--zl-mint-800); }
+.tn-topic-exposure { --tn-topic: var(--zl-teal-800); }
+.tn-topic-lab-results { --tn-topic: var(--zl-violet-700); }
+.tn-topic-medical-history { --tn-topic: var(--zl-teal-600); }
+.tn-topic-pharmacokinetics { --tn-topic: var(--zl-teal-900); }
+.tn-topic-anti-drug-antibodies { --tn-topic: var(--zl-violet-800); }
+.tn-topic-risk-management-plan { --tn-topic: var(--zl-crimson-800); }
+.tn-topic-vital-signs { --tn-topic: var(--zl-crimson-500); }
+.tn-topic-other-graphs { --tn-topic: var(--zl-neutral-700); }
+html[data-zl-theme="dark"] .tn-topic-ard-cards-gtsummary, html[data-theme="dark"] .tn-topic-ard-cards-gtsummary { --tn-topic: var(--zl-mint-300); }
+html[data-zl-theme="dark"] .tn-topic-adverse-events, html[data-theme="dark"] .tn-topic-adverse-events { --tn-topic: var(--zl-crimson-300); }
+html[data-zl-theme="dark"] .tn-topic-concomitant-medications, html[data-theme="dark"] .tn-topic-concomitant-medications { --tn-topic: var(--zl-mint-200); }
+html[data-zl-theme="dark"] .tn-topic-deaths, html[data-theme="dark"] .tn-topic-deaths { --tn-topic: var(--zl-neutral-300); }
+html[data-zl-theme="dark"] .tn-topic-demography, html[data-theme="dark"] .tn-topic-demography { --tn-topic: var(--zl-teal-300); }
+html[data-zl-theme="dark"] .tn-topic-disclosures, html[data-theme="dark"] .tn-topic-disclosures { --tn-topic: var(--zl-neutral-400); }
+html[data-zl-theme="dark"] .tn-topic-disposition, html[data-theme="dark"] .tn-topic-disposition { --tn-topic: var(--zl-violet-300); }
+html[data-zl-theme="dark"] .tn-topic-ecg, html[data-theme="dark"] .tn-topic-ecg { --tn-topic: var(--zl-crimson-400); }
+html[data-zl-theme="dark"] .tn-topic-efficacy, html[data-theme="dark"] .tn-topic-efficacy { --tn-topic: var(--zl-mint-300); }
+html[data-zl-theme="dark"] .tn-topic-exposure, html[data-theme="dark"] .tn-topic-exposure { --tn-topic: var(--zl-teal-200); }
+html[data-zl-theme="dark"] .tn-topic-lab-results, html[data-theme="dark"] .tn-topic-lab-results { --tn-topic: var(--zl-violet-300); }
+html[data-zl-theme="dark"] .tn-topic-medical-history, html[data-theme="dark"] .tn-topic-medical-history { --tn-topic: var(--zl-teal-400); }
+html[data-zl-theme="dark"] .tn-topic-pharmacokinetics, html[data-theme="dark"] .tn-topic-pharmacokinetics { --tn-topic: var(--zl-teal-200); }
+html[data-zl-theme="dark"] .tn-topic-anti-drug-antibodies, html[data-theme="dark"] .tn-topic-anti-drug-antibodies { --tn-topic: var(--zl-violet-200); }
+html[data-zl-theme="dark"] .tn-topic-risk-management-plan, html[data-theme="dark"] .tn-topic-risk-management-plan { --tn-topic: var(--zl-crimson-200); }
+html[data-zl-theme="dark"] .tn-topic-vital-signs, html[data-theme="dark"] .tn-topic-vital-signs { --tn-topic: var(--zl-crimson-300); }
+html[data-zl-theme="dark"] .tn-topic-other-graphs, html[data-theme="dark"] .tn-topic-other-graphs { --tn-topic: var(--zl-neutral-400); }
+.tn-topic-dot::before { content: ""; display: inline-block; flex: none; width: 8px; height: 8px; margin-right: 7px; border-radius: 2px; background: var(--tn-topic); vertical-align: 1px; }
+
+/* "ARD Ready": the templates migrated to cards + gtsummary (a native version) */
+.tn-ard-ready {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px 1px 6px;
+  border: 1px solid color-mix(in srgb, var(--zl-mint-600) 45%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--zl-mint-300) 25%, transparent);
+  color: var(--zl-mint-800);
+  font-family: var(--zl-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  line-height: 1.5;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.tn-ard-ready::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+html[data-zl-theme="dark"] .tn-ard-ready, html[data-theme="dark"] .tn-ard-ready { color: var(--zl-mint-300); border-color: color-mix(in srgb, var(--zl-mint-300) 50%, transparent); background: color-mix(in srgb, var(--zl-mint-300) 12%, transparent); }
+
+/* tables: subtle alternating rows (light and dark) */
+.tn-zebra tbody tr:nth-child(even) > td,
+.tn-tlg-rtable table tbody tr:nth-child(even) > td,
+.tn-tlg-gt .gt_table tbody tr:nth-child(even) > td,
+table.dataTable.tn-zebra tbody tr:nth-child(even) > td { background-color: rgba(20, 29, 24, .028); }
+html[data-zl-theme="dark"] .tn-zebra tbody tr:nth-child(even) > td,
+html[data-zl-theme="dark"] .tn-tlg-rtable table tbody tr:nth-child(even) > td,
+html[data-theme="dark"] .tn-zebra tbody tr:nth-child(even) > td { background-color: rgba(255, 255, 255, .035); }
+/* DT with scrollX repeats the header inside the body (height 0): drop its borders */
+.dataTables_scrollBody > table > thead > tr > th,
+.dataTables_scrollBody > table > thead > tr > td { border-top: 0 !important; border-bottom: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; }
+.dataTables_scrollBody > table.dataTable, .dataTables_scrollBody > table > thead { border-top: 0 !important; border-bottom: 0 !important; }
+.dataTables_scrollHead table.dataTable { margin-bottom: 0 !important; }
+.dataTables_scrollBody > table.dataTable { margin-top: 0 !important; }

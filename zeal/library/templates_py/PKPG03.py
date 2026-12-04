@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: MIT
+# Zeal: PKPG03
+# The R blocks, run in Python by Zeal's TLG runtime (zeal.tlg): no R needed.
+from zeal.tlg import api as z
+
+ADSL = z.datasets("ADSL")
+
+adsl = z.filter(ADSL, 'SAFFL == "Y"')
+
+# ADPP is not part of the app's data: synthetic example data for the same patients
+adpp = z.tlg_example_data("ADPP", adsl)
+adpp = z.df_explicit_na(adpp)
+
+specimen = z.R('if ("PPSPEC" %in% names(adpp)) as.character(adpp$PPSPEC) else as.character(adpp$PARAM)')
+
+adpp_plasma = z.R('adpp[!grepl("urine", specimen, ignore.case = TRUE), , drop = FALSE]')
+adpp_plasma = z.mutate(adpp_plasma, PARAM="droplevels(factor(PARAM))")
+
+adpp_urine = z.R('adpp[grepl("urine", specimen, ignore.case = TRUE), , drop = FALSE]')
+adpp_urine = z.mutate(adpp_urine, PARAM="droplevels(factor(PARAM))")
+
+result = z.ggplot(adpp_plasma, z.aes(x="AVISIT", y="AVAL", fill="ARM"))
+result = result + z.geom_boxplot(z.arg("outlier.size", 0.8), z.arg("width", 0.7))
+result = result + z.facet_wrap(z.R("~PARAM"), scales="free_y")
+result = result + z.labs(title="Plasma PK parameters by visit", x="Visit", y="Value", fill="Treatment")
+result = result + z.theme_minimal(base_size=12.0)
+
+print(z.text(result))

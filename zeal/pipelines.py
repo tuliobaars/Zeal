@@ -1,0 +1,128 @@
+# SPDX-License-Identifier: MIT
+"""Pipelines as canvas graphs: ADSL from SDTM, ADAE from AE and ADSL, and a
+study (both, ADAE reading the ADSL built above it).
+
+A pipeline is a Gen 4 graph (version 1, R/blocks_graph.R) whose blocks are
+Zeal's; each dataset is one stack (a lane on the pipeline board), read in the
+order of the stages (zeal/registry.py STAGES):
+
+ADSL   DM > ADSL from DM > Supplemental qualifiers (SUPPDM) > Treatment
+       variables > Treatment dates (EX) > Population flags (DS) > Disposition
+       (DS) > Death (AE, DS) > Baseline height and weight (VS) > Age group >
+       Geographic region > Finish the dataset
+ADAE   AE > ADAE from AE > Subject data from ADSL > Treatment of the record >
+       Event dates > Treatment-emergent > Analysis flag > First occurrences >
+       SMQ01 > SMQ02 > CQ01 > Finish the dataset
+"""
+from __future__ import annotations
+
+from . import rlit
+from .adae import ADSL_CARRY, CQ01, SMQ01, SMQ02
+from .adam import REGIONS
+
+
+class _Graph:
+    def __init__(self, title, template, type_="Dataset"):
+        self.nodes = []
+        self.title, self.template, self.type = title, template, type_
+        self.data = {}
+
+    def add(self, node):
+        node["id"] = f"n{len(self.nodes) + 1}"
+        node["order"] = len(self.nodes) + 1
+        self.nodes.append(node)
+        return node["id"]
+
+    def dataset(self, name):
+        if name not in self.data:
+            self.data[name] = self.add({"type": "dataset", "dataset": name})
+        return self.data[name]
+
+    def call(self, fn, input_id, *, var=None, note=None, **args):
+        """A block; `var`: the variable of its value (the node's name); the
+        other keywords are the block's arguments (a block may have one called name)."""
+        out = []
+        for k, v in args.items():
+            if isinstance(v, _Ref):
+                out.append({"name": k, "ref": v.id})
+            else:
+                out.append({"name": k, "value": rlit.write(v)})
+        n = {"type": "call", "fn": fn, "args": out, "input": input_id, "op": "%>%"}
+        if var:
+            n["name"] = var
+        if note:
+            n["note"] = note
+        return self.add(n)
+
+    def graph(self, result):
+        return {"version": 1, "packages": [], "nodes": self.nodes, "result": result, "template": self.template,
+                "title": self.title, "type": self.type}
+
+
+class _Ref:
+    def __init__(self, id_):
+        self.id = id_
+
+
+def _adsl_stack(g: _Graph, age_cutoffs=45, death_days=30, regions=None):
+    D = {d: g.dataset(d) for d in ("DM", "SUPPDM", "EX", "DS", "AE", "VS")}
+    x = g.call("adam.adsl_from_dm", D["DM"], note="ADSL: one row per randomised subject, from DM", screen_failures=False)
+    x = g.call("adam.merge_supp", x, supp=_Ref(D["SUPPDM"]), qnams=["STRATA1", "STRATA2", "BMRKR1", "BMRKR2"], numeric=["BMRKR1"])
+    x = g.call("adam.derive_trt_vars", x)
+    x = g.call("adam.derive_trt_dates", x, ex=_Ref(D["EX"]))
+    x = g.call("adam.derive_pop_flags", x, ds=_Ref(D["DS"]))
+    x = g.call("adam.derive_disposition", x, ds=_Ref(D["DS"]))
+    x = g.call("adam.derive_death", x, ae=_Ref(D["AE"]), ds=_Ref(D["DS"]), days=death_days)
+    x = g.call("adam.derive_baseline_vitals", x, vs=_Ref(D["VS"]))
+    x = g.call("adam.derive_age_group", x, cutoffs=age_cutoffs)
+    x = g.call("adam.derive_region", x, mapping=dict(regions or REGIONS))
+    return g.call("adam.finalize", x, var="adsl", dataset="ADSL")
+
+
+def _adae_stack(g: _Graph, adsl_id, window=30, queries=True):
+    ae = g.dataset("AE")
+    x = g.call("adam.adae_from_ae", ae, note="ADAE: one row per adverse event, from AE")
+    x = g.call("adam.merge_adsl", x, adsl=_Ref(adsl_id), vars=list(ADSL_CARRY))
+    x = g.call("adam.derive_trt_period", x)
+    x = g.call("adam.derive_ae_dates", x)
+    x = g.call("adam.derive_trtemfl", x, window=window)
+    x = g.call("adam.derive_anl01fl", x, flag="TRTEMFL")
+    x = g.call("adam.derive_occurrence", x)
+    if queries:
+        for q in (SMQ01, SMQ02):
+            x = g.call("adam.derive_smq", x, prefix=q["prefix"], name=q["name"], scope=q["scope"], terms=q["terms"])
+        x = g.call("adam.derive_cq", x, prefix=CQ01["prefix"], name=CQ01["name"], terms=CQ01["terms"])
+    return g.call("adam.finalize", x, var="adae", dataset="ADAE")
+
+
+def adsl_graph(age_cutoffs=45, death_days=30, regions=None, template="ZEAL_ADSL",
+               title="ADSL: Subject-Level Analysis Dataset, from SDTM") -> dict:
+    g = _Graph(title, template)
+    return g.graph(_adsl_stack(g, age_cutoffs, death_days, regions))
+
+
+def adae_graph(window=30, template="ZEAL_ADAE", title="ADAE: Adverse Events Analysis Dataset, from AE and ADSL") -> dict:
+    """ADAE alone: ADSL is a dataset of the runtime (built by the ADSL pipeline)."""
+    g = _Graph(title, template)
+    adsl = g.dataset("ADSL")
+    return g.graph(_adae_stack(g, adsl, window))
+
+
+def study_graph(age_cutoffs=45, window=30, template="ZEAL_STUDY",
+                title="A safety study: ADSL and ADAE from SDTM") -> dict:
+    """ADSL, then ADAE reading it: two lanes, one graph."""
+    g = _Graph(title, template)
+    adsl = _adsl_stack(g, age_cutoffs)
+    adae = _adae_stack(g, adsl, window)
+    return g.graph(adae)
+
+
+def blank_graph(dataset="ADSL") -> dict:
+    """Only the start and the end: the board shows the empty regions between."""
+    g = _Graph(f"{dataset}: an empty board", f"ZEAL_BLANK_{dataset}")
+    if dataset == "ADSL":
+        x = g.call("adam.adsl_from_dm", g.dataset("DM"), screen_failures=False)
+        return g.graph(g.call("adam.finalize", x, var="adsl", dataset="ADSL"))
+    x = g.call("adam.adae_from_ae", g.dataset("AE"))
+    x = g.call("adam.merge_adsl", x, adsl=_Ref(g.dataset("ADSL")), vars=list(ADSL_CARRY))
+    return g.graph(g.call("adam.finalize", x, var="adae", dataset="ADAE"))

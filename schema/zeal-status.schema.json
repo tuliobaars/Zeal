@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeal.local/schema/zeal-status.schema.json",
+  "title": "Status of a graph run (the canvas's zeal-status message)",
+  "description": "What R's run() / status_payload() send and Editor.prototype.onStatus reads; Zeal's runtime sends the same, plus `zeal`.",
+  "type": "object",
+  "required": ["nodes"],
+  "properties": {
+    "rev": {"type": "integer"},
+    "result": {"type": ["string", "null"]},
+    "code": {"type": "string"},
+    "native": {"type": "boolean"},
+    "schemas": {"type": "object", "additionalProperties": {"type": "array", "items": {"$ref": "#/$defs/column"}}},
+    "nodes": {"type": "object", "additionalProperties": {"$ref": "#/$defs/status"}},
+    "zeal": {"type": "object"}
+  },
+  "$defs": {
+    "status": {
+      "type": "object", "required": ["state"],
+      "properties": {
+        "state": {"enum": ["ok", "error", "blocked", "missing", "offline"]},
+        "kind": {"enum": ["data", "listing", "table", "layout", "plot", "value"]},
+        "rows": {"type": ["integer", "null"]}, "cols": {"type": ["integer", "null"]},
+        "schema": {"type": "string"}, "var": {"type": "string"}, "ms": {"type": "number"},
+        "info": {"type": "string"}, "error": {"type": "string"},
+        "warnings": {"type": "array", "items": {"type": "string"}},
+        "implicit": {"type": "array", "items": {"type": "string"}}
+      },
+      "allOf": [
+        {"if": {"properties": {"state": {"const": "ok"}}}, "then": {"required": ["kind"]}},
+        {"if": {"properties": {"state": {"enum": ["error", "missing"]}}}, "then": {"required": ["error"]}}
+      ]
+    },
+    "column": {
+      "type": "object", "required": ["n", "l", "t"],
+      "properties": {
+        "n": {"type": "string"}, "l": {"type": ["string", "null"]},
+        "t": {"enum": ["num", "int", "chr", "fct", "lgl", "date", "dttm", "other"]},
+        "v": {"type": "array", "items": {"type": "string"}},
+        "r": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}
+      }
+    }
+  }
+}

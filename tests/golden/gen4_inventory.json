@@ -1,0 +1,922 @@
+[
+ {
+  "file": "test-ae-dictionary.R",
+  "test": "dictionary names are unique within each hierarchy level (no merged AE groups)"
+ },
+ {
+  "file": "test-ae-dictionary.R",
+  "test": "every coded term has its parent levels in the dictionary"
+ },
+ {
+  "file": "test-ae-dictionary.R",
+  "test": "whole-value codes are decoded at every level"
+ },
+ {
+  "file": "test-ae-dictionary.R",
+  "test": "unknown codes, plain names and NA pass through unchanged"
+ },
+ {
+  "file": "test-ae-dictionary.R",
+  "test": "codes embedded in basket names are decoded without partial matches"
+ },
+ {
+  "file": "test-ae-dictionary.R",
+  "test": "recoding keeps factor levels order, NA and column labels"
+ },
+ {
+  "file": "test-ae-dictionary.R",
+  "test": "decode_ae_terms recodes all AE columns and warns about unknown codes"
+ },
+ {
+  "file": "test-ae-dictionary.R",
+  "test": "decode_ae_terms is silent when every code is known"
+ },
+ {
+  "file": "test-ae-dictionary.R",
+  "test": "decoding is idempotent (already-decoded data is left alone)"
+ },
+ {
+  "file": "test-app.R",
+  "test": "the teal app builds without warnings"
+ },
+ {
+  "file": "test-app.R",
+  "test": "run_app() returns a Shiny app object"
+ },
+ {
+  "file": "test-app.R",
+  "test": "the UI renders (regression: an unlabeled module group broke ui_teal)"
+ },
+ {
+  "file": "test-app.R",
+  "test": "the UI ships the Gen 4 assets and makes no third-party requests"
+ },
+ {
+  "file": "test-app.R",
+  "test": "option style = FALSE gives the plain teal header"
+ },
+ {
+  "file": "test-app.R",
+  "test": "every module group has a label and all module labels are unique"
+ },
+ {
+  "file": "test-app.R",
+  "test": "every module only refers to datasets that exist"
+ },
+ {
+  "file": "test-app.R",
+  "test": "module-specific filters: mapping refers to real modules and filter ids"
+ },
+ {
+  "file": "test-app.R",
+  "test": "the classic modules, the new way: safety modules with their bridge, the efficacy modules back"
+ },
+ {
+  "file": "test-app.R",
+  "test": "the File viewer points at files that exist"
+ },
+ {
+  "file": "test-app.R",
+  "test": "exploratory plot modules get the app's default ggplot2 theme where supported"
+ },
+ {
+  "file": "test-ard-templates.R",
+  "test": "four outputs written with cards + gtsummary, each the ARD of a tern output"
+ },
+ {
+  "file": "test-ard-templates.R",
+  "test": "the ARD code runs without the display packages, and skips only the display"
+ },
+ {
+  "file": "test-ard-templates.R",
+  "test": "without {gtsummary}, the catalog shows a native output's ARD (its code without the display)"
+ },
+ {
+  "file": "test-ard-templates.R",
+  "test": "DMT01_ARD: summary statistics and counts, by arm and for all patients"
+ },
+ {
+  "file": "test-ard-templates.R",
+  "test": "AET01_ARD: patients with each kind of AE, the number of AEs"
+ },
+ {
+  "file": "test-ard-templates.R",
+  "test": "AET02_ARD: patients and AEs in all, per body system and per term; the most frequent first"
+ },
+ {
+  "file": "test-ard-templates.R",
+  "test": "DST01_ARD: study and treatment status, reasons for discontinuation (N: all patients)"
+ },
+ {
+  "file": "test-ard-templates.R",
+  "test": "each native ARD has the numbers of the ARD translated from its tern output"
+ },
+ {
+  "file": "test-ard-templates.R",
+  "test": "DMT01_ARD has the numbers of the DMT01 table, cell by cell"
+ },
+ {
+  "file": "test-ard-templates.R",
+  "test": "AET01_ARD has the numbers of the AET01 table, cell by cell"
+ },
+ {
+  "file": "test-ard-templates.R",
+  "test": "AET02_ARD has the numbers of the AET02 table, cell by cell"
+ },
+ {
+  "file": "test-ard-templates.R",
+  "test": "DST01_ARD has the numbers of the DST01 table, cell by cell"
+ },
+ {
+  "file": "test-ard-templates.R",
+  "test": "the display tables are made from the ARDs ({gtsummary})"
+ },
+ {
+  "file": "test-ard.R",
+  "test": "every template translates; the script is valid R and leaves rtables behind"
+ },
+ {
+  "file": "test-ard.R",
+  "test": "tables become cards calls: hierarchies, denominators, total column, sorting"
+ },
+ {
+  "file": "test-ard.R",
+  "test": "statistics follow the column types of the run, or are decided when the code runs"
+ },
+ {
+  "file": "test-ard.R",
+  "test": "what has no cards translation is a TODO with its R code, never dropped"
+ },
+ {
+  "file": "test-ard.R",
+  "test": "AET02: patients and events in all, per body system and per term"
+ },
+ {
+  "file": "test-ard.R",
+  "test": "AET01: patients with each flag; DMT01: summary statistics and counts"
+ },
+ {
+  "file": "test-ard.R",
+  "test": "AET04: patients by their worst grade; AET10: terms in at least 5% of an arm"
+ },
+ {
+  "file": "test-ard.R",
+  "test": "DST01, ENROLLMENT01, CMT01A: row groups, their filters, counts and order"
+ },
+ {
+  "file": "test-ard.R",
+  "test": "LBT01, EGT03: statistics within row groups; row percentages"
+ },
+ {
+  "file": "test-ard.R",
+  "test": "VST02, LBT04: patients with low / high values, baseline abnormalities left out"
+ },
+ {
+  "file": "test-ard.R",
+  "test": "the ARD matches the rtables table of the TLG Catalog (tern)"
+ },
+ {
+  "file": "test-ard.R",
+  "test": "ard_code() and ard(): the ARD of R code or of a TLG Catalog output"
+ },
+ {
+  "file": "test-ard.R",
+  "test": "running the ARD code: errors are reported, a display problem never hides the ARD"
+ },
+ {
+  "file": "test-blocks.R",
+  "test": "every TLG template becomes blocks and back into the same code"
+ },
+ {
+  "file": "test-blocks.R",
+  "test": "block by block, every template computes the same values as its code"
+ },
+ {
+  "file": "test-blocks.R",
+  "test": "pipes become stacks, whole-argument variables become wires, comments become notes"
+ },
+ {
+  "file": "test-blocks.R",
+  "test": "ggplot2 layers are added with +; other statements are code blocks"
+ },
+ {
+  "file": "test-blocks.R",
+  "test": "variables resolve to their last assignment before the block"
+ },
+ {
+  "file": "test-blocks.R",
+  "test": "stacked blocks become one chain, named after its last named block; new chains get a name"
+ },
+ {
+  "file": "test-blocks.R",
+  "test": "a bypassed block passes its input through"
+ },
+ {
+  "file": "test-blocks.R",
+  "test": "problems are reported on their block; the blocks after them wait"
+ },
+ {
+  "file": "test-blocks.R",
+  "test": "a loop is reported, not followed"
+ },
+ {
+  "file": "test-blocks.R",
+  "test": "long code is wrapped readably and parses to the same expression"
+ },
+ {
+  "file": "test-blocks.R",
+  "test": "blocks run one by one: sizes, values and the result"
+ },
+ {
+  "file": "test-blocks.R",
+  "test": "a failing block shows its error; the blocks after it wait; the others still run"
+ },
+ {
+  "file": "test-blocks.R",
+  "test": "values are cached per block: a change only re-runs the blocks after it"
+ },
+ {
+  "file": "test-blocks.R",
+  "test": "a code block that assigns nothing (e.g. set.seed) runs (regression)"
+ },
+ {
+  "file": "test-blocks.R",
+  "test": "packages the code needs are checked first"
+ },
+ {
+  "file": "test-blocks.R",
+  "test": "the result: the graph's choice, else `result`, else the last output nobody uses"
+ },
+ {
+  "file": "test-blocks.R",
+  "test": "values are described for the blocks' status line"
+ },
+ {
+  "file": "test-blocks.R",
+  "test": "the registry: one entry per function, valid categories and editors"
+ },
+ {
+  "file": "test-blocks.R",
+  "test": "every palette block can be added and compiled"
+ },
+ {
+  "file": "test-blocks.R",
+  "test": "a canvas built from scratch attaches the packages its blocks need"
+ },
+ {
+  "file": "test-blocks.R",
+  "test": "every template's blocks compile without problems against the registry"
+ },
+ {
+  "file": "test-blocks.R",
+  "test": "on the canvas, every template gives the same result as in the TLG Catalog"
+ },
+ {
+  "file": "test-canvas.R",
+  "test": "the canvas page carries its configuration and assets"
+ },
+ {
+  "file": "test-canvas.R",
+  "test": "the canvas height option is validated"
+ },
+ {
+  "file": "test-canvas.R",
+  "test": "the canvas moves aside from controls floating over it, and fills its height"
+ },
+ {
+  "file": "test-canvas.R",
+  "test": "the Tutorial is a button on the canvas page, with a canvas of its own"
+ },
+ {
+  "file": "test-canvas.R",
+  "test": "teal's report and code buttons are turned off when teal can"
+ },
+ {
+  "file": "test-canvas.R",
+  "test": "the lessons start from valid R code and existing templates"
+ },
+ {
+  "file": "test-canvas.R",
+  "test": "the canvas script and styles are self-contained"
+ },
+ {
+  "file": "test-canvas.R",
+  "test": "a graph from the browser gets its R types back"
+ },
+ {
+  "file": "test-canvas.R",
+  "test": "a template's graph is cached and knows where it comes from"
+ },
+ {
+  "file": "test-canvas.R",
+  "test": "the status message sends each list of columns once"
+ },
+ {
+  "file": "test-canvas.R",
+  "test": "outputs: the problem of a block, a layout, a value"
+ },
+ {
+  "file": "test-canvas.R",
+  "test": "the canvas server runs a graph on the filtered data and shows the result"
+ },
+ {
+  "file": "test-canvas.R",
+  "test": "the Code pane shows the canvas as an ARD: its code, the ARD and its display table"
+ },
+ {
+  "file": "test-canvas.R",
+  "test": "pasted code becomes a graph, or a message saying what is wrong"
+ },
+ {
+  "file": "test-cm-dictionary.R",
+  "test": "every medication has a distinct name, a reported name and a class"
+ },
+ {
+  "file": "test-cm-dictionary.R",
+  "test": "decoding keeps rows, labels and factor-ness; unknown codes are kept with a warning"
+ },
+ {
+  "file": "test-cm-dictionary.R",
+  "test": "[%s] ADCM has real medication names, and as many medications as before"
+ },
+ {
+  "file": "test-code-deck.R",
+  "test": "a tern canvas: R v1 is its code, R v2.0 its {cards} translation, SAS its SAS"
+ },
+ {
+  "file": "test-code-deck.R",
+  "test": "a canvas written with {cards}: R v2.0 is its code, R v1 and SAS those of its tern output"
+ },
+ {
+  "file": "test-code-deck.R",
+  "test": "other canvases: plain R is R v1; an empty canvas says so"
+ },
+ {
+  "file": "test-code-deck.R",
+  "test": "the deck on the page: the Code pane's three swipeable cards, written by R only while shown"
+ },
+ {
+  "file": "test-code-deck.R",
+  "test": "the highlighting: colour by package family, the lines that make the table marked"
+ },
+ {
+  "file": "test-contract.R",
+  "test": "minimal contract-compliant data passes validation"
+ },
+ {
+  "file": "test-contract.R",
+  "test": "a missing dataset is reported by name"
+ },
+ {
+  "file": "test-contract.R",
+  "test": "missing columns are reported per dataset, all at once"
+ },
+ {
+  "file": "test-contract.R",
+  "test": "empty datasets and non-data.frames are rejected"
+ },
+ {
+  "file": "test-contract.R",
+  "test": "ADSL must have one row per subject"
+ },
+ {
+  "file": "test-contract.R",
+  "test": "subjects missing from ADSL give a warning, not an error"
+ },
+ {
+  "file": "test-contract.R",
+  "test": "extra datasets and extra columns are allowed"
+ },
+ {
+  "file": "test-contract.R",
+  "test": "contract columns include the join keys for every dataset"
+ },
+ {
+  "file": "test-contract.R",
+  "test": "missing default-selection values are listed in one warning"
+ },
+ {
+  "file": "test-contract.R",
+  "test": "no warning when all default-selection values are present"
+ },
+ {
+  "file": "test-data-pipeline.R",
+  "test": "first load builds from the source, then memory, then disk cache"
+ },
+ {
+  "file": "test-data-pipeline.R",
+  "test": "the default memory cache lives in the package, not the Global Environment"
+ },
+ {
+  "file": "test-data-pipeline.R",
+  "test": "result carries datasets, metadata, source settings and signature"
+ },
+ {
+  "file": "test-data-pipeline.R",
+  "test": "refresh = TRUE rebuilds even with a valid cache"
+ },
+ {
+  "file": "test-data-pipeline.R",
+  "test": "use_cache = FALSE neither reads nor writes caches"
+ },
+ {
+  "file": "test-data-pipeline.R",
+  "test": "a corrupted cache file is ignored and rebuilt"
+ },
+ {
+  "file": "test-data-pipeline.R",
+  "test": "a stale cache (different signature) is not used"
+ },
+ {
+  "file": "test-data-pipeline.R",
+  "test": "cache_global copies every dataset; clear_cache removes them"
+ },
+ {
+  "file": "test-data-pipeline.R",
+  "test": "the cache signature tracks code and data-source changes"
+ },
+ {
+  "file": "test-data-pipeline.R",
+  "test": "the code fingerprint covers the pipeline functions and is stable"
+ },
+ {
+  "file": "test-data-pipeline.R",
+  "test": "the parquet signature changes when a file is added or modified"
+ },
+ {
+  "file": "test-data-pipeline.R",
+  "test": "synthetic source runs end-to-end through the pipeline"
+ },
+ {
+  "file": "test-data-pipeline.R",
+  "test": "parquet source runs end-to-end through the pipeline"
+ },
+ {
+  "file": "test-data-source.R",
+  "test": "synthetic settings: N, seed and the generators' arguments"
+ },
+ {
+  "file": "test-data-source.R",
+  "test": "the files source reads csv, rds and xpt files named after their dataset"
+ },
+ {
+  "file": "test-data-source.R",
+  "test": "the files source says what is wrong: no folder, no files, two files of a dataset"
+ },
+ {
+  "file": "test-data-source.R",
+  "test": "the files source's signature follows the files"
+ },
+ {
+  "file": "test-data-source.R",
+  "test": "the dialog's ways can be limited or turned off"
+ },
+ {
+  "file": "test-data-source.R",
+  "test": "the dialog's inputs become a data configuration"
+ },
+ {
+  "file": "test-data-source.R",
+  "test": "the dialog's sample study becomes a study on the bundled or fresh patients"
+ },
+ {
+  "file": "test-data-source.R",
+  "test": "uploaded files are kept in a folder of their own, under their names"
+ },
+ {
+  "file": "test-data-source.R",
+  "test": "each session gets the app of its data (?data=...), else the default one"
+ },
+ {
+  "file": "test-data-source.R",
+  "test": "the page is kept per data: ?data=... pages are served from memory too"
+ },
+ {
+  "file": "test-data-source.R",
+  "test": "the data badge opens the dialog; the dialog offers the ways allowed"
+ },
+ {
+  "file": "test-data-source.R",
+  "test": "loading data in the dialog builds the app first, and keeps the disk cache"
+ },
+ {
+  "file": "test-html-app.R",
+  "test": "the payload: every source's columns, coded; the outputs with their three codes"
+ },
+ {
+  "file": "test-html-app.R",
+  "test": "the page is one self-contained file: fonts, data, frame, styles and scripts inside, nothing fetched"
+ },
+ {
+  "file": "test-html-app.R",
+  "test": "every module of the page has its version: the app's own UI, or the page's"
+ },
+ {
+  "file": "test-html-app.R",
+  "test": "the page's canvas and TLG Catalog: every template as blocks, what they gave, their code; the result where it could run"
+ },
+ {
+  "file": "test-html-app.R",
+  "test": "the page's canvas without R: the code of any graph as R writes it; changed blocks not run"
+ },
+ {
+  "file": "test-html-app.R",
+  "test": "the page's engine computes the ARDs of {cards}, statistic by statistic, with the filters"
+ },
+ {
+  "file": "test-html-app.R",
+  "test": "the page's Kaplan-Meier curves: the numbers and medians of survival::survfit()"
+ },
+ {
+  "file": "test-html-app.R",
+  "test": "the page's statistics (its exploratory modules): lm(), pt() and prcomp()'s numbers"
+ },
+ {
+  "file": "test-html-app.R",
+  "test": "the pages drawn in the browser (the app and the page): a row of an ARD read back, the shared files"
+ },
+ {
+  "file": "test-ingest.R",
+  "test": "[%s] scenario builds without error"
+ },
+ {
+  "file": "test-ingest.R",
+  "test": "[%s] raw data has every contract dataset and column"
+ },
+ {
+  "file": "test-ingest.R",
+  "test": "[%s] ingestion raised no contract or default-value warnings"
+ },
+ {
+  "file": "test-ingest.R",
+  "test": "[%s] app default selections exist in the data"
+ },
+ {
+  "file": "test-ingest.R",
+  "test": "unknown data source is rejected"
+ },
+ {
+  "file": "test-ingest.R",
+  "test": "synthetic settings are completed with defaults and validated"
+ },
+ {
+  "file": "test-ingest.R",
+  "test": "an NA seed draws a random seed once and stores it for the session"
+ },
+ {
+  "file": "test-ingest.R",
+  "test": "synthetic data honours N and is reproducible for a given seed"
+ },
+ {
+  "file": "test-ingest.R",
+  "test": "different seeds give different synthetic data"
+ },
+ {
+  "file": "test-ingest.R",
+  "test": "per-dataset arguments reach the generator"
+ },
+ {
+  "file": "test-ingest.R",
+  "test": "dataset names are derived from parquet file names"
+ },
+ {
+  "file": "test-ingest.R",
+  "test": "only ADaM parquet files are picked up from the folder"
+ },
+ {
+  "file": "test-ingest.R",
+  "test": "parquet folder problems give clear errors"
+ },
+ {
+  "file": "test-ingest.R",
+  "test": "parquet round trip preserves the data"
+ },
+ {
+  "file": "test-ingest.R",
+  "test": "a parquet folder missing a required dataset fails the contract"
+ },
+ {
+  "file": "test-ingest.R",
+  "test": "extra parquet datasets are reported and ignored"
+ },
+ {
+  "file": "test-ingest.R",
+  "test": "a missing arrow package gives install instructions"
+ },
+ {
+  "file": "test-look.R",
+  "test": "all static assets are installed"
+ },
+ {
+  "file": "test-look.R",
+  "test": "fonts are real WOFF2 files and nothing loads from other servers"
+ },
+ {
+  "file": "test-look.R",
+  "test": "light and dark palettes define the instrument tokens and Bootstrap's colours"
+ },
+ {
+  "file": "test-look.R",
+  "test": "the interactive layer and the TLG pages are styled; drawing stays cheap"
+ },
+ {
+  "file": "test-look.R",
+  "test": "the script is self-contained and wires every feature"
+ },
+ {
+  "file": "test-look.R",
+  "test": "teal's report, code, snapshot and filter buttons go inside the module's box"
+ },
+ {
+  "file": "test-look.R",
+  "test": "favicon is an inlined PNG (no request to an external server)"
+ },
+ {
+  "file": "test-look.R",
+  "test": "look-and-feel options are validated"
+ },
+ {
+  "file": "test-look.R",
+  "test": "the head script carries the colour mode and applies dark mode early"
+ },
+ {
+  "file": "test-look.R",
+  "test": "header: brand, breadcrumb, command button, status, switches and the asset dependency"
+ },
+ {
+  "file": "test-look.R",
+  "test": "the module index lists every module with its path and kind, and every TLG output"
+ },
+ {
+  "file": "test-look.R",
+  "test": "module kinds follow the label"
+ },
+ {
+  "file": "test-look.R",
+  "test": "Why ARD: the story, for the stubborn (R/story.R, pages.js)"
+ },
+ {
+  "file": "test-look.R",
+  "test": "the menu of the app as labels, and the Visualizations module (drawn in the browser)"
+ },
+ {
+  "file": "test-look.R",
+  "test": "the plain header (style = FALSE) has no Gen 4 assets"
+ },
+ {
+  "file": "test-look.R",
+  "test": "the footer credits teal, the TLG Catalog and the templates"
+ },
+ {
+  "file": "test-look.R",
+  "test": "the data status describes every source"
+ },
+ {
+  "file": "test-look.R",
+  "test": "plot theme arguments are valid ggplot2 theme settings and render"
+ },
+ {
+  "file": "test-look.R",
+  "test": "teal.ggplot2_args: caption always, refinements only with the Gen 4 style"
+ },
+ {
+  "file": "test-look.R",
+  "test": "app options: set when unset or ours, never override the user's"
+ },
+ {
+  "file": "test-look.R",
+  "test": "module theme arguments are only added where the module supports them"
+ },
+ {
+  "file": "test-look.R",
+  "test": "a deprecated theme argument falls back to the module default, silently"
+ },
+ {
+  "file": "test-look.R",
+  "test": "icons: 16 px line icons drawn in the text colour"
+ },
+ {
+  "file": "test-look.R",
+  "test": "the module's title row joins teal's Module / Report bar (the menus never go into a module); the tools are icons"
+ },
+ {
+  "file": "test-look.R",
+  "test": "the kit: junk out, the MIT license, teal modules, the look, the web pages; a dry run writes nothing"
+ },
+ {
+  "file": "test-preprocess.R",
+  "test": "[%s] output has exactly the datasets the app expects"
+ },
+ {
+  "file": "test-preprocess.R",
+  "test": "[%s] pre-processing raised no warnings"
+ },
+ {
+  "file": "test-preprocess.R",
+  "test": "[%s] ADSL: one row per subject, AGEGR1 consistent with AGE, no character columns"
+ },
+ {
+  "file": "test-preprocess.R",
+  "test": "[%s] ADSL: column labels survive pre-processing"
+ },
+ {
+  "file": "test-preprocess.R",
+  "test": "[%s] ADRS unchanged; no efficacy subset any more"
+ },
+ {
+  "file": "test-preprocess.R",
+  "test": "[%s] ADLBPCA: one row per subject, one column per lab x visit"
+ },
+ {
+  "file": "test-preprocess.R",
+  "test": "[%s] ADQS: only the 3 post-baseline analysis visits"
+ },
+ {
+  "file": "test-preprocess.R",
+  "test": "[%s] ADAETTE: event flags and counts follow the template rules"
+ },
+ {
+  "file": "test-preprocess.R",
+  "test": "[%s] ADEX: overall parameters only, simulated TDURD is valid and reproducible"
+ },
+ {
+  "file": "test-preprocess.R",
+  "test": "[%s] ADVS: abnormality grades collapsed, on-treatment flag derived"
+ },
+ {
+  "file": "test-preprocess.R",
+  "test": "[%s] ADCM: CMSEQ is an integer sequence"
+ },
+ {
+  "file": "test-preprocess.R",
+  "test": "[%s] ADAE: flags match their source columns"
+ },
+ {
+  "file": "test-preprocess.R",
+  "test": "[%s] ADAE: names replace codes without merging or losing records"
+ },
+ {
+  "file": "test-preprocess.R",
+  "test": "[%s] all analysis datasets only contain ADSL subjects"
+ },
+ {
+  "file": "test-preprocess.R",
+  "test": "[%s] pre-processing is deterministic"
+ },
+ {
+  "file": "test-sas.R",
+  "test": "R expressions become SAS expressions"
+ },
+ {
+  "file": "test-sas.R",
+  "test": "new columns: conditions, case_when and cut"
+ },
+ {
+  "file": "test-sas.R",
+  "test": "data steps: filter, mutate, select, order, count, joins"
+ },
+ {
+  "file": "test-sas.R",
+  "test": "tables: columns, the total column, row groups and their counts"
+ },
+ {
+  "file": "test-sas.R",
+  "test": "listings, plots and survival curves"
+ },
+ {
+  "file": "test-sas.R",
+  "test": "what has no SAS equivalent is a TODO with its R code, never dropped"
+ },
+ {
+  "file": "test-sas.R",
+  "test": "every template translates without failing"
+ },
+ {
+  "file": "test-speed.R",
+  "test": "the page is built once for plain requests, always for requests with a query"
+ },
+ {
+  "file": "test-speed.R",
+  "test": "the app cache key follows the settings and can be switched off"
+ },
+ {
+  "file": "test-speed.R",
+  "test": "the TLG Catalog registry is built once per session"
+ },
+ {
+  "file": "test-speed.R",
+  "test": "clearing the cache also forgets the app"
+ },
+ {
+  "file": "test-studies.R",
+  "test": "six sample studies, one per disease area, each fully described"
+ },
+ {
+  "file": "test-studies.R",
+  "test": "study settings are completed and checked"
+ },
+ {
+  "file": "test-studies.R",
+  "test": "every study reshapes the patients: arms, population, countries, variables, events, disposition"
+ },
+ {
+  "file": "test-studies.R",
+  "test": "designed effects show; no effects: the arms differ by chance only; reproducible, RNG untouched"
+ },
+ {
+  "file": "test-studies.R",
+  "test": "the pipeline builds a sample study, without touching the disk cache of the app's data"
+ },
+ {
+  "file": "test-teal-data.R",
+  "test": "build_data returns teal_data with every dataset"
+ },
+ {
+  "file": "test-teal-data.R",
+  "test": "join keys: every dataset is a child of ADSL (incl. the derived ADLBPCA)"
+ },
+ {
+  "file": "test-teal-data.R",
+  "test": "primary keys of the derived and subject-level datasets are unique in the data"
+ },
+ {
+  "file": "test-teal-data.R",
+  "test": "reproducible code: safe package order, resolved source settings"
+ },
+ {
+  "file": "test-teal-data.R",
+  "test": "the 'Show R code' output reproduces the app's data in a fresh environment"
+ },
+ {
+  "file": "test-teal-data.R",
+  "test": "data errors surface with their real message (not as a join_keys error)"
+ },
+ {
+  "file": "test-tlg-catalog.R",
+  "test": "registry: unique ids, valid fields, every topic has outputs"
+ },
+ {
+  "file": "test-tlg-catalog.R",
+  "test": "every output's code parses and creates `result`"
+ },
+ {
+  "file": "test-tlg-catalog.R",
+  "test": "outputs only use app datasets or declared example datasets"
+ },
+ {
+  "file": "test-tlg-catalog.R",
+  "test": "catalog links point to the stable TLG Catalog"
+ },
+ {
+  "file": "test-tlg-catalog.R",
+  "test": "the page lists every output once, grouped by topic, tables first in each topic"
+ },
+ {
+  "file": "test-tlg-catalog.R",
+  "test": "the TLG Catalog is one module (a single menu entry), using app datasets only"
+ },
+ {
+  "file": "test-tlg-catalog.R",
+  "test": "output kinds are recognised"
+ },
+ {
+  "file": "test-tlg-catalog.R",
+  "test": "tlg_example_data() keeps the patients of adsl"
+ },
+ {
+  "file": "test-tlg-catalog.R",
+  "test": "a catalog page serves the selected output and its code"
+ },
+ {
+  "file": "test-tlg-catalog.R",
+  "test": "the output's box has the slot of teal's buttons; the ARD chip says how complete it is"
+ },
+ {
+  "file": "test-tlg-catalog.R",
+  "test": "every catalog output renders on the bundled data"
+ },
+ {
+  "file": "test-tlg-catalog.R",
+  "test": "ARD Ready: the templates with a native version, and only them, get the badge"
+ },
+ {
+  "file": "test-tlg-catalog.R",
+  "test": "every template has a status on the way to the ARD"
+ },
+ {
+  "file": "test-tlg-catalog.R",
+  "test": "the cardinal catalog: FDA and Roche templates with full offline specifications"
+ },
+ {
+  "file": "test-tlg-catalog.R",
+  "test": "with cardinal installed, its catalog comes from the package"
+ },
+ {
+  "file": "test-tlg-catalog.R",
+  "test": "Learn ARD: the dashboard, its inspector's data, the cheat sheet"
+ },
+ {
+  "file": "test-tlg-catalog.R",
+  "test": "one output as a module of its own (the efficacy modules): its page, without the list"
+ }
+]

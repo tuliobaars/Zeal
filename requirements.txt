@@ -1,0 +1,14 @@
+# Zeal's Python dependencies (Python 3.9 or later): pip install -r requirements.txt
+# (or: pip install -e ".[dev]", which also installs Zeal itself; see README.md and setup.sh)
+pandas>=2.0,<4
+numpy>=1.24
+scipy>=1.10
+statsmodels>=0.13.5
+matplotlib>=3.6
+jsonschema>=4.17
+# reading and writing ADaM files: parquet / feather, SAS (xpt, sas7bdat), Excel
+pyarrow>=12
+pyreadstat>=1.2
+openpyxl>=3.1
+# the tests
+pytest>=7.2

@@ -1,0 +1,2216 @@
+{
+ "schema": 3,
+ "note": "Sample studies: fictitious studies built from Zeal's synthetic patients (zeal.studies; they were built from random.cdisc.data's in Gen 4). Taken from the study profiles of the Lumen study story (lumen-story.html), same schema: The synthetic patients are re-randomised into the profile's arms: each profile has 4 candidate arms, the study uses the default_arms (or the number chosen in Study setup) in rank order; ratio = allocation weight; an arm with like/strength borrows the effects of another arm, scaled (strength 0.5 = half the effect on the log scale). patients = default number of patients. countries = core countries and their weights; more countries (about one per 10 patients) are added from the pool, regions in the extend order. Effects, keyed by arm: tte = time multiplier (1.4 is about hazard ratio 0.7; below 1 means harm), rsp rate = share of responders before the effects (placebo level; the same share of patients is moved in every arm), rsp effect = share of an arm's patients moved up (+) or down (-) one response level, ae drop = share of that arm's patients with the term whose events are removed, meas = relative change by the last visit, qs = points added by the last visit. tte rate = target share of all patients with the event (extra events become censored at a later follow-up, equally in all arms). disposition: patients with an event of the endpoint leave the study (endpoint_reason, e.g. DEATH, or a drawn reason); the others get a status by share and, if discontinued, a reason by weight (arm_factor multiplies a reason in some arms). time_scale multiplies all event times. population sets age (mean, sd, range), the age-group cut-off and the share of women.",
+ "pool": {
+  "North America": [
+   "USA",
+   "CAN"
+  ],
+  "Latin America": [
+   "BRA",
+   "MEX",
+   "ARG",
+   "COL",
+   "CHL",
+   "PER",
+   "CRI",
+   "GTM",
+   "PAN",
+   "DOM",
+   "ECU",
+   "URY"
+  ],
+  "Europe": [
+   "DEU",
+   "GBR",
+   "FRA",
+   "ESP",
+   "ITA",
+   "POL",
+   "NLD",
+   "BEL",
+   "HUN",
+   "CZE",
+   "AUT",
+   "CHE",
+   "SWE",
+   "DNK",
+   "ROU",
+   "BGR",
+   "GRC",
+   "PRT",
+   "IRL",
+   "FIN",
+   "NOR",
+   "ISR",
+   "TUR",
+   "SRB",
+   "HRV",
+   "SVK",
+   "LTU",
+   "EST",
+   "LVA",
+   "SVN",
+   "GEO"
+  ],
+  "Asia-Pacific": [
+   "JPN",
+   "CHN",
+   "KOR",
+   "AUS",
+   "TWN",
+   "IND",
+   "THA",
+   "VNM",
+   "HKG",
+   "SGP",
+   "MYS",
+   "PHL",
+   "NZL",
+   "IDN",
+   "PAK",
+   "BGD",
+   "LKA",
+   "KAZ"
+  ],
+  "Middle East and Africa": [
+   "ZAF",
+   "SAU",
+   "EGY",
+   "ARE",
+   "NGA",
+   "KEN",
+   "MAR",
+   "JOR",
+   "LBN",
+   "TUN",
+   "QAT",
+   "KWT",
+   "GHA",
+   "UGA",
+   "ETH"
+  ]
+ },
+ "regions": {
+  "USA": "North America",
+  "CAN": "North America",
+  "BRA": "Latin America",
+  "MEX": "Latin America",
+  "ARG": "Latin America",
+  "COL": "Latin America",
+  "CHL": "Latin America",
+  "PER": "Latin America",
+  "CRI": "Latin America",
+  "GTM": "Latin America",
+  "PAN": "Latin America",
+  "DOM": "Latin America",
+  "ECU": "Latin America",
+  "URY": "Latin America",
+  "DEU": "Europe",
+  "GBR": "Europe",
+  "FRA": "Europe",
+  "ESP": "Europe",
+  "ITA": "Europe",
+  "POL": "Europe",
+  "NLD": "Europe",
+  "BEL": "Europe",
+  "HUN": "Europe",
+  "CZE": "Europe",
+  "AUT": "Europe",
+  "CHE": "Europe",
+  "SWE": "Europe",
+  "DNK": "Europe",
+  "ROU": "Europe",
+  "BGR": "Europe",
+  "GRC": "Europe",
+  "PRT": "Europe",
+  "IRL": "Europe",
+  "FIN": "Europe",
+  "NOR": "Europe",
+  "ISR": "Europe",
+  "TUR": "Europe",
+  "SRB": "Europe",
+  "HRV": "Europe",
+  "SVK": "Europe",
+  "LTU": "Europe",
+  "EST": "Europe",
+  "LVA": "Europe",
+  "SVN": "Europe",
+  "GEO": "Europe",
+  "JPN": "Asia-Pacific",
+  "CHN": "Asia-Pacific",
+  "KOR": "Asia-Pacific",
+  "AUS": "Asia-Pacific",
+  "TWN": "Asia-Pacific",
+  "IND": "Asia-Pacific",
+  "THA": "Asia-Pacific",
+  "VNM": "Asia-Pacific",
+  "HKG": "Asia-Pacific",
+  "SGP": "Asia-Pacific",
+  "MYS": "Asia-Pacific",
+  "PHL": "Asia-Pacific",
+  "NZL": "Asia-Pacific",
+  "IDN": "Asia-Pacific",
+  "PAK": "Asia-Pacific",
+  "BGD": "Asia-Pacific",
+  "LKA": "Asia-Pacific",
+  "KAZ": "Asia-Pacific",
+  "ZAF": "Middle East and Africa",
+  "SAU": "Middle East and Africa",
+  "EGY": "Middle East and Africa",
+  "ARE": "Middle East and Africa",
+  "NGA": "Middle East and Africa",
+  "KEN": "Middle East and Africa",
+  "MAR": "Middle East and Africa",
+  "JOR": "Middle East and Africa",
+  "LBN": "Middle East and Africa",
+  "TUN": "Middle East and Africa",
+  "QAT": "Middle East and Africa",
+  "KWT": "Middle East and Africa",
+  "GHA": "Middle East and Africa",
+  "UGA": "Middle East and Africa",
+  "ETH": "Middle East and Africa"
+ },
+ "race": {
+  "regions": {
+   "North America": {
+    "WHITE": 70,
+    "BLACK OR AFRICAN AMERICAN": 13,
+    "ASIAN": 7,
+    "AMERICAN INDIAN OR ALASKA NATIVE": 2,
+    "MULTIPLE": 4,
+    "OTHER": 3,
+    "UNKNOWN": 1
+   },
+   "Latin America": {
+    "WHITE": 48,
+    "MULTIPLE": 28,
+    "AMERICAN INDIAN OR ALASKA NATIVE": 12,
+    "BLACK OR AFRICAN AMERICAN": 8,
+    "OTHER": 3,
+    "UNKNOWN": 1
+   },
+   "Europe": {
+    "WHITE": 92,
+    "BLACK OR AFRICAN AMERICAN": 3,
+    "ASIAN": 3,
+    "OTHER": 1,
+    "UNKNOWN": 1
+   },
+   "Asia-Pacific": {
+    "ASIAN": 95,
+    "WHITE": 3,
+    "OTHER": 1,
+    "UNKNOWN": 1
+   },
+   "Middle East and Africa": {
+    "WHITE": 90,
+    "ASIAN": 4,
+    "BLACK OR AFRICAN AMERICAN": 3,
+    "OTHER": 3
+   }
+  },
+  "countries": {
+   "AUS": {
+    "WHITE": 78,
+    "ASIAN": 15,
+    "NATIVE HAWAIIAN OR OTHER PACIFIC ISLANDER": 3,
+    "OTHER": 3,
+    "UNKNOWN": 1
+   },
+   "NZL": {
+    "WHITE": 70,
+    "NATIVE HAWAIIAN OR OTHER PACIFIC ISLANDER": 16,
+    "ASIAN": 12,
+    "OTHER": 2
+   },
+   "KAZ": {
+    "ASIAN": 70,
+    "WHITE": 28,
+    "OTHER": 2
+   },
+   "ISR": {
+    "WHITE": 95,
+    "OTHER": 5
+   },
+   "TUR": {
+    "WHITE": 96,
+    "OTHER": 4
+   },
+   "GEO": {
+    "WHITE": 98,
+    "OTHER": 2
+   },
+   "ZAF": {
+    "BLACK OR AFRICAN AMERICAN": 76,
+    "WHITE": 10,
+    "MULTIPLE": 9,
+    "ASIAN": 3,
+    "OTHER": 2
+   },
+   "NGA": {
+    "BLACK OR AFRICAN AMERICAN": 96,
+    "OTHER": 3,
+    "UNKNOWN": 1
+   },
+   "KEN": {
+    "BLACK OR AFRICAN AMERICAN": 96,
+    "OTHER": 3,
+    "UNKNOWN": 1
+   },
+   "GHA": {
+    "BLACK OR AFRICAN AMERICAN": 96,
+    "OTHER": 3,
+    "UNKNOWN": 1
+   },
+   "UGA": {
+    "BLACK OR AFRICAN AMERICAN": 96,
+    "OTHER": 3,
+    "UNKNOWN": 1
+   },
+   "ETH": {
+    "BLACK OR AFRICAN AMERICAN": 96,
+    "OTHER": 3,
+    "UNKNOWN": 1
+   },
+   "DOM": {
+    "MULTIPLE": 60,
+    "BLACK OR AFRICAN AMERICAN": 20,
+    "WHITE": 18,
+    "OTHER": 2
+   }
+  }
+ },
+ "hispanic": {
+  "North America": 0.16,
+  "Latin America": 0.88,
+  "Europe": 0.02,
+  "Asia-Pacific": 0.01,
+  "Middle East and Africa": 0.01
+ },
+ "profiles": {
+  "oncology": {
+   "area": "Oncology",
+   "disease": "Advanced non-small cell lung cancer",
+   "phase": "Phase 3",
+   "design": "Randomised 2:1, double-blind, placebo-controlled",
+   "allocation": "2:1",
+   "title": "HORIZON-Lung",
+   "study_id": "LUM-ONC-301",
+   "id_prefix": "ONC301",
+   "drug": "Zenocitinib",
+   "subtitle": "Zenocitinib, an oral targeted therapy, added to chemotherapy in previously untreated advanced non-small cell lung cancer.",
+   "time_scale": 1,
+   "population": {
+    "age": {
+     "mean": 64,
+     "sd": 9,
+     "min": 30,
+     "max": 88
+    },
+    "age_cut": 65,
+    "female": 0.36
+   },
+   "patients": 386,
+   "default_arms": 2,
+   "extend": [
+    "Europe",
+    "Asia-Pacific",
+    "North America",
+    "Latin America",
+    "Middle East and Africa"
+   ],
+   "arms": [
+    {
+     "key": "zeno",
+     "label": "Zenocitinib 200 mg + chemotherapy",
+     "short": "Zenocitinib",
+     "ratio": 2,
+     "rank": 2
+    },
+    {
+     "key": "combo",
+     "label": "Zenocitinib 200 mg + ortelimab + chemotherapy",
+     "short": "Zeno + ortelimab",
+     "ratio": 2,
+     "rank": 3,
+     "like": "zeno",
+     "strength": 1.3
+    },
+    {
+     "key": "low",
+     "label": "Zenocitinib 100 mg + chemotherapy",
+     "short": "Zenocitinib 100 mg",
+     "ratio": 2,
+     "rank": 4,
+     "like": "zeno",
+     "strength": 0.55,
+     "color": "#64D2FF"
+    },
+    {
+     "key": "pbo",
+     "label": "Placebo + chemotherapy",
+     "short": "Placebo",
+     "ratio": 1,
+     "rank": 1
+    }
+   ],
+   "reference": "pbo",
+   "focus": "zeno",
+   "countries": {
+    "USA": 10,
+    "CHN": 9,
+    "JPN": 9,
+    "KOR": 8,
+    "DEU": 8,
+    "FRA": 8,
+    "ESP": 8,
+    "ITA": 8,
+    "GBR": 8,
+    "CAN": 8,
+    "AUS": 8,
+    "BRA": 8
+   },
+   "vars": {
+    "STRATA1": {
+     "label": "Histology",
+     "levels": [
+      "Adenocarcinoma",
+      "Squamous cell carcinoma",
+      "Other non-squamous"
+     ]
+    },
+    "STRATA2": {
+     "label": "Brain metastases at baseline",
+     "levels": [
+      "No brain metastases",
+      "Brain metastases"
+     ]
+    },
+    "BMRKR1": {
+     "label": "Tumour mutational burden (mut/Mb)",
+     "scale": 1,
+     "shift": 0
+    },
+    "BMRKR2": {
+     "label": "PD-L1 expression",
+     "levels": [
+      "PD-L1 <1%",
+      "PD-L1 1–49%",
+      "PD-L1 ≥50%"
+     ]
+    }
+   },
+   "primary_endpoint": "OS",
+   "tte": {
+    "OS": {
+     "label": "Overall survival",
+     "name": "Overall survival",
+     "short": "Survival",
+     "event": "death",
+     "alive": "Still alive",
+     "died": "died",
+     "effect": {
+      "zeno": 1.55
+     }
+    },
+    "PFS": {
+     "label": "Progression-free survival (BICR)",
+     "name": "Progression-free survival (BICR)",
+     "short": "Progression-free",
+     "event": "disease progression or death",
+     "alive": "Alive without progression",
+     "died": "progressed or died",
+     "effect": {
+      "zeno": 1.9
+     },
+     "headline": "progression or death"
+    },
+    "EFS": {
+     "label": "Time to treatment failure",
+     "name": "Time to treatment failure",
+     "short": "Treatment failure",
+     "event": "treatment failure",
+     "alive": "Still on treatment",
+     "died": "had treatment failure",
+     "effect": {
+      "zeno": 1.5
+     }
+    },
+    "CRSD": {
+     "label": "Duration of response",
+     "name": "Duration of response",
+     "short": "Response duration",
+     "event": "loss of response",
+     "alive": "Still responding",
+     "died": "lost their response",
+     "effect": {
+      "zeno": 1.6
+     }
+    }
+   },
+   "primary_response": "BESRSPI",
+   "rsp": {
+    "BESRSPI": {
+     "rate": 0.32,
+     "name": "Objective response (RECIST 1.1)",
+     "kicker": "Objective response",
+     "title": "How tumours responded",
+     "sub": "Each patient’s best response on scans (RECIST 1.1), from complete response (no visible tumour) to progressive disease (tumour grew). Green means the tumour shrank.",
+     "responded": "had a complete or partial response",
+     "journey": "Green dots are patients whose tumours shrank or disappeared on scans",
+     "labels": {
+      "CR": "Complete response",
+      "PR": "Partial response",
+      "SD": "Stable disease",
+      "PD": "Progressive disease",
+      "NE": "Not evaluable"
+     },
+     "effect": {
+      "zeno": 0.4
+     }
+    },
+    "INVET": {
+     "rate": 0.35,
+     "name": "Response at the end of induction",
+     "labels": {
+      "CR": "Complete response",
+      "PR": "Partial response",
+      "SD": "Stable disease",
+      "PD": "Progressive disease",
+      "NE": "Not evaluable"
+     },
+     "effect": {
+      "zeno": 0.35
+     }
+    }
+   },
+   "ae": {
+    "terms": {
+     "Headache": [
+      "Decreased appetite",
+      "Metabolism and nutrition disorders"
+     ],
+     "Hypersensitivity": [
+      "Rash",
+      "Skin and subcutaneous tissue disorders"
+     ],
+     "Pneumonia": [
+      "Pneumonitis",
+      "Respiratory, thoracic and mediastinal disorders"
+     ],
+     "Hypotension": [
+      "Neutropenia",
+      "Blood and lymphatic system disorders"
+     ],
+     "Cerebrovascular accident": [
+      "Pulmonary embolism",
+      "Respiratory, thoracic and mediastinal disorders"
+     ],
+     "Myocardial infarction": [
+      "Myocarditis",
+      "Cardiac disorders"
+     ]
+    },
+    "effects": [
+     {
+      "term": "Diarrhoea",
+      "drop": {
+       "pbo": 0.65
+      }
+     },
+     {
+      "term": "Hypersensitivity",
+      "drop": {
+       "pbo": 0.6
+      }
+     },
+     {
+      "term": "Pneumonia",
+      "drop": {
+       "pbo": 0.5
+      }
+     },
+     {
+      "term": "Hypotension",
+      "drop": {
+       "pbo": 0.35
+      }
+     }
+    ]
+   },
+   "meas": {
+    "ALT": {
+     "effect": {
+      "zeno": 0.4
+     }
+    }
+   },
+   "qs": {
+    "FKSI-FWB": {
+     "label": "Global health status (EORTC QLQ-C30)",
+     "effect": {
+      "zeno": 3
+     }
+    },
+    "FKSI-TSE": {
+     "label": "Lung cancer symptoms (QLQ-LC13)",
+     "effect": {
+      "zeno": -2
+     }
+    },
+    "BFIALL": {
+     "label": "Fatigue (BFI)",
+     "effect": {
+      "zeno": 0.5
+     }
+    }
+   },
+   "disposition": {
+    "endpoint": "OS",
+    "endpoint_reason": "DEATH",
+    "status": {
+     "COMPLETED": 0.15,
+     "ONGOING": 0.55,
+     "DISCONTINUED": 0.3
+    },
+    "reasons": {
+     "WITHDRAWAL BY SUBJECT": 40,
+     "ADVERSE EVENT": 20,
+     "PHYSICIAN DECISION": 20,
+     "LOST TO FOLLOW-UP": 15,
+     "PROTOCOL DEVIATION": 5
+    },
+    "arm_factor": {
+     "ADVERSE EVENT": {
+      "zeno": 1.8
+     }
+    }
+   },
+   "showcase": [
+    "Overall survival: about 35% lower risk of death on zenocitinib versus placebo.",
+    "Progression-free survival and tumour response: clearly better on zenocitinib.",
+    "Safety: more diarrhoea, rash, pneumonitis and liver-enzyme (ALT) increases on zenocitinib."
+   ]
+  },
+  "cardiology": {
+   "area": "Cardiology",
+   "disease": "Chronic heart failure with reduced ejection fraction",
+   "phase": "Phase 3",
+   "design": "Randomised 1:1:1, double-blind, placebo-controlled, event-driven",
+   "allocation": "1:1:1",
+   "title": "CARDIA-HF",
+   "study_id": "LUM-CV-302",
+   "id_prefix": "CV302",
+   "drug": "Cardiorenix",
+   "subtitle": "Cardiorenix, a once-daily oral cardiac myosin modulator, alone or with veltagliflozin, on top of standard therapy in chronic heart failure.",
+   "time_scale": 0.6,
+   "population": {
+    "age": {
+     "mean": 66,
+     "sd": 10,
+     "min": 35,
+     "max": 92
+    },
+    "age_cut": 65,
+    "female": 0.27
+   },
+   "patients": 373,
+   "default_arms": 3,
+   "extend": [
+    "Europe",
+    "North America",
+    "Latin America",
+    "Asia-Pacific",
+    "Middle East and Africa"
+   ],
+   "arms": [
+    {
+     "key": "low",
+     "label": "Cardiorenix 5 mg",
+     "short": "Cardiorenix 5 mg",
+     "ratio": 1,
+     "rank": 4,
+     "like": "cardio",
+     "strength": 0.6,
+     "color": "#64D2FF"
+    },
+    {
+     "key": "cardio",
+     "label": "Cardiorenix 10 mg",
+     "short": "Cardiorenix",
+     "ratio": 1,
+     "rank": 2
+    },
+    {
+     "key": "combo",
+     "label": "Cardiorenix 10 mg + veltagliflozin 10 mg",
+     "short": "Cardio + velta",
+     "ratio": 1,
+     "rank": 3
+    },
+    {
+     "key": "pbo",
+     "label": "Placebo",
+     "short": "Placebo",
+     "ratio": 1,
+     "rank": 1
+    }
+   ],
+   "reference": "pbo",
+   "focus": "cardio",
+   "countries": {
+    "USA": 11,
+    "DEU": 10,
+    "POL": 10,
+    "GBR": 9,
+    "ITA": 9,
+    "HUN": 9,
+    "CAN": 8,
+    "ARG": 8,
+    "JPN": 9,
+    "CHN": 8,
+    "IND": 9
+   },
+   "vars": {
+    "STRATA1": {
+     "label": "NYHA class at baseline",
+     "levels": [
+      "NYHA II",
+      "NYHA III",
+      "NYHA IV"
+     ]
+    },
+    "STRATA2": {
+     "label": "Type 2 diabetes",
+     "levels": [
+      "No diabetes",
+      "Type 2 diabetes"
+     ]
+    },
+    "BMRKR1": {
+     "label": "NT-proBNP (pg/mL)",
+     "scale": 180,
+     "shift": 0
+    },
+    "BMRKR2": {
+     "label": "Ejection fraction",
+     "levels": [
+      "LVEF ≤25%",
+      "LVEF 26–35%",
+      "LVEF 36–40%"
+     ]
+    }
+   },
+   "primary_endpoint": "PFS",
+   "tte": {
+    "PFS": {
+     "label": "CV death or heart-failure hospitalisation",
+     "name": "CV death or heart-failure hospitalisation",
+     "short": "CV death or HF hospitalisation",
+     "event": "cardiovascular death or heart-failure hospitalisation",
+     "alive": "Free of CV death or HF hospitalisation",
+     "died": "died of a cardiovascular cause or were hospitalised for heart failure",
+     "effect": {
+      "cardio": 1.7,
+      "combo": 2
+     },
+     "headline": "CV death or HF hospitalisation",
+     "rate": 0.4
+    },
+    "OS": {
+     "label": "All-cause death",
+     "name": "All-cause death",
+     "short": "All-cause death",
+     "event": "death",
+     "alive": "Still alive",
+     "died": "died",
+     "effect": {
+      "cardio": 1.08,
+      "combo": 1.22
+     },
+     "rate": 0.18
+    },
+    "EFS": {
+     "label": "First heart-failure hospitalisation",
+     "name": "First heart-failure hospitalisation",
+     "short": "HF hospitalisation",
+     "event": "heart-failure hospitalisation",
+     "alive": "Not hospitalised for heart failure",
+     "died": "were hospitalised for heart failure",
+     "effect": {
+      "cardio": 1.35,
+      "combo": 1.6
+     },
+     "headline": "HF hospitalisation",
+     "rate": 0.25
+    },
+    "CRSD": {
+     "label": "Urgent heart-failure visit",
+     "name": "Urgent heart-failure visit",
+     "short": "Urgent HF visit",
+     "event": "an urgent heart-failure visit",
+     "alive": "No urgent HF visit",
+     "died": "had an urgent heart-failure visit",
+     "effect": {
+      "cardio": 1.2,
+      "combo": 1.3
+     },
+     "rate": 0.18
+    }
+   },
+   "primary_response": "BESRSPI",
+   "rsp": {
+    "BESRSPI": {
+     "rate": 0.3,
+     "name": "Change in NYHA class at week 24",
+     "kicker": "Symptoms improved",
+     "title": "How symptoms changed",
+     "sub": "Change in heart-failure symptoms (NYHA class) from the start of treatment to week 24. Green means patients felt better.",
+     "responded": "improved by at least one NYHA class",
+     "journey": "Green dots are patients whose heart-failure symptoms improved by at least one NYHA class",
+     "labels": {
+      "CR": "Improved by 2 classes",
+      "PR": "Improved by 1 class",
+      "SD": "No change",
+      "PD": "Worsened",
+      "NE": "Not assessed"
+     },
+     "effect": {
+      "cardio": 0.25,
+      "combo": 0.35
+     }
+    },
+    "INVET": {
+     "rate": 0.28,
+     "name": "Change in NYHA class at week 8",
+     "labels": {
+      "CR": "Improved by 2 classes",
+      "PR": "Improved by 1 class",
+      "SD": "No change",
+      "PD": "Worsened",
+      "NE": "Not assessed"
+     },
+     "effect": {
+      "cardio": 0.2,
+      "combo": 0.3
+     }
+    }
+   },
+   "ae": {
+    "terms": {
+     "Headache": [
+      "Dizziness",
+      "Nervous system disorders"
+     ],
+     "Hypersensitivity": [
+      "Hyperkalaemia",
+      "Metabolism and nutrition disorders"
+     ],
+     "Pneumonia": [
+      "Acute kidney injury",
+      "Renal and urinary disorders"
+     ],
+     "Myocardial infarction": [
+      "Atrial fibrillation",
+      "Cardiac disorders"
+     ],
+     "Cerebrovascular accident": [
+      "Stroke",
+      "Nervous system disorders"
+     ],
+     "Hypertension": [
+      "Cardiac failure",
+      "Cardiac disorders"
+     ]
+    },
+    "effects": [
+     {
+      "term": "Hypotension",
+      "drop": {
+       "pbo": 0.6
+      }
+     },
+     {
+      "term": "Hypersensitivity",
+      "drop": {
+       "pbo": 0.6,
+       "cardio": 0.4
+      }
+     },
+     {
+      "term": "Hypertension",
+      "drop": {
+       "cardio": 0.35,
+       "combo": 0.45
+      }
+     }
+    ]
+   },
+   "meas": {
+    "CRP": {
+     "effect": {
+      "cardio": -0.25,
+      "combo": -0.3
+     }
+    },
+    "SYSBP": {
+     "effect": {
+      "cardio": -0.06,
+      "combo": -0.08
+     }
+    }
+   },
+   "qs": {
+    "FKSI-FWB": {
+     "label": "KCCQ overall summary score",
+     "effect": {
+      "cardio": 4,
+      "combo": 5.5
+     }
+    },
+    "FKSI-TSE": {
+     "label": "KCCQ physical limitation score",
+     "effect": {
+      "cardio": 3,
+      "combo": 4
+     }
+    },
+    "BFIALL": {
+     "label": "Fatigue (PROMIS)",
+     "effect": {
+      "cardio": -1,
+      "combo": -1.5
+     }
+    }
+   },
+   "disposition": {
+    "endpoint": "OS",
+    "endpoint_reason": "DEATH",
+    "status": {
+     "COMPLETED": 0.82,
+     "ONGOING": 0.03,
+     "DISCONTINUED": 0.15
+    },
+    "reasons": {
+     "WITHDRAWAL BY SUBJECT": 40,
+     "ADVERSE EVENT": 25,
+     "LOST TO FOLLOW-UP": 15,
+     "PHYSICIAN DECISION": 15,
+     "PROTOCOL DEVIATION": 5
+    },
+    "arm_factor": {
+     "ADVERSE EVENT": {
+      "cardio": 1.4,
+      "combo": 1.6
+     }
+    }
+   },
+   "showcase": [
+    "Primary endpoint (CV death or HF hospitalisation): about 30–40% lower risk on cardiorenix, most with veltagliflozin.",
+    "All-cause death: a smaller, less certain difference.",
+    "Safety: more hypotension and hyperkalaemia on the active arms, fewer heart-failure worsening events."
+   ]
+  },
+  "neurology": {
+   "area": "Neurology",
+   "disease": "Early Alzheimer’s disease",
+   "phase": "Phase 3",
+   "design": "Randomised 1:1:1, double-blind, placebo-controlled",
+   "allocation": "1:1:1",
+   "title": "NEUROVISTA-AD",
+   "study_id": "LUM-NEU-303",
+   "id_prefix": "NEU303",
+   "drug": "Memantrix",
+   "subtitle": "Memantrix, a monthly anti-amyloid antibody infusion, alone or with the anti-tau drug taurenib, in early Alzheimer’s disease.",
+   "time_scale": 0.5,
+   "population": {
+    "age": {
+     "mean": 72,
+     "sd": 7,
+     "min": 55,
+     "max": 90
+    },
+    "age_cut": 75,
+    "female": 0.56
+   },
+   "patients": 358,
+   "default_arms": 3,
+   "extend": [
+    "Europe",
+    "North America",
+    "Asia-Pacific",
+    "Latin America",
+    "Middle East and Africa"
+   ],
+   "arms": [
+    {
+     "key": "low",
+     "label": "Memantrix 5 mg/kg",
+     "short": "Memantrix 5 mg/kg",
+     "ratio": 1,
+     "rank": 4,
+     "like": "mema",
+     "strength": 0.55,
+     "color": "#64D2FF"
+    },
+    {
+     "key": "mema",
+     "label": "Memantrix 10 mg/kg",
+     "short": "Memantrix",
+     "ratio": 1,
+     "rank": 2
+    },
+    {
+     "key": "combo",
+     "label": "Memantrix 10 mg/kg + taurenib 50 mg",
+     "short": "Memantrix + taurenib",
+     "ratio": 1,
+     "rank": 3
+    },
+    {
+     "key": "pbo",
+     "label": "Placebo",
+     "short": "Placebo",
+     "ratio": 1,
+     "rank": 1
+    }
+   ],
+   "reference": "pbo",
+   "focus": "mema",
+   "countries": {
+    "USA": 16,
+    "CAN": 11,
+    "GBR": 12,
+    "DEU": 12,
+    "FRA": 11,
+    "ESP": 12,
+    "JPN": 14,
+    "AUS": 12
+   },
+   "vars": {
+    "STRATA1": {
+     "label": "Clinical stage",
+     "levels": [
+      "MCI due to Alzheimer’s disease",
+      "Mild Alzheimer’s dementia",
+      "Moderate Alzheimer’s dementia"
+     ]
+    },
+    "STRATA2": {
+     "label": "APOE ε4 carrier",
+     "levels": [
+      "Non-carrier",
+      "Carrier"
+     ]
+    },
+    "BMRKR1": {
+     "label": "Amyloid PET (Centiloids)",
+     "scale": 6,
+     "shift": 0
+    },
+    "BMRKR2": {
+     "label": "Plasma p-tau217",
+     "levels": [
+      "Low",
+      "Intermediate",
+      "High"
+     ]
+    }
+   },
+   "primary_endpoint": "PFS",
+   "tte": {
+    "PFS": {
+     "label": "Time to clinical progression",
+     "name": "Time to clinical progression",
+     "short": "Clinical progression",
+     "event": "clinical progression",
+     "alive": "Free of clinical progression",
+     "died": "progressed to the next clinical stage",
+     "effect": {
+      "mema": 1.55,
+      "combo": 0.55
+     },
+     "rate": 0.5
+    },
+    "OS": {
+     "label": "All-cause death",
+     "name": "All-cause death",
+     "short": "All-cause death",
+     "event": "death",
+     "alive": "Still alive",
+     "died": "died",
+     "effect": {
+      "mema": 1,
+      "combo": 0.9
+     },
+     "rate": 0.08
+    },
+    "EFS": {
+     "label": "Time to institutional care",
+     "name": "Time to institutional care",
+     "short": "Institutional care",
+     "event": "moving to institutional care",
+     "alive": "Still living at home",
+     "died": "moved to institutional care",
+     "effect": {
+      "mema": 1.15,
+      "combo": 0.9
+     },
+     "rate": 0.15
+    },
+    "CRSD": {
+     "label": "Loss of independence in daily activities",
+     "name": "Loss of independence in daily activities",
+     "short": "Loss of independence",
+     "event": "loss of independence in daily activities",
+     "alive": "Still independent",
+     "died": "lost independence",
+     "effect": {
+      "mema": 1.2,
+      "combo": 1
+     },
+     "headline": "loss of independence",
+     "rate": 0.3
+    }
+   },
+   "primary_response": "BESRSPI",
+   "rsp": {
+    "BESRSPI": {
+     "rate": 0.45,
+     "name": "Cognitive change at 18 months (CDR-SB)",
+     "kicker": "Stable or improved cognition",
+     "title": "How memory and thinking changed",
+     "sub": "Change in cognition and daily function (CDR-SB) after 18 months. Green means patients stayed stable or improved.",
+     "responded": "stayed stable or improved",
+     "journey": "Green dots are patients whose memory and thinking stayed stable or improved",
+     "labels": {
+      "CR": "Improved",
+      "PR": "Stable",
+      "SD": "Mild decline",
+      "PD": "Marked decline",
+      "NE": "Not assessed"
+     },
+     "effect": {
+      "mema": 0.3,
+      "combo": -0.4
+     }
+    },
+    "INVET": {
+     "rate": 0.55,
+     "name": "Cognitive change at 6 months (CDR-SB)",
+     "labels": {
+      "CR": "Improved",
+      "PR": "Stable",
+      "SD": "Mild decline",
+      "PD": "Marked decline",
+      "NE": "Not assessed"
+     },
+     "effect": {
+      "mema": 0.2,
+      "combo": -0.3
+     }
+    }
+   },
+   "ae": {
+    "terms": {
+     "Hypersensitivity": [
+      "Infusion-related reaction",
+      "Injury, poisoning and procedural complications"
+     ],
+     "Cerebrovascular accident": [
+      "ARIA-E (brain swelling)",
+      "Nervous system disorders"
+     ],
+     "Myocardial infarction": [
+      "ARIA-H (microbleeds)",
+      "Nervous system disorders"
+     ],
+     "Pneumonia": [
+      "Fall",
+      "Injury, poisoning and procedural complications"
+     ],
+     "Hypertension": [
+      "Confusional state",
+      "Psychiatric disorders"
+     ],
+     "Hypotension": [
+      "Dizziness",
+      "Nervous system disorders"
+     ]
+    },
+    "effects": [
+     {
+      "term": "Cerebrovascular accident",
+      "drop": {
+       "pbo": 0.75
+      }
+     },
+     {
+      "term": "Myocardial infarction",
+      "drop": {
+       "pbo": 0.6
+      }
+     },
+     {
+      "term": "Hypersensitivity",
+      "drop": {
+       "pbo": 0.7
+      }
+     },
+     {
+      "term": "Hypertension",
+      "drop": {
+       "mema": 0.3
+      }
+     }
+    ]
+   },
+   "meas": {},
+   "qs": {
+    "FKSI-FWB": {
+     "label": "Quality of life (QoL-AD)",
+     "effect": {
+      "mema": 1.5,
+      "combo": -1
+     }
+    },
+    "FKSI-TSE": {
+     "label": "Caregiver burden (Zarit)",
+     "effect": {
+      "mema": -1.5,
+      "combo": 1
+     }
+    },
+    "BFIALL": {
+     "label": "Daily activities (ADCS-ADL)",
+     "effect": {
+      "mema": 2,
+      "combo": -1
+     }
+    }
+   },
+   "disposition": {
+    "endpoint": "OS",
+    "endpoint_reason": "DEATH",
+    "status": {
+     "COMPLETED": 0.74,
+     "ONGOING": 0.04,
+     "DISCONTINUED": 0.22
+    },
+    "reasons": {
+     "WITHDRAWAL BY SUBJECT": 35,
+     "ADVERSE EVENT": 25,
+     "PHYSICIAN DECISION": 15,
+     "PROTOCOL DEVIATION": 15,
+     "LOST TO FOLLOW-UP": 10
+    },
+    "arm_factor": {
+     "ADVERSE EVENT": {
+      "mema": 1.8,
+      "combo": 2.2
+     }
+    }
+   },
+   "showcase": [
+    "Memantrix alone slows clinical progression (about 35% lower risk).",
+    "Adding taurenib is worse than placebo: faster progression and more cognitive decline (a negative example).",
+    "Safety: amyloid-related imaging abnormalities (ARIA-E, ARIA-H) and infusion reactions are more frequent on memantrix."
+   ]
+  },
+  "immunology": {
+   "area": "Immunology",
+   "disease": "Moderate-to-severe rheumatoid arthritis",
+   "phase": "Phase 3",
+   "design": "Randomised 1:1:1:1, double-blind, placebo-controlled, dose-ranging",
+   "allocation": "1:1:1:1",
+   "title": "RESOLVE-RA",
+   "study_id": "LUM-IMM-304",
+   "id_prefix": "IMM304",
+   "drug": "Immunaxib",
+   "subtitle": "Immunaxib, an oral selective TYK2 inhibitor, at three doses in rheumatoid arthritis not controlled by methotrexate.",
+   "time_scale": 0.25,
+   "population": {
+    "age": {
+     "mean": 55,
+     "sd": 11,
+     "min": 22,
+     "max": 84
+    },
+    "age_cut": 65,
+    "female": 0.78
+   },
+   "patients": 391,
+   "default_arms": 4,
+   "extend": [
+    "Europe",
+    "Latin America",
+    "North America",
+    "Asia-Pacific",
+    "Middle East and Africa"
+   ],
+   "arms": [
+    {
+     "key": "i7",
+     "label": "Immunaxib 7.5 mg",
+     "short": "Immunaxib 7.5 mg",
+     "ratio": 1,
+     "rank": 4,
+     "color": "#64D2FF"
+    },
+    {
+     "key": "i15",
+     "label": "Immunaxib 15 mg",
+     "short": "Immunaxib 15 mg",
+     "ratio": 1,
+     "rank": 2,
+     "color": "#0A84FF"
+    },
+    {
+     "key": "i30",
+     "label": "Immunaxib 30 mg",
+     "short": "Immunaxib 30 mg",
+     "ratio": 1,
+     "rank": 3,
+     "color": "#5E5CE6"
+    },
+    {
+     "key": "pbo",
+     "label": "Placebo",
+     "short": "Placebo",
+     "ratio": 1,
+     "rank": 1
+    }
+   ],
+   "reference": "pbo",
+   "focus": "i15",
+   "countries": {
+    "USA": 11,
+    "MEX": 10,
+    "BRA": 10,
+    "ARG": 9,
+    "POL": 11,
+    "DEU": 9,
+    "ESP": 9,
+    "GBR": 9,
+    "JPN": 11,
+    "KOR": 11
+   },
+   "vars": {
+    "STRATA1": {
+     "label": "Prior biologic therapy",
+     "levels": [
+      "Biologic-naive",
+      "1 prior biologic",
+      "2 or more prior biologics"
+     ]
+    },
+    "STRATA2": {
+     "label": "Background methotrexate",
+     "levels": [
+      "With methotrexate",
+      "Without methotrexate"
+     ]
+    },
+    "BMRKR1": {
+     "label": "CRP at baseline (mg/L)",
+     "scale": 1.5,
+     "shift": 0
+    },
+    "BMRKR2": {
+     "label": "Anti-CCP antibodies",
+     "levels": [
+      "Negative",
+      "Low positive",
+      "High positive"
+     ]
+    }
+   },
+   "primary_endpoint": "PFS",
+   "tte": {
+    "PFS": {
+     "label": "Time to disease flare",
+     "name": "Time to disease flare",
+     "short": "Time to flare",
+     "event": "a disease flare",
+     "alive": "Flare-free",
+     "died": "had a flare",
+     "effect": {
+      "i7": 1.4,
+      "i15": 2,
+      "i30": 2.5
+     },
+     "rate": 0.5
+    },
+    "OS": {
+     "label": "Time to treatment discontinuation",
+     "name": "Time to treatment discontinuation",
+     "short": "Staying on treatment",
+     "event": "stopping treatment",
+     "alive": "Still on treatment",
+     "died": "stopped treatment",
+     "effect": {
+      "i7": 1.1,
+      "i15": 1.3,
+      "i30": 1.15
+     },
+     "rate": 0.2
+    },
+    "EFS": {
+     "label": "Time to rescue therapy",
+     "name": "Time to rescue therapy",
+     "short": "Rescue therapy",
+     "event": "needing rescue therapy",
+     "alive": "No rescue therapy needed",
+     "died": "needed rescue therapy",
+     "effect": {
+      "i7": 1.3,
+      "i15": 1.6,
+      "i30": 1.9
+     },
+     "rate": 0.3
+    },
+    "CRSD": {
+     "label": "Duration of low disease activity",
+     "name": "Duration of low disease activity",
+     "short": "Low disease activity",
+     "event": "loss of low disease activity",
+     "alive": "Still in low disease activity",
+     "died": "lost low disease activity",
+     "effect": {
+      "i7": 1.2,
+      "i15": 1.4,
+      "i30": 1.6
+     },
+     "rate": 0.35
+    }
+   },
+   "primary_response": "BESRSPI",
+   "rsp": {
+    "BESRSPI": {
+     "rate": 0.3,
+     "name": "ACR response at week 12",
+     "kicker": "ACR20 response",
+     "title": "How joints responded",
+     "sub": "Improvement in swollen and tender joints and other measures (ACR criteria) at week 12. Green means at least 20% improvement (ACR20).",
+     "responded": "reached at least ACR20",
+     "journey": "Green dots are patients whose arthritis improved by at least 20% (ACR20)",
+     "labels": {
+      "CR": "ACR70",
+      "PR": "ACR20 to ACR50",
+      "SD": "Below ACR20",
+      "PD": "Worsened",
+      "NE": "Not evaluable"
+     },
+     "effect": {
+      "i7": 0.25,
+      "i15": 0.4,
+      "i30": 0.5
+     }
+    },
+    "INVET": {
+     "rate": 0.32,
+     "name": "ACR response at week 24",
+     "labels": {
+      "CR": "ACR70",
+      "PR": "ACR20 to ACR50",
+      "SD": "Below ACR20",
+      "PD": "Worsened",
+      "NE": "Not evaluable"
+     },
+     "effect": {
+      "i7": 0.2,
+      "i15": 0.35,
+      "i30": 0.45
+     }
+    }
+   },
+   "ae": {
+    "terms": {
+     "Pneumonia": [
+      "Upper respiratory tract infection",
+      "Infections and infestations"
+     ],
+     "Hypersensitivity": [
+      "Herpes zoster",
+      "Infections and infestations"
+     ],
+     "Fatigue": [
+      "Acne",
+      "Skin and subcutaneous tissue disorders"
+     ],
+     "Hypotension": [
+      "Blood creatine phosphokinase increased",
+      "Investigations"
+     ],
+     "Cerebrovascular accident": [
+      "Venous thromboembolism",
+      "Vascular disorders"
+     ]
+    },
+    "effects": [
+     {
+      "term": "Pneumonia",
+      "drop": {
+       "pbo": 0.5,
+       "i7": 0.3
+      }
+     },
+     {
+      "term": "Hypersensitivity",
+      "drop": {
+       "pbo": 0.7,
+       "i7": 0.5,
+       "i15": 0.3
+      }
+     },
+     {
+      "term": "Fatigue",
+      "drop": {
+       "pbo": 0.6,
+       "i7": 0.4
+      }
+     },
+     {
+      "term": "Hypotension",
+      "drop": {
+       "pbo": 0.5,
+       "i7": 0.3
+      }
+     }
+    ]
+   },
+   "meas": {
+    "CRP": {
+     "effect": {
+      "i7": -0.25,
+      "i15": -0.4,
+      "i30": -0.5
+     }
+    },
+    "ALT": {
+     "effect": {
+      "i30": 0.15
+     }
+    }
+   },
+   "qs": {
+    "FKSI-FWB": {
+     "label": "Physical function score",
+     "effect": {
+      "i7": 2,
+      "i15": 3,
+      "i30": 4
+     }
+    },
+    "FKSI-TSE": {
+     "label": "Pain (patient assessment)",
+     "effect": {
+      "i7": -1.5,
+      "i15": -2,
+      "i30": -2.5
+     }
+    },
+    "BFIALL": {
+     "label": "Fatigue (FACIT-F)",
+     "effect": {
+      "i7": 1,
+      "i15": 2,
+      "i30": 2.5
+     }
+    }
+   },
+   "disposition": {
+    "endpoint": "OS",
+    "status": {
+     "COMPLETED": 0.96,
+     "ONGOING": 0.04,
+     "DISCONTINUED": 0
+    },
+    "reasons": {
+     "ADVERSE EVENT": 35,
+     "LACK OF EFFICACY": 30,
+     "WITHDRAWAL BY SUBJECT": 25,
+     "LOST TO FOLLOW-UP": 10
+    },
+    "arm_factor": {
+     "LACK OF EFFICACY": {
+      "pbo": 3,
+      "i7": 1.5
+     },
+     "ADVERSE EVENT": {
+      "i30": 1.8
+     }
+    }
+   },
+   "showcase": [
+    "ACR20 response and time to flare: clearly better on immunaxib, with a dose response (7.5 < 15 < 30 mg).",
+    "Treatment persistence: best on 15 mg; 30 mg is more often stopped.",
+    "Safety: more upper respiratory infections, herpes zoster, acne and CK increases on immunaxib, rising with dose; CRP falls."
+   ]
+  },
+  "infectious_disease": {
+   "area": "Infectious disease",
+   "disease": "Chronic hepatitis B",
+   "phase": "Phase 2b",
+   "design": "Randomised 2:2:1, double-blind, placebo-controlled",
+   "allocation": "2:2:1",
+   "title": "CURE-B",
+   "study_id": "LUM-ID-305",
+   "id_prefix": "ID305",
+   "drug": "Virabexin",
+   "subtitle": "Virabexin, an RNA-interference therapy given every 4 weeks, alone or with pegatrion, aiming for a functional cure of chronic hepatitis B.",
+   "time_scale": 0.5,
+   "population": {
+    "age": {
+     "mean": 45,
+     "sd": 11,
+     "min": 18,
+     "max": 75
+    },
+    "age_cut": 50,
+    "female": 0.36
+   },
+   "patients": 238,
+   "default_arms": 3,
+   "extend": [
+    "Asia-Pacific",
+    "Middle East and Africa",
+    "Europe",
+    "North America",
+    "Latin America"
+   ],
+   "arms": [
+    {
+     "key": "vira",
+     "label": "Virabexin + nucleos(t)ide analogue",
+     "short": "Virabexin",
+     "ratio": 2,
+     "rank": 2
+    },
+    {
+     "key": "short",
+     "label": "Virabexin 24 weeks + nucleos(t)ide analogue",
+     "short": "Virabexin 24 wk",
+     "ratio": 2,
+     "rank": 4,
+     "like": "vira",
+     "strength": 0.65,
+     "color": "#64D2FF"
+    },
+    {
+     "key": "combo",
+     "label": "Virabexin + pegatrion + nucleos(t)ide analogue",
+     "short": "Virabexin + pegatrion",
+     "ratio": 2,
+     "rank": 3
+    },
+    {
+     "key": "pbo",
+     "label": "Placebo + nucleos(t)ide analogue",
+     "short": "Placebo",
+     "ratio": 1,
+     "rank": 1
+    }
+   ],
+   "reference": "pbo",
+   "focus": "vira",
+   "countries": {
+    "CHN": 18,
+    "KOR": 14,
+    "TWN": 13,
+    "VNM": 13,
+    "THA": 13,
+    "NGA": 14,
+    "USA": 15
+   },
+   "vars": {
+    "STRATA1": {
+     "label": "Baseline HBsAg",
+     "levels": [
+      "HBsAg <1,000 IU/mL",
+      "HBsAg 1,000–10,000 IU/mL",
+      "HBsAg >10,000 IU/mL"
+     ]
+    },
+    "STRATA2": {
+     "label": "HBeAg status",
+     "levels": [
+      "HBeAg negative",
+      "HBeAg positive"
+     ]
+    },
+    "BMRKR1": {
+     "label": "HBV DNA (log10 IU/mL)",
+     "scale": 0.4,
+     "shift": 0
+    },
+    "BMRKR2": {
+     "label": "Liver fibrosis (FibroScan)",
+     "levels": [
+      "F0–F1",
+      "F2",
+      "F3"
+     ]
+    }
+   },
+   "primary_endpoint": "PFS",
+   "tte": {
+    "PFS": {
+     "label": "Time to virological relapse",
+     "name": "Time to virological relapse",
+     "short": "Relapse",
+     "event": "virological relapse",
+     "alive": "Relapse-free",
+     "died": "relapsed",
+     "effect": {
+      "vira": 2.2,
+      "combo": 2.6
+     },
+     "rate": 0.5
+    },
+    "OS": {
+     "label": "Liver-related event or death",
+     "name": "Liver-related event or death",
+     "short": "Liver event or death",
+     "event": "a liver-related event or death",
+     "alive": "Free of liver events",
+     "died": "had a liver-related event or died",
+     "effect": {
+      "vira": 1.15,
+      "combo": 1.25
+     },
+     "headline": "a liver event or death",
+     "rate": 0.08
+    },
+    "EFS": {
+     "label": "Time to hepatic flare",
+     "name": "Time to hepatic flare",
+     "short": "Hepatic flare",
+     "event": "a hepatic flare",
+     "alive": "Flare-free",
+     "died": "had a hepatic flare",
+     "effect": {
+      "vira": 1.1,
+      "combo": 0.45
+     },
+     "rate": 0.2
+    },
+    "CRSD": {
+     "label": "Durability of HBsAg loss",
+     "name": "Durability of HBsAg loss",
+     "short": "Cure durability",
+     "event": "HBsAg seroreversion",
+     "alive": "Still cured",
+     "died": "lost the response",
+     "effect": {
+      "vira": 1.3,
+      "combo": 1.5
+     },
+     "rate": 0.25
+    }
+   },
+   "primary_response": "BESRSPI",
+   "rsp": {
+    "BESRSPI": {
+     "rate": 0.12,
+     "name": "HBsAg response 24 weeks off treatment",
+     "kicker": "HBsAg response",
+     "title": "How the virus responded",
+     "sub": "Change in hepatitis B surface antigen (HBsAg) 24 weeks after stopping treatment. HBsAg loss is a functional cure.",
+     "responded": "lost HBsAg or had a decline of at least 1 log",
+     "journey": "Green dots are patients who lost HBsAg (functional cure) or had a large decline",
+     "labels": {
+      "CR": "HBsAg loss (functional cure)",
+      "PR": "HBsAg decline ≥1 log",
+      "SD": "HBsAg decline <1 log",
+      "PD": "HBsAg increase",
+      "NE": "Not evaluable"
+     },
+     "effect": {
+      "vira": 0.4,
+      "combo": 0.55
+     }
+    },
+    "INVET": {
+     "rate": 0.15,
+     "name": "HBsAg response at the end of treatment",
+     "labels": {
+      "CR": "HBsAg loss (functional cure)",
+      "PR": "HBsAg decline ≥1 log",
+      "SD": "HBsAg decline <1 log",
+      "PD": "HBsAg increase",
+      "NE": "Not evaluable"
+     },
+     "effect": {
+      "vira": 0.35,
+      "combo": 0.5
+     }
+    }
+   },
+   "ae": {
+    "terms": {
+     "Hypersensitivity": [
+      "Injection site reaction",
+      "General disorders and administration site conditions"
+     ],
+     "Pneumonia": [
+      "Influenza-like illness",
+      "General disorders and administration site conditions"
+     ],
+     "Cerebrovascular accident": [
+      "Alanine aminotransferase increased",
+      "Investigations"
+     ],
+     "Myocardial infarction": [
+      "Pyrexia",
+      "General disorders and administration site conditions"
+     ],
+     "Hypertension": [
+      "Neutropenia",
+      "Blood and lymphatic system disorders"
+     ],
+     "Hypotension": [
+      "Thrombocytopenia",
+      "Blood and lymphatic system disorders"
+     ]
+    },
+    "effects": [
+     {
+      "term": "Hypersensitivity",
+      "drop": {
+       "pbo": 0.75
+      }
+     },
+     {
+      "term": "Pneumonia",
+      "drop": {
+       "pbo": 0.7,
+       "vira": 0.6
+      }
+     },
+     {
+      "term": "Hypertension",
+      "drop": {
+       "pbo": 0.6,
+       "vira": 0.5
+      }
+     },
+     {
+      "term": "Fatigue",
+      "drop": {
+       "pbo": 0.3,
+       "vira": 0.3
+      }
+     }
+    ]
+   },
+   "meas": {
+    "ALT": {
+     "effect": {
+      "vira": -0.15,
+      "combo": 0.35
+     }
+    },
+    "CRP": {
+     "effect": {
+      "combo": 0.2
+     }
+    }
+   },
+   "qs": {
+    "FKSI-FWB": {
+     "label": "Liver disease quality of life (CLDQ)",
+     "effect": {
+      "vira": 1.5,
+      "combo": -1
+     }
+    },
+    "FKSI-TSE": {
+     "label": "Treatment side-effect burden",
+     "effect": {
+      "vira": 0.5,
+      "combo": 2.5
+     }
+    },
+    "BFIALL": {
+     "label": "Fatigue (BFI)",
+     "effect": {
+      "vira": 0,
+      "combo": 2
+     }
+    }
+   },
+   "disposition": {
+    "status": {
+     "COMPLETED": 0.8,
+     "ONGOING": 0.08,
+     "DISCONTINUED": 0.12
+    },
+    "reasons": {
+     "WITHDRAWAL BY SUBJECT": 40,
+     "ADVERSE EVENT": 25,
+     "LOST TO FOLLOW-UP": 20,
+     "PHYSICIAN DECISION": 10,
+     "PROTOCOL DEVIATION": 5
+    },
+    "arm_factor": {
+     "ADVERSE EVENT": {
+      "combo": 2.5
+     }
+    }
+   },
+   "showcase": [
+    "HBsAg response and relapse: clearly better on virabexin, best with pegatrion.",
+    "Hepatic flares: more frequent with pegatrion (a harm signal), with ALT increases.",
+    "Safety: injection site reactions on virabexin; influenza-like illness and neutropenia with pegatrion."
+   ]
+  },
+  "metabolic": {
+   "area": "Metabolism",
+   "disease": "Obesity with type 2 diabetes",
+   "phase": "Phase 3",
+   "design": "Randomised 1:1:1, double-blind, placebo-controlled, dose-ranging",
+   "allocation": "1:1:1",
+   "title": "BALANCE-T2D",
+   "study_id": "LUM-MET-306",
+   "id_prefix": "MET306",
+   "drug": "Glucadrin",
+   "subtitle": "Glucadrin, a once-weekly GLP-1/GIP receptor agonist, at two doses in adults with obesity and type 2 diabetes.",
+   "time_scale": 0.6,
+   "population": {
+    "age": {
+     "mean": 57,
+     "sd": 10,
+     "min": 25,
+     "max": 85
+    },
+    "age_cut": 65,
+    "female": 0.52
+   },
+   "patients": 379,
+   "default_arms": 3,
+   "extend": [
+    "North America",
+    "Europe",
+    "Latin America",
+    "Asia-Pacific",
+    "Middle East and Africa"
+   ],
+   "arms": [
+    {
+     "key": "g5",
+     "label": "Glucadrin 5 mg",
+     "short": "Glucadrin 5 mg",
+     "ratio": 1,
+     "rank": 3,
+     "color": "#64D2FF"
+    },
+    {
+     "key": "g10",
+     "label": "Glucadrin 10 mg",
+     "short": "Glucadrin 10 mg",
+     "ratio": 1,
+     "rank": 4,
+     "like": "g15",
+     "strength": 0.8,
+     "color": "#0A84FF"
+    },
+    {
+     "key": "g15",
+     "label": "Glucadrin 15 mg",
+     "short": "Glucadrin 15 mg",
+     "ratio": 1,
+     "rank": 2,
+     "color": "#5E5CE6"
+    },
+    {
+     "key": "pbo",
+     "label": "Placebo",
+     "short": "Placebo",
+     "ratio": 1,
+     "rank": 1
+    }
+   ],
+   "reference": "pbo",
+   "focus": "g15",
+   "countries": {
+    "USA": 13,
+    "MEX": 11,
+    "BRA": 11,
+    "GBR": 11,
+    "DEU": 10,
+    "IND": 12,
+    "JPN": 11,
+    "SAU": 11,
+    "ZAF": 10
+   },
+   "vars": {
+    "STRATA1": {
+     "label": "HbA1c at baseline",
+     "levels": [
+      "HbA1c <8%",
+      "HbA1c 8–9%",
+      "HbA1c >9%"
+     ]
+    },
+    "STRATA2": {
+     "label": "Body-mass index",
+     "levels": [
+      "BMI <35",
+      "BMI ≥35"
+     ]
+    },
+    "BMRKR1": {
+     "label": "Body-mass index (kg/m²)",
+     "scale": 0.7,
+     "shift": 27
+    },
+    "BMRKR2": {
+     "label": "Insulin use",
+     "levels": [
+      "No insulin",
+      "Basal insulin",
+      "Basal-bolus insulin"
+     ]
+    }
+   },
+   "primary_endpoint": "EFS",
+   "tte": {
+    "PFS": {
+     "label": "Major adverse cardiovascular event (MACE)",
+     "name": "Major adverse cardiovascular event (MACE)",
+     "short": "MACE",
+     "event": "a major adverse cardiovascular event",
+     "alive": "MACE-free",
+     "died": "had a MACE",
+     "effect": {
+      "g5": 1.4,
+      "g15": 1.6
+     },
+     "headline": "MACE",
+     "rate": 0.1
+    },
+    "OS": {
+     "label": "All-cause death",
+     "name": "All-cause death",
+     "short": "All-cause death",
+     "event": "death",
+     "alive": "Still alive",
+     "died": "died",
+     "effect": {
+      "g5": 1.05,
+      "g15": 1.1
+     },
+     "rate": 0.05
+    },
+    "EFS": {
+     "label": "Time to rescue medication",
+     "name": "Time to rescue medication",
+     "short": "Rescue medication",
+     "event": "needing rescue medication",
+     "alive": "No rescue medication",
+     "died": "needed rescue medication",
+     "effect": {
+      "g5": 2,
+      "g15": 2.6
+     },
+     "rate": 0.4
+    },
+    "CRSD": {
+     "label": "Kidney disease progression",
+     "name": "Kidney disease progression",
+     "short": "Kidney progression",
+     "event": "kidney disease progression",
+     "alive": "Kidney function stable",
+     "died": "had kidney disease progression",
+     "effect": {
+      "g5": 1.25,
+      "g15": 1.4
+     },
+     "rate": 0.15
+    }
+   },
+   "primary_response": "BESRSPI",
+   "rsp": {
+    "BESRSPI": {
+     "rate": 0.25,
+     "name": "Body-weight change at week 72",
+     "kicker": "At least 5% weight loss",
+     "title": "How body weight changed",
+     "sub": "Weight change from the start of treatment to week 72. Green means patients lost at least 5% of their body weight.",
+     "responded": "lost at least 5% of their body weight",
+     "journey": "Green dots are patients who lost at least 5% of their body weight",
+     "labels": {
+      "CR": "Lost ≥15%",
+      "PR": "Lost 5–15%",
+      "SD": "Lost <5%",
+      "PD": "Gained weight",
+      "NE": "Not evaluable"
+     },
+     "effect": {
+      "g5": 0.45,
+      "g15": 0.6
+     }
+    },
+    "INVET": {
+     "rate": 0.2,
+     "name": "Body-weight change at week 24",
+     "labels": {
+      "CR": "Lost ≥15%",
+      "PR": "Lost 5–15%",
+      "SD": "Lost <5%",
+      "PD": "Gained weight",
+      "NE": "Not evaluable"
+     },
+     "effect": {
+      "g5": 0.35,
+      "g15": 0.5
+     }
+    }
+   },
+   "ae": {
+    "terms": {
+     "Hypersensitivity": [
+      "Vomiting",
+      "Gastrointestinal disorders"
+     ],
+     "Pneumonia": [
+      "Constipation",
+      "Gastrointestinal disorders"
+     ],
+     "Headache": [
+      "Decreased appetite",
+      "Metabolism and nutrition disorders"
+     ],
+     "Hypertension": [
+      "Hypoglycaemia",
+      "Metabolism and nutrition disorders"
+     ],
+     "Hypotension": [
+      "Injection site reaction",
+      "General disorders and administration site conditions"
+     ],
+     "Cerebrovascular accident": [
+      "Cholelithiasis",
+      "Hepatobiliary disorders"
+     ],
+     "Myocardial infarction": [
+      "Acute pancreatitis",
+      "Gastrointestinal disorders"
+     ]
+    },
+    "effects": [
+     {
+      "term": "Nausea",
+      "drop": {
+       "pbo": 0.7,
+       "g5": 0.35
+      }
+     },
+     {
+      "term": "Diarrhoea",
+      "drop": {
+       "pbo": 0.6,
+       "g5": 0.3
+      }
+     },
+     {
+      "term": "Hypersensitivity",
+      "drop": {
+       "pbo": 0.7,
+       "g5": 0.4
+      }
+     },
+     {
+      "term": "Pneumonia",
+      "drop": {
+       "pbo": 0.5
+      }
+     },
+     {
+      "term": "Headache",
+      "drop": {
+       "pbo": 0.6
+      }
+     },
+     {
+      "term": "Hypertension",
+      "drop": {
+       "pbo": 0.25
+      }
+     }
+    ]
+   },
+   "meas": {
+    "WEIGHT": {
+     "effect": {
+      "g5": -0.09,
+      "g15": -0.15
+     }
+    },
+    "SYSBP": {
+     "effect": {
+      "g5": -0.04,
+      "g15": -0.06
+     }
+    },
+    "ALT": {
+     "effect": {
+      "g5": -0.1,
+      "g15": -0.18
+     }
+    }
+   },
+   "qs": {
+    "FKSI-FWB": {
+     "label": "Weight-related quality of life (IWQOL-Lite)",
+     "effect": {
+      "g5": 4,
+      "g15": 6
+     }
+    },
+    "FKSI-TSE": {
+     "label": "Treatment satisfaction (DTSQ)",
+     "effect": {
+      "g5": 2,
+      "g15": 3
+     }
+    },
+    "BFIALL": {
+     "label": "Physical function (SF-36)",
+     "effect": {
+      "g5": 2,
+      "g15": 3
+     }
+    }
+   },
+   "disposition": {
+    "endpoint": "OS",
+    "endpoint_reason": "DEATH",
+    "status": {
+     "COMPLETED": 0.85,
+     "ONGOING": 0.02,
+     "DISCONTINUED": 0.13
+    },
+    "reasons": {
+     "ADVERSE EVENT": 35,
+     "WITHDRAWAL BY SUBJECT": 35,
+     "LOST TO FOLLOW-UP": 20,
+     "PHYSICIAN DECISION": 10
+    },
+    "arm_factor": {
+     "ADVERSE EVENT": {
+      "g5": 1.6,
+      "g15": 2.4
+     }
+    }
+   },
+   "showcase": [
+    "Weight loss: most patients lose at least 5% on glucadrin, with a clear dose response; body weight falls over time.",
+    "Need for rescue medication: much lower. MACE: fewer events on glucadrin, but too few events overall to be conclusive.",
+    "Safety: nausea, vomiting and diarrhoea are much more frequent on glucadrin, especially at 15 mg."
+   ]
+  }
+ }
+}

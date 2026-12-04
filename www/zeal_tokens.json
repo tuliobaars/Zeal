@@ -1,0 +1,814 @@
+{
+ "seeds": {
+  "mint": "#91E0B7",
+  "teal": "#39909B",
+  "violet": "#84579B",
+  "crimson": "#9B3A43"
+ },
+ "palette": {
+  "mint": {
+   "50": "#E3FFEF",
+   "100": "#C3FFDE",
+   "200": "#A7F3CB",
+   "300": "#91E0B7",
+   "400": "#7DC7A1",
+   "500": "#65A987",
+   "600": "#4E8C6D",
+   "700": "#387155",
+   "800": "#22563E",
+   "900": "#0B3D28",
+   "950": "#002113"
+  },
+  "teal": {
+   "50": "#E6FCFF",
+   "100": "#CBF8FE",
+   "200": "#B1ECF4",
+   "300": "#9BDAE3",
+   "400": "#7CC2CB",
+   "500": "#59A6B0",
+   "600": "#39909B",
+   "700": "#1F6F79",
+   "800": "#05555D",
+   "900": "#033A40",
+   "950": "#001F23"
+  },
+  "violet": {
+   "50": "#FBF4FF",
+   "100": "#F7E8FF",
+   "200": "#EFD4FE",
+   "300": "#E0C0F2",
+   "400": "#C8A4DB",
+   "500": "#AE86C3",
+   "600": "#9469AA",
+   "700": "#84579B",
+   "800": "#5D3870",
+   "900": "#432352",
+   "950": "#270C33"
+  },
+  "crimson": {
+   "50": "#FFF4F4",
+   "100": "#FFE8E8",
+   "200": "#FED4D4",
+   "300": "#FDB9BA",
+   "400": "#E89D9F",
+   "500": "#D07D80",
+   "600": "#B85E63",
+   "700": "#9B3A43",
+   "800": "#7E2831",
+   "900": "#5D121D",
+   "950": "#3A000A"
+  },
+  "neutral": {
+   "50": "#F4FDF7",
+   "100": "#E8F1EC",
+   "200": "#D9E2DD",
+   "300": "#C7D0CB",
+   "400": "#AEB7B2",
+   "500": "#929B96",
+   "600": "#77807B",
+   "700": "#5E6561",
+   "800": "#434D47",
+   "900": "#2C3530",
+   "950": "#141D18"
+  }
+ },
+ "tokens": {
+  "light": {
+   "bg": "#E8F1EC",
+   "panel": "#FFFFFF",
+   "panel-2": "#F4FDF7",
+   "panel-3": "#E8F1EC",
+   "line": "#D9E2DD",
+   "line-2": "#C7D0CB",
+   "ink": "#141D18",
+   "ink-2": "#434D47",
+   "ink-3": "#5E6561",
+   "ink-4": "#929B96",
+   "accent": "#91E0B7",
+   "on-accent": "#002113",
+   "accent-ink": "#22563E",
+   "accent-soft": "#C3FFDE",
+   "accent-line": "#7DC7A1",
+   "data": "#39909B",
+   "data-ink": "#05555D",
+   "data-soft": "#CBF8FE",
+   "derive": "#9469AA",
+   "derive-ink": "#84579B",
+   "derive-soft": "#F7E8FF",
+   "danger": "#9B3A43",
+   "danger-ink": "#9B3A43",
+   "danger-soft": "#FFE8E8",
+   "notice": "#84579B",
+   "notice-soft": "#F7E8FF",
+   "focus": "#39909B"
+  },
+  "dark": {
+   "bg": "#141D18",
+   "panel": "#1D2521",
+   "panel-2": "#2C3530",
+   "panel-3": "#2C3530",
+   "line": "#36403A",
+   "line-2": "#5E6561",
+   "ink": "#F4FDF7",
+   "ink-2": "#D9E2DD",
+   "ink-3": "#C7D0CB",
+   "ink-4": "#929B96",
+   "accent": "#91E0B7",
+   "on-accent": "#002113",
+   "accent-ink": "#91E0B7",
+   "accent-soft": "#1B3D2D",
+   "accent-line": "#65A987",
+   "data": "#7CC2CB",
+   "data-ink": "#9BDAE3",
+   "data-soft": "#17393D",
+   "derive": "#C8A4DB",
+   "derive-ink": "#E0C0F2",
+   "derive-soft": "#3C2B45",
+   "danger": "#E89D9F",
+   "danger-ink": "#FDB9BA",
+   "danger-soft": "#472022",
+   "notice": "#E0C0F2",
+   "notice-soft": "#3C2B45",
+   "focus": "#7CC2CB"
+  }
+ },
+ "flow": {
+  "light": [
+   "#085B74",
+   "#075F6E",
+   "#066369",
+   "#026864",
+   "#0C6B5D",
+   "#076F54",
+   "#147346",
+   "#327437"
+  ],
+  "dark": [
+   "#79C3E0",
+   "#72CADE",
+   "#6ED1D8",
+   "#6ED7D1",
+   "#74DCC7",
+   "#7FE0BC",
+   "#8EE3B0",
+   "#A1E5A2"
+  ]
+ },
+ "categories": {
+  "data": [
+   "teal",
+   700,
+   300
+  ],
+  "prep": [
+   "mint",
+   800,
+   300
+  ],
+  "layout": [
+   "violet",
+   700,
+   300
+  ],
+  "analyze": [
+   "violet",
+   800,
+   200
+  ],
+  "output": [
+   "teal",
+   900,
+   200
+  ],
+  "plot": [
+   "crimson",
+   800,
+   300
+  ],
+  "value": [
+   "mint",
+   900,
+   200
+  ],
+  "code": [
+   "neutral",
+   700,
+   300
+  ],
+  "adam": [
+   "mint",
+   800,
+   300
+  ]
+ },
+ "checks": [
+  {
+   "mode": "light",
+   "pair": "ink on panel",
+   "ratio": 17.23,
+   "need": 4.5,
+   "ok": true,
+   "what": "body text"
+  },
+  {
+   "mode": "light",
+   "pair": "ink-2 on panel",
+   "ratio": 8.78,
+   "need": 4.5,
+   "ok": true,
+   "what": "secondary text"
+  },
+  {
+   "mode": "light",
+   "pair": "ink-3 on panel",
+   "ratio": 5.98,
+   "need": 4.5,
+   "ok": true,
+   "what": "muted text"
+  },
+  {
+   "mode": "light",
+   "pair": "ink-3 on panel-2",
+   "ratio": 5.77,
+   "need": 4.5,
+   "ok": true,
+   "what": "muted text on panel-2"
+  },
+  {
+   "mode": "light",
+   "pair": "ink on bg",
+   "ratio": 14.95,
+   "need": 4.5,
+   "ok": true,
+   "what": "text on the page"
+  },
+  {
+   "mode": "light",
+   "pair": "ink-4 on panel",
+   "ratio": 2.86,
+   "need": 2.5,
+   "ok": true,
+   "what": "decorative text and icons only"
+  },
+  {
+   "mode": "light",
+   "pair": "on-accent on accent",
+   "ratio": 11.04,
+   "need": 4.5,
+   "ok": true,
+   "what": "primary button text"
+  },
+  {
+   "mode": "light",
+   "pair": "accent-ink on panel",
+   "ratio": 8.51,
+   "need": 4.5,
+   "ok": true,
+   "what": "accent text / links"
+  },
+  {
+   "mode": "light",
+   "pair": "accent-ink on accent-soft",
+   "ratio": 7.57,
+   "need": 4.5,
+   "ok": true,
+   "what": "accent text on its tint"
+  },
+  {
+   "mode": "light",
+   "pair": "data-ink on panel",
+   "ratio": 8.52,
+   "need": 4.5,
+   "ok": true,
+   "what": "data (sources) text"
+  },
+  {
+   "mode": "light",
+   "pair": "data-ink on data-soft",
+   "ratio": 7.47,
+   "need": 4.5,
+   "ok": true,
+   "what": "data text on its tint"
+  },
+  {
+   "mode": "light",
+   "pair": "derive-ink on panel",
+   "ratio": 5.5,
+   "need": 4.5,
+   "ok": true,
+   "what": "derived-variable text"
+  },
+  {
+   "mode": "light",
+   "pair": "derive-ink on derive-soft",
+   "ratio": 4.7,
+   "need": 4.5,
+   "ok": true,
+   "what": "derived text on its tint"
+  },
+  {
+   "mode": "light",
+   "pair": "danger-ink on panel",
+   "ratio": 6.82,
+   "need": 4.5,
+   "ok": true,
+   "what": "error text"
+  },
+  {
+   "mode": "light",
+   "pair": "danger-ink on danger-soft",
+   "ratio": 5.83,
+   "need": 4.5,
+   "ok": true,
+   "what": "error text on its tint"
+  },
+  {
+   "mode": "light",
+   "pair": "notice on panel",
+   "ratio": 5.5,
+   "need": 4.5,
+   "ok": true,
+   "what": "notice text"
+  },
+  {
+   "mode": "light",
+   "pair": "notice on notice-soft",
+   "ratio": 4.7,
+   "need": 4.5,
+   "ok": true,
+   "what": "notice text on its tint"
+  },
+  {
+   "mode": "light",
+   "pair": "focus on panel",
+   "ratio": 3.73,
+   "need": 3.0,
+   "ok": true,
+   "what": "focus ring"
+  },
+  {
+   "mode": "light",
+   "pair": "line-2 on panel",
+   "ratio": 1.58,
+   "need": 1.3,
+   "ok": true,
+   "what": "borders (visible)"
+  },
+  {
+   "mode": "light",
+   "pair": "data on panel",
+   "ratio": 3.73,
+   "need": 3.0,
+   "ok": true,
+   "what": "data icons / wires"
+  },
+  {
+   "mode": "light",
+   "pair": "danger on panel",
+   "ratio": 6.82,
+   "need": 3.0,
+   "ok": true,
+   "what": "error icons"
+  },
+  {
+   "mode": "light",
+   "pair": "category data on its tint",
+   "ratio": 4.78,
+   "need": 4.5,
+   "ok": true,
+   "what": "block category"
+  },
+  {
+   "mode": "light",
+   "pair": "category prep on its tint",
+   "ratio": 6.77,
+   "need": 4.5,
+   "ok": true,
+   "what": "block category"
+  },
+  {
+   "mode": "light",
+   "pair": "category layout on its tint",
+   "ratio": 4.54,
+   "need": 4.5,
+   "ok": true,
+   "what": "block category"
+  },
+  {
+   "mode": "light",
+   "pair": "category analyze on its tint",
+   "ratio": 7.34,
+   "need": 4.5,
+   "ok": true,
+   "what": "block category"
+  },
+  {
+   "mode": "light",
+   "pair": "category output on its tint",
+   "ratio": 9.6,
+   "need": 4.5,
+   "ok": true,
+   "what": "block category"
+  },
+  {
+   "mode": "light",
+   "pair": "category plot on its tint",
+   "ratio": 7.37,
+   "need": 4.5,
+   "ok": true,
+   "what": "block category"
+  },
+  {
+   "mode": "light",
+   "pair": "category value on its tint",
+   "ratio": 9.5,
+   "need": 4.5,
+   "ok": true,
+   "what": "block category"
+  },
+  {
+   "mode": "light",
+   "pair": "category code on its tint",
+   "ratio": 4.92,
+   "need": 4.5,
+   "ok": true,
+   "what": "block category"
+  },
+  {
+   "mode": "light",
+   "pair": "category adam on its tint",
+   "ratio": 6.77,
+   "need": 4.5,
+   "ok": true,
+   "what": "block category"
+  },
+  {
+   "mode": "light",
+   "pair": "region 1 on its tint",
+   "ratio": 6.28,
+   "need": 4.5,
+   "ok": true,
+   "what": "pipeline region"
+  },
+  {
+   "mode": "light",
+   "pair": "region 2 on its tint",
+   "ratio": 6.07,
+   "need": 4.5,
+   "ok": true,
+   "what": "pipeline region"
+  },
+  {
+   "mode": "light",
+   "pair": "region 3 on its tint",
+   "ratio": 5.81,
+   "need": 4.5,
+   "ok": true,
+   "what": "pipeline region"
+  },
+  {
+   "mode": "light",
+   "pair": "region 4 on its tint",
+   "ratio": 5.53,
+   "need": 4.5,
+   "ok": true,
+   "what": "pipeline region"
+  },
+  {
+   "mode": "light",
+   "pair": "region 5 on its tint",
+   "ratio": 5.36,
+   "need": 4.5,
+   "ok": true,
+   "what": "pipeline region"
+  },
+  {
+   "mode": "light",
+   "pair": "region 6 on its tint",
+   "ratio": 5.17,
+   "need": 4.5,
+   "ok": true,
+   "what": "pipeline region"
+  },
+  {
+   "mode": "light",
+   "pair": "region 7 on its tint",
+   "ratio": 4.95,
+   "need": 4.5,
+   "ok": true,
+   "what": "pipeline region"
+  },
+  {
+   "mode": "light",
+   "pair": "region 8 on its tint",
+   "ratio": 4.81,
+   "need": 4.5,
+   "ok": true,
+   "what": "pipeline region"
+  },
+  {
+   "mode": "dark",
+   "pair": "ink on panel",
+   "ratio": 15.12,
+   "need": 4.5,
+   "ok": true,
+   "what": "body text"
+  },
+  {
+   "mode": "dark",
+   "pair": "ink-2 on panel",
+   "ratio": 11.86,
+   "need": 4.5,
+   "ok": true,
+   "what": "secondary text"
+  },
+  {
+   "mode": "dark",
+   "pair": "ink-3 on panel",
+   "ratio": 9.94,
+   "need": 4.5,
+   "ok": true,
+   "what": "muted text"
+  },
+  {
+   "mode": "dark",
+   "pair": "ink-3 on panel-2",
+   "ratio": 8.02,
+   "need": 4.5,
+   "ok": true,
+   "what": "muted text on panel-2"
+  },
+  {
+   "mode": "dark",
+   "pair": "ink on bg",
+   "ratio": 16.61,
+   "need": 4.5,
+   "ok": true,
+   "what": "text on the page"
+  },
+  {
+   "mode": "dark",
+   "pair": "ink-4 on panel",
+   "ratio": 5.49,
+   "need": 2.5,
+   "ok": true,
+   "what": "decorative text and icons only"
+  },
+  {
+   "mode": "dark",
+   "pair": "on-accent on accent",
+   "ratio": 11.04,
+   "need": 4.5,
+   "ok": true,
+   "what": "primary button text"
+  },
+  {
+   "mode": "dark",
+   "pair": "accent-ink on panel",
+   "ratio": 10.12,
+   "need": 4.5,
+   "ok": true,
+   "what": "accent text / links"
+  },
+  {
+   "mode": "dark",
+   "pair": "accent-ink on accent-soft",
+   "ratio": 7.73,
+   "need": 4.5,
+   "ok": true,
+   "what": "accent text on its tint"
+  },
+  {
+   "mode": "dark",
+   "pair": "data-ink on panel",
+   "ratio": 10.11,
+   "need": 4.5,
+   "ok": true,
+   "what": "data (sources) text"
+  },
+  {
+   "mode": "dark",
+   "pair": "data-ink on data-soft",
+   "ratio": 8.01,
+   "need": 4.5,
+   "ok": true,
+   "what": "data text on its tint"
+  },
+  {
+   "mode": "dark",
+   "pair": "derive-ink on panel",
+   "ratio": 9.7,
+   "need": 4.5,
+   "ok": true,
+   "what": "derived-variable text"
+  },
+  {
+   "mode": "dark",
+   "pair": "derive-ink on derive-soft",
+   "ratio": 8.0,
+   "need": 4.5,
+   "ok": true,
+   "what": "derived text on its tint"
+  },
+  {
+   "mode": "dark",
+   "pair": "danger-ink on panel",
+   "ratio": 9.58,
+   "need": 4.5,
+   "ok": true,
+   "what": "error text"
+  },
+  {
+   "mode": "dark",
+   "pair": "danger-ink on danger-soft",
+   "ratio": 8.56,
+   "need": 4.5,
+   "ok": true,
+   "what": "error text on its tint"
+  },
+  {
+   "mode": "dark",
+   "pair": "notice on panel",
+   "ratio": 9.7,
+   "need": 4.5,
+   "ok": true,
+   "what": "notice text"
+  },
+  {
+   "mode": "dark",
+   "pair": "notice on notice-soft",
+   "ratio": 8.0,
+   "need": 4.5,
+   "ok": true,
+   "what": "notice text on its tint"
+  },
+  {
+   "mode": "dark",
+   "pair": "focus on panel",
+   "ratio": 7.79,
+   "need": 3.0,
+   "ok": true,
+   "what": "focus ring"
+  },
+  {
+   "mode": "dark",
+   "pair": "line-2 on panel",
+   "ratio": 2.62,
+   "need": 1.3,
+   "ok": true,
+   "what": "borders (visible)"
+  },
+  {
+   "mode": "dark",
+   "pair": "data on panel",
+   "ratio": 7.79,
+   "need": 3.0,
+   "ok": true,
+   "what": "data icons / wires"
+  },
+  {
+   "mode": "dark",
+   "pair": "danger on panel",
+   "ratio": 7.29,
+   "need": 3.0,
+   "ok": true,
+   "what": "error icons"
+  },
+  {
+   "mode": "dark",
+   "pair": "category data on its tint",
+   "ratio": 7.22,
+   "need": 4.5,
+   "ok": true,
+   "what": "block category"
+  },
+  {
+   "mode": "dark",
+   "pair": "category prep on its tint",
+   "ratio": 7.22,
+   "need": 4.5,
+   "ok": true,
+   "what": "block category"
+  },
+  {
+   "mode": "dark",
+   "pair": "category layout on its tint",
+   "ratio": 6.97,
+   "need": 4.5,
+   "ok": true,
+   "what": "block category"
+  },
+  {
+   "mode": "dark",
+   "pair": "category analyze on its tint",
+   "ratio": 7.99,
+   "need": 4.5,
+   "ok": true,
+   "what": "block category"
+  },
+  {
+   "mode": "dark",
+   "pair": "category output on its tint",
+   "ratio": 8.24,
+   "need": 4.5,
+   "ok": true,
+   "what": "block category"
+  },
+  {
+   "mode": "dark",
+   "pair": "category plot on its tint",
+   "ratio": 6.93,
+   "need": 4.5,
+   "ok": true,
+   "what": "block category"
+  },
+  {
+   "mode": "dark",
+   "pair": "category value on its tint",
+   "ratio": 8.31,
+   "need": 4.5,
+   "ok": true,
+   "what": "block category"
+  },
+  {
+   "mode": "dark",
+   "pair": "category code on its tint",
+   "ratio": 7.09,
+   "need": 4.5,
+   "ok": true,
+   "what": "block category"
+  },
+  {
+   "mode": "dark",
+   "pair": "category adam on its tint",
+   "ratio": 7.22,
+   "need": 4.5,
+   "ok": true,
+   "what": "block category"
+  },
+  {
+   "mode": "dark",
+   "pair": "region 1 on its tint",
+   "ratio": 6.24,
+   "need": 4.5,
+   "ok": true,
+   "what": "pipeline region"
+  },
+  {
+   "mode": "dark",
+   "pair": "region 2 on its tint",
+   "ratio": 6.49,
+   "need": 4.5,
+   "ok": true,
+   "what": "pipeline region"
+  },
+  {
+   "mode": "dark",
+   "pair": "region 3 on its tint",
+   "ratio": 6.74,
+   "need": 4.5,
+   "ok": true,
+   "what": "pipeline region"
+  },
+  {
+   "mode": "dark",
+   "pair": "region 4 on its tint",
+   "ratio": 7.05,
+   "need": 4.5,
+   "ok": true,
+   "what": "pipeline region"
+  },
+  {
+   "mode": "dark",
+   "pair": "region 5 on its tint",
+   "ratio": 7.26,
+   "need": 4.5,
+   "ok": true,
+   "what": "pipeline region"
+  },
+  {
+   "mode": "dark",
+   "pair": "region 6 on its tint",
+   "ratio": 7.51,
+   "need": 4.5,
+   "ok": true,
+   "what": "pipeline region"
+  },
+  {
+   "mode": "dark",
+   "pair": "region 7 on its tint",
+   "ratio": 7.67,
+   "need": 4.5,
+   "ok": true,
+   "what": "pipeline region"
+  },
+  {
+   "mode": "dark",
+   "pair": "region 8 on its tint",
+   "ratio": 7.91,
+   "need": 4.5,
+   "ok": true,
+   "what": "pipeline region"
+  }
+ ]
+}

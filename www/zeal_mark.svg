@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Zeal">
+  <!-- SPDX-License-Identifier: MIT. Zeal's mark: a Z that is a pipeline, source (teal) to output (mint) -->
+  <rect width="32" height="32" rx="9" fill="#91E0B7"/>
+  <path d="M9 10.5h14L9 21.5h14" fill="none" stroke="#002113" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="9" cy="10.5" r="2.6" fill="#39909B" stroke="#002113" stroke-width="1.6"/>
+  <circle cx="23" cy="21.5" r="2.6" fill="#FFFFFF" stroke="#002113" stroke-width="1.6"/>
+</svg>

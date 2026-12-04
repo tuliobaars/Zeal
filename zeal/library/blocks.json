@@ -1,0 +1,2565 @@
+{
+ "blocks": [
+  {
+   "fn": "filter",
+   "label": "Filter rows",
+   "cat": "prep",
+   "help": "Keeps only the rows that meet every condition, e.g. the safety population (SAFFL is Y).",
+   "summary": "Keep rows where {...}",
+   "input": true,
+   "formals": [
+    ".data",
+    "...",
+    ".by",
+    ".preserve"
+   ],
+   "args": [
+    {
+     "name": "...",
+     "label": "Conditions",
+     "editor": "conditions",
+     "dots": true,
+     "main": true
+    }
+   ],
+   "palette": true
+  },
+  {
+   "fn": "mutate",
+   "label": "New columns",
+   "cat": "prep",
+   "help": "Adds columns computed from the others (or replaces them), e.g. SER = AESER == \"Y\".",
+   "summary": "Add {...}",
+   "input": true,
+   "formals": [
+    ".data",
+    "...",
+    ".by",
+    ".keep",
+    ".before",
+    ".after"
+   ],
+   "args": [
+    {
+     "name": "...",
+     "label": "Columns",
+     "editor": "assign",
+     "dots": true,
+     "main": true
+    }
+   ],
+   "palette": true
+  },
+  {
+   "fn": "select",
+   "label": "Keep columns",
+   "cat": "prep",
+   "help": "Keeps only the chosen columns, in that order.",
+   "summary": "Keep {...}",
+   "input": true,
+   "formals": [
+    ".data",
+    "..."
+   ],
+   "args": [
+    {
+     "name": "...",
+     "label": "Columns",
+     "editor": "symbols",
+     "dots": true,
+     "main": true
+    }
+   ],
+   "palette": true
+  },
+  {
+   "fn": "arrange",
+   "label": "Order rows",
+   "cat": "prep",
+   "help": "Sorts the rows by the chosen columns (first column first).",
+   "summary": "Order by {...}",
+   "input": true,
+   "formals": [
+    ".data",
+    "...",
+    ".by_group"
+   ],
+   "args": [
+    {
+     "name": "...",
+     "label": "Order by",
+     "editor": "symbols",
+     "dots": true,
+     "main": true
+    }
+   ],
+   "palette": true
+  },
+  {
+   "fn": "distinct",
+   "label": "Unique rows",
+   "cat": "prep",
+   "help": "Removes duplicated rows. With columns: one row per combination of their values.",
+   "summary": "Unique rows{...? of }{?...}",
+   "input": true,
+   "formals": [
+    ".data",
+    "...",
+    ".keep_all"
+   ],
+   "args": [
+    {
+     "name": "...",
+     "label": "Columns",
+     "editor": "symbols",
+     "dots": true,
+     "main": true
+    }
+   ],
+   "palette": true
+  },
+  {
+   "fn": "left_join",
+   "label": "Add columns from",
+   "cat": "prep",
+   "help": "Adds the columns of another block's rows, matching rows on the key columns (e.g. the subject ID). Every row of the input is kept.",
+   "summary": "Add columns of {y} by {by}",
+   "input": true,
+   "formals": [
+    "x",
+    "y",
+    "by",
+    "copy",
+    "suffix",
+    "...",
+    "keep",
+    "na_matches",
+    "multiple",
+    "unmatched",
+    "relationship"
+   ],
+   "args": [
+    {
+     "name": "y",
+     "label": "Columns from",
+     "editor": "data",
+     "main": true
+    },
+    {
+     "name": "by",
+     "label": "Match on",
+     "editor": "columns"
+    }
+   ],
+   "insert": [
+    {
+     "name": "y",
+     "ref": null
+    },
+    {
+     "name": "by",
+     "value": "c(\"STUDYID\", \"USUBJID\")"
+    }
+   ],
+   "palette": true
+  },
+  {
+   "fn": "semi_join",
+   "label": "Keep matching rows",
+   "cat": "prep",
+   "help": "Keeps the rows that have a match in another block's rows.",
+   "summary": "Keep rows found in {y}",
+   "input": true,
+   "formals": [
+    "x",
+    "y",
+    "by"
+   ],
+   "args": [
+    {
+     "name": "y",
+     "label": "Found in",
+     "editor": "data",
+     "main": true
+    },
+    {
+     "name": "by",
+     "label": "Match on",
+     "editor": "columns"
+    }
+   ],
+   "palette": false
+  },
+  {
+   "fn": "bind_rows",
+   "label": "Stack rows",
+   "cat": "prep",
+   "help": "Puts the rows of other blocks below these rows.",
+   "summary": "Stack with {...}",
+   "input": false,
+   "formals": [
+    "...",
+    ".id"
+   ],
+   "args": [
+    {
+     "name": "...",
+     "label": "Rows of",
+     "editor": "data",
+     "dots": true,
+     "main": true
+    }
+   ],
+   "insert": [
+    {
+     "name": "",
+     "ref": null
+    }
+   ],
+   "palette": true
+  },
+  {
+   "fn": "group_by",
+   "label": "Group by",
+   "cat": "prep",
+   "help": "Groups the rows; the next blocks (Summarise, Count, ...) work group by group.",
+   "summary": "Group by {...}",
+   "input": true,
+   "formals": [
+    ".data",
+    "...",
+    ".add",
+    ".drop"
+   ],
+   "args": [
+    {
+     "name": "...",
+     "label": "Groups",
+     "editor": "symbols",
+     "dots": true,
+     "main": true
+    }
+   ],
+   "palette": true
+  },
+  {
+   "fn": "summarise",
+   "label": "Summarise",
+   "cat": "prep",
+   "help": "One row per group, with the summaries you define, e.g. MEAN = mean(AVAL).",
+   "summary": "Summarise {...}",
+   "input": true,
+   "formals": [
+    ".data",
+    "...",
+    ".by",
+    ".groups"
+   ],
+   "args": [
+    {
+     "name": "...",
+     "label": "Summaries",
+     "editor": "assign",
+     "dots": true,
+     "main": true
+    },
+    {
+     "name": ".groups",
+     "label": "Then",
+     "editor": "choice",
+     "choices": [
+      "\"drop\"",
+      "\"keep\"",
+      "\"drop_last\""
+     ],
+     "advanced": true
+    }
+   ],
+   "insert": [
+    {
+     "name": "n",
+     "value": "dplyr::n()"
+    }
+   ],
+   "palette": true
+  },
+  {
+   "fn": "count",
+   "label": "Count rows",
+   "cat": "prep",
+   "help": "Counts the rows for each combination of the chosen columns.",
+   "summary": "Count rows{...? by }{?...}",
+   "input": true,
+   "formals": [
+    "x",
+    "...",
+    "wt",
+    "sort",
+    "name",
+    ".drop"
+   ],
+   "args": [
+    {
+     "name": "...",
+     "label": "By",
+     "editor": "symbols",
+     "dots": true,
+     "main": true
+    },
+    {
+     "name": "name",
+     "label": "Name of the count column",
+     "editor": "text",
+     "advanced": true
+    }
+   ],
+   "palette": true
+  },
+  {
+   "fn": "ungroup",
+   "label": "Ungroup",
+   "cat": "prep",
+   "help": "Removes the grouping.",
+   "summary": "Remove the groups",
+   "input": true,
+   "formals": [
+    "x",
+    "..."
+   ],
+   "args": [],
+   "palette": false
+  },
+  {
+   "fn": "slice",
+   "label": "Pick rows",
+   "cat": "prep",
+   "help": "Keeps rows by position, e.g. 1 for the first row (of each group).",
+   "summary": "Keep rows {...}",
+   "input": true,
+   "formals": [
+    ".data",
+    "..."
+   ],
+   "args": [
+    {
+     "name": "...",
+     "label": "Rows",
+     "editor": "code",
+     "dots": true,
+     "main": true
+    }
+   ],
+   "palette": false
+  },
+  {
+   "fn": "transmute",
+   "label": "Replace columns",
+   "cat": "prep",
+   "help": "Keeps only the columns you define from the others.",
+   "summary": "Make {...}",
+   "input": true,
+   "formals": [
+    ".data",
+    "..."
+   ],
+   "args": [
+    {
+     "name": "...",
+     "label": "Columns",
+     "editor": "assign",
+     "dots": true,
+     "main": true
+    }
+   ],
+   "palette": false
+  },
+  {
+   "fn": "pull",
+   "label": "Take one column",
+   "cat": "prep",
+   "help": "Takes the values of one column.",
+   "summary": "Values of {var}",
+   "input": true,
+   "formals": [
+    ".data",
+    "var"
+   ],
+   "args": [
+    {
+     "name": "var",
+     "label": "Column",
+     "editor": "code",
+     "main": true
+    }
+   ],
+   "palette": false
+  },
+  {
+   "fn": "df_explicit_na",
+   "label": "Show missing values",
+   "cat": "prep",
+   "help": "Turns missing values into an explicit <Missing> level and text columns into factors, as tables expect.",
+   "summary": "Missing values shown as {na_level?!<Missing>}{?na_level}",
+   "input": true,
+   "formals": [
+    "data",
+    "omit_columns",
+    "char_as_factor",
+    "logical_as_factor",
+    "na_level"
+   ],
+   "args": [
+    {
+     "name": "omit_columns",
+     "label": "Leave unchanged",
+     "editor": "columns",
+     "advanced": true
+    },
+    {
+     "name": "char_as_factor",
+     "label": "Text columns as factors",
+     "editor": "bool",
+     "advanced": true
+    },
+    {
+     "name": "logical_as_factor",
+     "label": "TRUE/FALSE columns as factors",
+     "editor": "bool",
+     "advanced": true
+    },
+    {
+     "name": "na_level",
+     "label": "Label of missing values",
+     "editor": "text",
+     "advanced": true
+    }
+   ],
+   "palette": true,
+   "pkg": "tern"
+  },
+  {
+   "fn": "var_relabel",
+   "label": "Column labels",
+   "cat": "prep",
+   "help": "Sets the labels shown for columns in tables and listings.",
+   "summary": "Label {...}",
+   "input": true,
+   "formals": [
+    "x",
+    "..."
+   ],
+   "args": [
+    {
+     "name": "...",
+     "label": "Labels",
+     "editor": "labels",
+     "dots": true,
+     "main": true
+    }
+   ],
+   "palette": true,
+   "pkg": "tern"
+  },
+  {
+   "fn": "tidyr::pivot_wider",
+   "label": "Rows to columns",
+   "cat": "prep",
+   "help": "Spreads one column's values into several columns (one per value of another column).",
+   "summary": "One column per {names_from}, values from {values_from}",
+   "input": true,
+   "formals": [
+    "data",
+    "id_cols",
+    "id_expand",
+    "names_from",
+    "names_prefix",
+    "names_sep",
+    "names_glue",
+    "names_sort",
+    "names_vary",
+    "names_expand",
+    "names_repair",
+    "values_from",
+    "values_fill",
+    "values_fn"
+   ],
+   "args": [
+    {
+     "name": "names_from",
+     "label": "Column names from",
+     "editor": "code",
+     "main": true
+    },
+    {
+     "name": "values_from",
+     "label": "Values from",
+     "editor": "code"
+    }
+   ],
+   "palette": false
+  },
+  {
+   "fn": "zeal::tlg_example_data",
+   "label": "Example dataset",
+   "cat": "data",
+   "help": "Synthetic example data (random.cdisc.data) for datasets the app does not load, restricted to the subjects of the connected block.",
+   "summary": "{1} for the subjects of {adsl}",
+   "input": false,
+   "formals": [
+    "dataset",
+    "adsl"
+   ],
+   "args": [
+    {
+     "name": "dataset",
+     "label": "Dataset",
+     "editor": "choice",
+     "choices": [
+      "\"ADPC\"",
+      "\"ADPP\"",
+      "\"ADAB\"",
+      "\"ADMH\"",
+      "\"ADHY\""
+     ],
+     "main": true
+    },
+    {
+     "name": "adsl",
+     "label": "Subjects of",
+     "editor": "data"
+    }
+   ],
+   "insert": [
+    {
+     "name": "dataset",
+     "value": "\"ADMH\""
+    }
+   ],
+   "palette": true,
+   "hint": "example"
+  },
+  {
+   "fn": "grepl",
+   "label": "Text matches",
+   "cat": "value",
+   "help": "TRUE for each value of a text that contains a pattern (a regular expression), e.g. the lab tests whose name contains \"baseline\".",
+   "summary": "{x} contains “{pattern}”",
+   "input": false,
+   "formals": [
+    "pattern",
+    "x",
+    "ignore.case",
+    "perl",
+    "value",
+    "fixed",
+    "useBytes",
+    "invert"
+   ],
+   "args": [
+    {
+     "name": "pattern",
+     "label": "Pattern",
+     "editor": "text",
+     "main": true
+    },
+    {
+     "name": "x",
+     "label": "Text",
+     "editor": "code",
+     "main": true
+    },
+    {
+     "name": "ignore.case",
+     "label": "Ignore upper / lower case",
+     "editor": "bool"
+    },
+    {
+     "name": "fixed",
+     "label": "Exact text (not a pattern)",
+     "editor": "bool",
+     "advanced": true
+    }
+   ],
+   "palette": false
+  },
+  {
+   "fn": "c",
+   "label": "List of values",
+   "cat": "value",
+   "help": "A list of values (e.g. column names) that other blocks use.",
+   "summary": "{...}",
+   "input": false,
+   "formals": [
+    "..."
+   ],
+   "args": [
+    {
+     "name": "...",
+     "label": "Values",
+     "editor": "code",
+     "dots": true,
+     "main": true
+    }
+   ],
+   "insert": [
+    {
+     "name": "",
+     "value": "\"A\""
+    },
+    {
+     "name": "",
+     "value": "\"B\""
+    }
+   ],
+   "palette": true,
+   "hint": "values"
+  },
+  {
+   "fn": "list",
+   "label": "Named list",
+   "cat": "value",
+   "help": "Named values that other blocks use, e.g. groups of grades.",
+   "summary": "{...}",
+   "input": false,
+   "formals": [
+    "..."
+   ],
+   "args": [
+    {
+     "name": "...",
+     "label": "Items",
+     "editor": "code",
+     "dots": true,
+     "main": true
+    }
+   ],
+   "palette": false,
+   "hint": "groups"
+  },
+  {
+   "fn": "basic_table",
+   "label": "New table",
+   "cat": "layout",
+   "help": "Starts a table. Stack blocks below it to choose its columns, rows and statistics; connect it to Build table.",
+   "summary": "A table{title? “}{?title}{title?”}{show_colcounts? with (N=xx) under each column}",
+   "input": false,
+   "formals": [
+    "title",
+    "subtitles",
+    "main_footer",
+    "prov_footer",
+    "show_colcounts",
+    "colcount_format"
+   ],
+   "args": [
+    {
+     "name": "title",
+     "label": "Title",
+     "editor": "text"
+    },
+    {
+     "name": "show_colcounts",
+     "label": "Show (N=xx) under each column",
+     "editor": "bool",
+     "main": true
+    },
+    {
+     "name": "main_footer",
+     "label": "Footnote",
+     "editor": "text"
+    },
+    {
+     "name": "subtitles",
+     "label": "Subtitle",
+     "editor": "text",
+     "advanced": true
+    },
+    {
+     "name": "colcount_format",
+     "label": "Format of the column counts",
+     "editor": "text",
+     "advanced": true
+    }
+   ],
+   "insert": [
+    {
+     "name": "show_colcounts",
+     "value": "TRUE"
+    }
+   ],
+   "palette": true,
+   "hint": "lyt",
+   "pkg": "tern"
+  },
+  {
+   "fn": "split_cols_by",
+   "label": "Columns by",
+   "cat": "layout",
+   "help": "One column per value of a variable, usually the treatment arm.",
+   "summary": "One column per {var}",
+   "input": true,
+   "formals": [
+    "lyt",
+    "var",
+    "labels_var",
+    "split_label",
+    "split_fun",
+    "format",
+    "nested",
+    "child_labels",
+    "extra_args",
+    "ref_group"
+   ],
+   "args": [
+    {
+     "name": "var",
+     "label": "Column",
+     "editor": "column",
+     "main": true
+    },
+    {
+     "name": "ref_group",
+     "label": "Reference group",
+     "editor": "text",
+     "advanced": true
+    },
+    {
+     "name": "split_fun",
+     "label": "Which values",
+     "editor": "code",
+     "advanced": true
+    },
+    {
+     "name": "split_label",
+     "label": "Label",
+     "editor": "text",
+     "advanced": true
+    }
+   ],
+   "insert": [
+    {
+     "name": "var",
+     "value": "\"ARM\""
+    }
+   ],
+   "palette": true,
+   "pkg": "tern"
+  },
+  {
+   "fn": "add_overall_col",
+   "label": "Total column",
+   "cat": "layout",
+   "help": "Adds a column for all patients together.",
+   "summary": "Add a “{label}” column",
+   "input": true,
+   "formals": [
+    "lyt",
+    "label"
+   ],
+   "args": [
+    {
+     "name": "label",
+     "label": "Label",
+     "editor": "text",
+     "main": true
+    }
+   ],
+   "insert": [
+    {
+     "name": "label",
+     "value": "\"All Patients\""
+    }
+   ],
+   "palette": true,
+   "pkg": "tern"
+  },
+  {
+   "fn": "split_rows_by",
+   "label": "Rows by",
+   "cat": "layout",
+   "help": "Groups the rows below by the values of a variable, e.g. body system. The blocks below it are repeated for each group.",
+   "summary": "Group rows by {var}",
+   "input": true,
+   "formals": [
+    "lyt",
+    "var",
+    "labels_var",
+    "split_label",
+    "split_fun",
+    "parent_name",
+    "format",
+    "na_str",
+    "nested",
+    "child_labels",
+    "label_pos",
+    "indent_mod"
+   ],
+   "args": [
+    {
+     "name": "var",
+     "label": "Column",
+     "editor": "column",
+     "main": true
+    },
+    {
+     "name": "split_label",
+     "label": "Label",
+     "editor": "text"
+    },
+    {
+     "name": "label_pos",
+     "label": "Show the label",
+     "editor": "choice",
+     "choices": [
+      "\"hidden\"",
+      "\"visible\"",
+      "\"topleft\""
+     ]
+    },
+    {
+     "name": "split_fun",
+     "label": "Which values",
+     "editor": "choice",
+     "choices": [
+      "drop_split_levels",
+      "keep_split_levels()",
+      "remove_split_levels()"
+     ]
+    },
+    {
+     "name": "child_labels",
+     "label": "Group names",
+     "editor": "choice",
+     "choices": [
+      "\"default\"",
+      "\"visible\"",
+      "\"hidden\""
+     ],
+     "advanced": true
+    },
+    {
+     "name": "nested",
+     "label": "Inside the previous group",
+     "editor": "bool",
+     "advanced": true
+    },
+    {
+     "name": "indent_mod",
+     "label": "Indent",
+     "editor": "number",
+     "advanced": true
+    },
+    {
+     "name": "labels_var",
+     "label": "Labels from",
+     "editor": "column",
+     "advanced": true
+    }
+   ],
+   "insert": [
+    {
+     "name": "var",
+     "value": "\"\""
+    },
+    {
+     "name": "split_fun",
+     "value": "drop_split_levels"
+    }
+   ],
+   "palette": true,
+   "pkg": "tern"
+  },
+  {
+   "fn": "split_cols_by_multivar",
+   "label": "Columns by variables",
+   "cat": "layout",
+   "help": "One column per variable.",
+   "summary": "One column per variable: {vars}",
+   "input": true,
+   "formals": [
+    "lyt",
+    "vars",
+    "split_fun",
+    "varlabels"
+   ],
+   "args": [
+    {
+     "name": "vars",
+     "label": "Variables",
+     "editor": "columns",
+     "main": true
+    },
+    {
+     "name": "varlabels",
+     "label": "Labels",
+     "editor": "strings"
+    }
+   ],
+   "palette": false,
+   "pkg": "tern"
+  },
+  {
+   "fn": "append_topleft",
+   "label": "Header note",
+   "cat": "layout",
+   "help": "Text in the top-left corner of the table, above the row labels.",
+   "summary": "Top-left: “{1}”",
+   "input": true,
+   "formals": [
+    "lyt",
+    "newlines"
+   ],
+   "args": [
+    {
+     "name": "newlines",
+     "label": "Text",
+     "editor": "text",
+     "main": true
+    }
+   ],
+   "insert": [
+    {
+     "name": "",
+     "value": "\"Label\""
+    }
+   ],
+   "palette": true,
+   "pkg": "tern"
+  },
+  {
+   "fn": "summarize_num_patients",
+   "label": "Patients and events",
+   "cat": "analyze",
+   "help": "Counts the patients with at least one record and the number of records (e.g. adverse events).",
+   "summary": "Count patients{.stats?: }{?.stats}",
+   "input": true,
+   "formals": [
+    "lyt",
+    "var",
+    "required",
+    "count_by",
+    "unique_count_suffix",
+    "na_str",
+    ".stats",
+    ".formats",
+    ".labels",
+    ".indent_mods"
+   ],
+   "args": [
+    {
+     "name": "var",
+     "label": "Patient ID",
+     "editor": "column",
+     "main": true
+    },
+    {
+     "name": ".stats",
+     "label": "Show",
+     "editor": "strings",
+     "choices": [
+      "unique",
+      "nonunique",
+      "unique_count"
+     ]
+    },
+    {
+     "name": ".labels",
+     "label": "Row labels",
+     "editor": "named"
+    }
+   ],
+   "insert": [
+    {
+     "name": "var",
+     "value": "\"USUBJID\""
+    },
+    {
+     "name": ".stats",
+     "value": "c(\"unique\", \"nonunique\")"
+    }
+   ],
+   "palette": true,
+   "pkg": "tern"
+  },
+  {
+   "fn": "count_occurrences",
+   "label": "Patients per value",
+   "cat": "analyze",
+   "help": "For each value of a variable (e.g. preferred term), the number and percentage of patients with it.",
+   "summary": "Patients per {vars}",
+   "input": true,
+   "formals": [
+    "lyt",
+    "vars",
+    "id",
+    "drop",
+    "var_labels",
+    "show_labels",
+    "riskdiff",
+    "na_str",
+    "nested",
+    "...",
+    "table_names",
+    ".stats",
+    ".formats",
+    ".labels",
+    ".indent_mods"
+   ],
+   "args": [
+    {
+     "name": "vars",
+     "label": "Variable",
+     "editor": "column",
+     "main": true
+    },
+    {
+     "name": "id",
+     "label": "Patient ID",
+     "editor": "column",
+     "advanced": true
+    },
+    {
+     "name": "var_labels",
+     "label": "Label",
+     "editor": "text",
+     "advanced": true
+    },
+    {
+     "name": "show_labels",
+     "label": "Show the label",
+     "editor": "choice",
+     "choices": [
+      "\"default\"",
+      "\"visible\"",
+      "\"hidden\""
+     ],
+     "advanced": true
+    },
+    {
+     "name": ".indent_mods",
+     "label": "Indent",
+     "editor": "number",
+     "advanced": true
+    }
+   ],
+   "insert": [
+    {
+     "name": "vars",
+     "value": "\"\""
+    }
+   ],
+   "palette": true,
+   "pkg": "tern"
+  },
+  {
+   "fn": "count_patients_with_flags",
+   "label": "Patients with flags",
+   "cat": "analyze",
+   "help": "For each TRUE/FALSE flag column (e.g. Serious AE), the number and percentage of patients with at least one TRUE.",
+   "summary": "Patients with {flag_variables}",
+   "input": true,
+   "formals": [
+    "lyt",
+    "var",
+    "flag_variables",
+    "flag_labels",
+    "var_labels",
+    "show_labels",
+    "riskdiff",
+    "na_str",
+    "nested",
+    "...",
+    "table_names",
+    ".stats",
+    ".formats",
+    ".indent_mods"
+   ],
+   "args": [
+    {
+     "name": "var",
+     "label": "Patient ID",
+     "editor": "column"
+    },
+    {
+     "name": "flag_variables",
+     "label": "Flags",
+     "editor": "columns",
+     "main": true
+    },
+    {
+     "name": "var_labels",
+     "label": "Heading",
+     "editor": "text"
+    },
+    {
+     "name": "show_labels",
+     "label": "Show the heading",
+     "editor": "choice",
+     "choices": [
+      "\"default\"",
+      "\"visible\"",
+      "\"hidden\""
+     ]
+    },
+    {
+     "name": "denom",
+     "label": "Percent of",
+     "editor": "choice",
+     "choices": [
+      "\"N_col\"",
+      "\"n\"",
+      "\"N_s\""
+     ],
+     "advanced": true
+    },
+    {
+     "name": "table_names",
+     "label": "Internal name",
+     "editor": "text",
+     "advanced": true
+    }
+   ],
+   "insert": [
+    {
+     "name": "var",
+     "value": "\"USUBJID\""
+    },
+    {
+     "name": "flag_variables",
+     "value": "c(\"\")"
+    }
+   ],
+   "palette": true,
+   "pkg": "tern"
+  },
+  {
+   "fn": "analyze_vars",
+   "label": "Summary statistics",
+   "cat": "analyze",
+   "help": "Describes variables: n, mean (SD), median and range for numbers; counts and percentages for categories.",
+   "summary": "Describe {vars}",
+   "input": true,
+   "formals": [
+    "lyt",
+    "vars",
+    "var_labels",
+    "na_str",
+    "nested",
+    "...",
+    "na.rm",
+    "show_labels",
+    "table_names",
+    "section_div",
+    ".stats",
+    ".formats",
+    ".labels",
+    ".indent_mods"
+   ],
+   "args": [
+    {
+     "name": "vars",
+     "label": "Variables",
+     "editor": "columns",
+     "main": true
+    },
+    {
+     "name": ".stats",
+     "label": "Statistics",
+     "editor": "strings",
+     "choices": [
+      "n",
+      "mean_sd",
+      "mean",
+      "sd",
+      "median",
+      "range",
+      "min",
+      "max",
+      "quantiles",
+      "iqr",
+      "mean_ci",
+      "count",
+      "count_fraction",
+      "geom_mean"
+     ]
+    },
+    {
+     "name": "var_labels",
+     "label": "Labels",
+     "editor": "strings"
+    },
+    {
+     "name": "show_labels",
+     "label": "Show the labels",
+     "editor": "choice",
+     "choices": [
+      "\"default\"",
+      "\"visible\"",
+      "\"hidden\""
+     ],
+     "advanced": true
+    },
+    {
+     "name": ".labels",
+     "label": "Statistic labels",
+     "editor": "named",
+     "advanced": true
+    }
+   ],
+   "insert": [
+    {
+     "name": "vars",
+     "value": "c(\"\")"
+    }
+   ],
+   "palette": true,
+   "pkg": "tern"
+  },
+  {
+   "fn": "analyze_vars_in_cols",
+   "label": "Statistics as columns",
+   "cat": "analyze",
+   "help": "Statistics of a variable side by side, one column each (e.g. n, mean, SD).",
+   "summary": "{.stats} of {vars}",
+   "input": true,
+   "formals": [
+    "lyt",
+    "vars",
+    "...",
+    ".stats",
+    ".labels",
+    "row_labels"
+   ],
+   "args": [
+    {
+     "name": "vars",
+     "label": "Variable",
+     "editor": "columns",
+     "main": true
+    },
+    {
+     "name": ".stats",
+     "label": "Statistics",
+     "editor": "strings",
+     "choices": [
+      "n",
+      "mean",
+      "sd",
+      "se",
+      "median",
+      "min",
+      "max",
+      "range",
+      "mean_sd",
+      "geom_mean"
+     ]
+    },
+    {
+     "name": ".labels",
+     "label": "Labels",
+     "editor": "named"
+    }
+   ],
+   "palette": false,
+   "pkg": "tern"
+  },
+  {
+   "fn": "summarize_occurrences_by_grade",
+   "label": "Patients by grade (group)",
+   "cat": "analyze",
+   "help": "For the current row group, the patients by their worst grade or intensity.",
+   "summary": "Patients by worst {var}",
+   "input": true,
+   "formals": [
+    "lyt",
+    "var",
+    "id",
+    "grade_groups",
+    "remove_single",
+    "only_grade_groups",
+    "var_labels",
+    "show_labels"
+   ],
+   "args": [
+    {
+     "name": "var",
+     "label": "Grade",
+     "editor": "column",
+     "main": true
+    },
+    {
+     "name": "grade_groups",
+     "label": "Grade groups",
+     "editor": "code"
+    }
+   ],
+   "palette": false,
+   "pkg": "tern"
+  },
+  {
+   "fn": "count_occurrences_by_grade",
+   "label": "Patients by grade",
+   "cat": "analyze",
+   "help": "The patients by their worst grade or intensity.",
+   "summary": "Patients by worst {var}",
+   "input": true,
+   "formals": [
+    "lyt",
+    "var",
+    "id",
+    "grade_groups",
+    "remove_single",
+    "only_grade_groups",
+    "var_labels",
+    "show_labels"
+   ],
+   "args": [
+    {
+     "name": "var",
+     "label": "Grade",
+     "editor": "column",
+     "main": true
+    },
+    {
+     "name": "grade_groups",
+     "label": "Grade groups",
+     "editor": "code"
+    }
+   ],
+   "palette": false,
+   "pkg": "tern"
+  },
+  {
+   "fn": "summarize_row_groups",
+   "label": "Group counts",
+   "cat": "analyze",
+   "help": "Shows counts on the row of each group.",
+   "summary": "Counts on group rows",
+   "input": true,
+   "formals": [
+    "lyt",
+    "var",
+    "label_fstr"
+   ],
+   "args": [
+    {
+     "name": "label_fstr",
+     "label": "Label format",
+     "editor": "text"
+    }
+   ],
+   "palette": false,
+   "pkg": "tern"
+  },
+  {
+   "fn": "estimate_proportion",
+   "label": "Response rate",
+   "cat": "analyze",
+   "help": "The proportion of responders with its confidence interval.",
+   "summary": "Proportion of {vars}",
+   "input": true,
+   "formals": [
+    "lyt",
+    "vars"
+   ],
+   "args": [
+    {
+     "name": "vars",
+     "label": "Responder flag",
+     "editor": "column",
+     "main": true
+    },
+    {
+     "name": "method",
+     "label": "Interval",
+     "editor": "text"
+    }
+   ],
+   "palette": false,
+   "pkg": "tern"
+  },
+  {
+   "fn": "count_abnormal",
+   "label": "Abnormal values",
+   "cat": "analyze",
+   "help": "Patients with low or high values.",
+   "summary": "Abnormal {var}",
+   "input": true,
+   "formals": [
+    "lyt",
+    "var",
+    "abnormal"
+   ],
+   "args": [
+    {
+     "name": "var",
+     "label": "Range indicator",
+     "editor": "column",
+     "main": true
+    },
+    {
+     "name": "abnormal",
+     "label": "Abnormal values",
+     "editor": "code"
+    }
+   ],
+   "palette": false,
+   "pkg": "tern"
+  },
+  {
+   "fn": "build_table",
+   "label": "Build table",
+   "cat": "output",
+   "help": "Computes the table: the layout applied to the rows. The column counts (N) can come from other rows, e.g. all subjects.",
+   "summary": "{lyt} applied to {df}{alt_counts_df?, N from }{?alt_counts_df}",
+   "input": false,
+   "formals": [
+    "lyt",
+    "df",
+    "alt_counts_df",
+    "col_counts"
+   ],
+   "args": [
+    {
+     "name": "lyt",
+     "label": "Layout",
+     "editor": "data",
+     "main": true
+    },
+    {
+     "name": "df",
+     "label": "Rows",
+     "editor": "data",
+     "main": true
+    },
+    {
+     "name": "alt_counts_df",
+     "label": "Column counts (N) from",
+     "editor": "data"
+    }
+   ],
+   "insert": [
+    {
+     "name": "lyt",
+     "ref": null
+    },
+    {
+     "name": "df",
+     "ref": null
+    }
+   ],
+   "palette": true,
+   "hint": "tbl",
+   "pkg": "tern"
+  },
+  {
+   "fn": "prune_table",
+   "label": "Drop empty rows",
+   "cat": "output",
+   "help": "Removes the rows where every count is zero.",
+   "summary": "Drop empty rows",
+   "input": true,
+   "formals": [
+    "tt",
+    "prune_func",
+    "stop_depth",
+    "depth"
+   ],
+   "args": [
+    {
+     "name": "prune_func",
+     "label": "Rule",
+     "editor": "code",
+     "advanced": true
+    }
+   ],
+   "palette": true,
+   "pkg": "tern"
+  },
+  {
+   "fn": "sort_at_path",
+   "label": "Sort table rows",
+   "cat": "output",
+   "help": "Sorts groups of rows, e.g. body systems by the number of patients, most frequent first.",
+   "summary": "Sort {path} by {scorefun}",
+   "input": true,
+   "formals": [
+    "tt",
+    "path",
+    "scorefun",
+    "decreasing",
+    "na.pos"
+   ],
+   "args": [
+    {
+     "name": "path",
+     "label": "Rows",
+     "editor": "strings",
+     "main": true
+    },
+    {
+     "name": "scorefun",
+     "label": "By",
+     "editor": "choice",
+     "choices": [
+      "cont_n_allcols",
+      "score_occurrences",
+      "cont_n_onecol(1)"
+     ]
+    },
+    {
+     "name": "decreasing",
+     "label": "Largest first",
+     "editor": "bool"
+    }
+   ],
+   "insert": [
+    {
+     "name": "path",
+     "value": "c(\"\")"
+    },
+    {
+     "name": "scorefun",
+     "value": "cont_n_allcols"
+    }
+   ],
+   "palette": true,
+   "pkg": "tern"
+  },
+  {
+   "fn": "as_listing",
+   "label": "Listing",
+   "cat": "output",
+   "help": "Shows the rows as a listing: key columns (e.g. arm, patient) are shown once per group.",
+   "summary": "Listing by {key_cols}",
+   "input": true,
+   "formals": [
+    "df",
+    "key_cols",
+    "disp_cols",
+    "non_disp_cols",
+    "unique_rows"
+   ],
+   "args": [
+    {
+     "name": "key_cols",
+     "label": "Key columns",
+     "editor": "columns",
+     "main": true
+    },
+    {
+     "name": "disp_cols",
+     "label": "Other columns",
+     "editor": "columns"
+    },
+    {
+     "name": "main_title",
+     "label": "Title",
+     "editor": "text"
+    },
+    {
+     "name": "unique_rows",
+     "label": "Remove duplicates",
+     "editor": "bool",
+     "advanced": true
+    }
+   ],
+   "insert": [
+    {
+     "name": "key_cols",
+     "value": "c(\"USUBJID\")"
+    }
+   ],
+   "palette": true,
+   "hint": "lst",
+   "pkg": "rlistings"
+  },
+  {
+   "fn": "g_km",
+   "label": "Kaplan-Meier plot",
+   "cat": "output",
+   "help": "Survival curves by group, with the numbers at risk.",
+   "summary": "Kaplan-Meier curves of {df}",
+   "input": false,
+   "formals": [
+    "df",
+    "variables"
+   ],
+   "args": [
+    {
+     "name": "df",
+     "label": "Rows",
+     "editor": "data",
+     "main": true
+    },
+    {
+     "name": "variables",
+     "label": "Variables",
+     "editor": "code"
+    }
+   ],
+   "palette": false,
+   "hint": "plot",
+   "pkg": "tern"
+  },
+  {
+   "fn": "ard_stack",
+   "label": "ARD: statistics",
+   "cat": "analyze",
+   "help": "Computes statistics as an Analysis Results Dataset ({cards}): one row per statistic. Inside: ard_summary() for numbers (mean, SD, ...), ard_tabulate() for counts, ard_tabulate_value() for patients with a value; by the columns of By, and for all patients (Total).",
+   "summary": "Statistics{.by? by }{?.by}",
+   "input": true,
+   "formals": [
+    "data",
+    "...",
+    ".by",
+    ".overall",
+    ".missing",
+    ".attributes",
+    ".total_n",
+    ".shuffle",
+    ".by_stats"
+   ],
+   "args": [
+    {
+     "name": "...",
+     "label": "Statistics",
+     "editor": "code",
+     "dots": true,
+     "main": true
+    },
+    {
+     "name": ".by",
+     "label": "By",
+     "editor": "code",
+     "placeholder": "ACTARM"
+    },
+    {
+     "name": ".overall",
+     "label": "Total (all patients)",
+     "editor": "bool"
+    },
+    {
+     "name": ".total_n",
+     "label": "Number of patients",
+     "editor": "bool"
+    },
+    {
+     "name": ".attributes",
+     "label": "Column labels",
+     "editor": "bool",
+     "advanced": true
+    },
+    {
+     "name": ".missing",
+     "label": "Missing values",
+     "editor": "bool",
+     "advanced": true
+    },
+    {
+     "name": ".by_stats",
+     "label": "Counts of By",
+     "editor": "bool",
+     "advanced": true
+    }
+   ],
+   "insert": [
+    {
+     "name": "",
+     "value": "ard_summary(variables = AGE)"
+    },
+    {
+     "name": "",
+     "value": "ard_tabulate(variables = c(SEX, RACE))"
+    },
+    {
+     "name": ".by",
+     "value": "ACTARM"
+    },
+    {
+     "name": ".overall",
+     "value": "TRUE"
+    }
+   ],
+   "palette": true,
+   "hint": "ard_result",
+   "pkg": "cards"
+  },
+  {
+   "fn": "ard_stack_hierarchical",
+   "label": "ARD: patients by hierarchy",
+   "cat": "analyze",
+   "help": "Patients with at least one record, in all and at each level of a hierarchy (e.g. body system, then term), each patient counted once per row; N from the denominator's rows ({cards}).",
+   "summary": "Patients by {variables}{by? per }{?by}",
+   "input": true,
+   "formals": [
+    "data",
+    "variables",
+    "by",
+    "id",
+    "denominator",
+    "include",
+    "statistic",
+    "overall",
+    "over_variables",
+    "attributes",
+    "total_n",
+    "shuffle",
+    "by_stats"
+   ],
+   "args": [
+    {
+     "name": "variables",
+     "label": "Hierarchy",
+     "editor": "code",
+     "placeholder": "c(AEBODSYS, AEDECOD)",
+     "main": true
+    },
+    {
+     "name": "by",
+     "label": "By",
+     "editor": "code",
+     "placeholder": "ACTARM"
+    },
+    {
+     "name": "id",
+     "label": "Patient",
+     "editor": "code",
+     "placeholder": "USUBJID"
+    },
+    {
+     "name": "denominator",
+     "label": "N from",
+     "editor": "data"
+    },
+    {
+     "name": "overall",
+     "label": "Total (all patients)",
+     "editor": "bool"
+    },
+    {
+     "name": "over_variables",
+     "label": "Any-record row",
+     "editor": "bool"
+    },
+    {
+     "name": "statistic",
+     "label": "Statistics",
+     "editor": "code",
+     "advanced": true
+    }
+   ],
+   "insert": [
+    {
+     "name": "variables",
+     "value": "c(AEBODSYS, AEDECOD)"
+    },
+    {
+     "name": "by",
+     "value": "ACTARM"
+    },
+    {
+     "name": "id",
+     "value": "USUBJID"
+    },
+    {
+     "name": "denominator",
+     "ref": null
+    },
+    {
+     "name": "overall",
+     "value": "TRUE"
+    },
+    {
+     "name": "over_variables",
+     "value": "TRUE"
+    }
+   ],
+   "palette": true,
+   "hint": "ard_result",
+   "pkg": "cards"
+  },
+  {
+   "fn": "ard_summary",
+   "label": "ARD: numbers",
+   "cat": "analyze",
+   "help": "Summary statistics of numeric columns (N, mean, SD, median, min, max, ...), one row each ({cards}).",
+   "summary": "Summaries of {variables}",
+   "input": true,
+   "formals": [
+    "data",
+    "variables",
+    "by",
+    "strata",
+    "statistic",
+    "fmt_fun",
+    "stat_label",
+    "fmt_fn"
+   ],
+   "args": [
+    {
+     "name": "variables",
+     "label": "Columns",
+     "editor": "code",
+     "main": true
+    },
+    {
+     "name": "by",
+     "label": "By",
+     "editor": "code"
+    },
+    {
+     "name": "statistic",
+     "label": "Statistics",
+     "editor": "code"
+    }
+   ],
+   "palette": false,
+   "pkg": "cards"
+  },
+  {
+   "fn": "ard_tabulate",
+   "label": "ARD: counts",
+   "cat": "analyze",
+   "help": "Counts and percentages of each value of the columns (n, N, %), one row each ({cards}).",
+   "summary": "Counts of {variables}",
+   "input": true,
+   "formals": [
+    "data",
+    "variables",
+    "by",
+    "strata",
+    "statistic",
+    "denominator",
+    "fmt_fun",
+    "stat_label",
+    "fmt_fn"
+   ],
+   "args": [
+    {
+     "name": "variables",
+     "label": "Columns",
+     "editor": "code",
+     "main": true
+    },
+    {
+     "name": "by",
+     "label": "By",
+     "editor": "code"
+    },
+    {
+     "name": "denominator",
+     "label": "N from",
+     "editor": "code"
+    }
+   ],
+   "palette": false,
+   "pkg": "cards"
+  },
+  {
+   "fn": "ard_tabulate_value",
+   "label": "ARD: patients with a value",
+   "cat": "analyze",
+   "help": "How many rows have one value of each column (e.g. TRUE: patients with a flag), with N and % ({cards}).",
+   "summary": "Rows where {variables} is {value}",
+   "input": true,
+   "formals": [
+    "data",
+    "variables",
+    "by",
+    "strata",
+    "value",
+    "statistic",
+    "denominator",
+    "fmt_fun",
+    "stat_label",
+    "fmt_fn"
+   ],
+   "args": [
+    {
+     "name": "variables",
+     "label": "Columns",
+     "editor": "code",
+     "main": true
+    },
+    {
+     "name": "value",
+     "label": "Value",
+     "editor": "code"
+    },
+    {
+     "name": "by",
+     "label": "By",
+     "editor": "code"
+    }
+   ],
+   "palette": false,
+   "pkg": "cards"
+  },
+  {
+   "fn": "ard_tabulate_rows",
+   "label": "ARD: number of rows",
+   "cat": "analyze",
+   "help": "The number of rows (e.g. of adverse events), in all or per group ({cards}).",
+   "summary": "Number of rows{strata? per }{?strata}",
+   "input": true,
+   "formals": [
+    "data",
+    "colname",
+    "by",
+    "strata",
+    "fmt_fun"
+   ],
+   "args": [
+    {
+     "name": "by",
+     "label": "By",
+     "editor": "code"
+    },
+    {
+     "name": "strata",
+     "label": "Per",
+     "editor": "code"
+    }
+   ],
+   "palette": false,
+   "pkg": "cards"
+  },
+  {
+   "fn": "bind_ard",
+   "label": "ARD: bind",
+   "cat": "analyze",
+   "help": "Puts several ARDs together into one ({cards}).",
+   "summary": "Bind {...}",
+   "input": false,
+   "formals": [
+    "...",
+    ".distinct",
+    ".update",
+    ".order",
+    ".quiet"
+   ],
+   "args": [
+    {
+     "name": "...",
+     "label": "ARDs",
+     "editor": "data",
+     "dots": true,
+     "main": true
+    }
+   ],
+   "insert": [
+    {
+     "name": "",
+     "ref": null
+    }
+   ],
+   "palette": true,
+   "hint": "ard_result",
+   "pkg": "cards"
+  },
+  {
+   "fn": "sort_ard_hierarchical",
+   "label": "ARD: sort",
+   "cat": "analyze",
+   "help": "Sorts the rows of a hierarchical ARD, the most frequent first (or alphabetically) ({cards}).",
+   "summary": "Sort {sort?}{?sort}",
+   "input": true,
+   "formals": [
+    "x",
+    "sort",
+    "by_level"
+   ],
+   "args": [
+    {
+     "name": "sort",
+     "label": "Order",
+     "editor": "code",
+     "main": true
+    }
+   ],
+   "palette": false,
+   "pkg": "cards"
+  },
+  {
+   "fn": "filter_ard_hierarchical",
+   "label": "ARD: keep rows",
+   "cat": "analyze",
+   "help": "Keeps the rows of a hierarchical ARD that meet a condition, e.g. p >= 0.05 ({cards}).",
+   "summary": "Keep where {filter}",
+   "input": true,
+   "formals": [
+    "x",
+    "filter",
+    "var",
+    "keep_empty",
+    "quiet"
+   ],
+   "args": [
+    {
+     "name": "filter",
+     "label": "Condition",
+     "editor": "code",
+     "main": true
+    }
+   ],
+   "palette": false,
+   "pkg": "cards"
+  },
+  {
+   "fn": "tbl_ard_summary",
+   "label": "Table from an ARD",
+   "cat": "output",
+   "help": "The display table of an ARD of summaries and counts ({gtsummary}): one column per value of By.",
+   "summary": "Table{by? by }{?by}",
+   "input": true,
+   "formals": [
+    "cards",
+    "by",
+    "statistic",
+    "type",
+    "label",
+    "missing",
+    "missing_text",
+    "missing_stat",
+    "include",
+    "overall"
+   ],
+   "args": [
+    {
+     "name": "by",
+     "label": "Columns by",
+     "editor": "code",
+     "main": true
+    },
+    {
+     "name": "overall",
+     "label": "Total column",
+     "editor": "bool"
+    },
+    {
+     "name": "statistic",
+     "label": "Shown as",
+     "editor": "code"
+    },
+    {
+     "name": "label",
+     "label": "Labels",
+     "editor": "code"
+    },
+    {
+     "name": "include",
+     "label": "Rows",
+     "editor": "code",
+     "advanced": true
+    }
+   ],
+   "insert": [
+    {
+     "name": "by",
+     "value": "ACTARM"
+    },
+    {
+     "name": "overall",
+     "value": "TRUE"
+    }
+   ],
+   "palette": true,
+   "hint": "result",
+   "pkg": "gtsummary"
+  },
+  {
+   "fn": "tbl_ard_hierarchical",
+   "label": "Hierarchical table from an ARD",
+   "cat": "output",
+   "help": "The display table of a hierarchical ARD (e.g. body system, then term) ({gtsummary}).",
+   "summary": "Table of {variables}{by? by }{?by}",
+   "input": true,
+   "formals": [
+    "cards",
+    "variables",
+    "by",
+    "include",
+    "statistic",
+    "label"
+   ],
+   "args": [
+    {
+     "name": "variables",
+     "label": "Hierarchy",
+     "editor": "code",
+     "main": true
+    },
+    {
+     "name": "by",
+     "label": "Columns by",
+     "editor": "code"
+    },
+    {
+     "name": "label",
+     "label": "Labels",
+     "editor": "code"
+    }
+   ],
+   "insert": [
+    {
+     "name": "variables",
+     "value": "c(AEBODSYS, AEDECOD)"
+    },
+    {
+     "name": "by",
+     "value": "ACTARM"
+    }
+   ],
+   "palette": true,
+   "hint": "result",
+   "pkg": "gtsummary"
+  },
+  {
+   "fn": "ggplot",
+   "label": "Plot",
+   "cat": "plot",
+   "help": "Starts a graph of the rows above it: choose what goes on each axis, then add layers (points, lines, boxes...) below.",
+   "summary": "Plot {mapping}",
+   "input": true,
+   "formals": [
+    "data",
+    "mapping"
+   ],
+   "args": [
+    {
+     "name": "mapping",
+     "label": "Axes and colours",
+     "editor": "aes",
+     "main": true
+    }
+   ],
+   "insert": [
+    {
+     "name": "",
+     "value": "aes(x = AGE)"
+    }
+   ],
+   "palette": true,
+   "hint": "plot",
+   "pkg": "ggplot2"
+  },
+  {
+   "fn": "geom_point",
+   "label": "Points",
+   "cat": "plot",
+   "help": "A point per row.",
+   "input": true,
+   "op": "+",
+   "formals": [
+    "mapping",
+    "data",
+    "stat",
+    "position",
+    "..."
+   ],
+   "args": [
+    {
+     "name": "size",
+     "label": "Size",
+     "editor": "number"
+    },
+    {
+     "name": "alpha",
+     "label": "Opacity",
+     "editor": "number"
+    }
+   ],
+   "palette": true,
+   "pkg": "ggplot2"
+  },
+  {
+   "fn": "geom_line",
+   "label": "Lines",
+   "cat": "plot",
+   "help": "Lines joining the rows, in order of x.",
+   "input": true,
+   "op": "+",
+   "formals": [
+    "mapping",
+    "data",
+    "stat",
+    "position",
+    "..."
+   ],
+   "args": [
+    {
+     "name": "linewidth",
+     "label": "Width",
+     "editor": "number"
+    },
+    {
+     "name": "alpha",
+     "label": "Opacity",
+     "editor": "number"
+    }
+   ],
+   "palette": true,
+   "pkg": "ggplot2"
+  },
+  {
+   "fn": "geom_boxplot",
+   "label": "Box plot",
+   "cat": "plot",
+   "help": "Median, quartiles and outliers per group.",
+   "input": true,
+   "op": "+",
+   "formals": [
+    "mapping",
+    "data",
+    "stat",
+    "position",
+    "..."
+   ],
+   "args": [
+    {
+     "name": "width",
+     "label": "Width",
+     "editor": "number"
+    }
+   ],
+   "palette": true,
+   "pkg": "ggplot2"
+  },
+  {
+   "fn": "geom_col",
+   "label": "Bars",
+   "cat": "plot",
+   "help": "A bar per row, as high as its y value.",
+   "input": true,
+   "op": "+",
+   "formals": [
+    "mapping",
+    "data",
+    "stat",
+    "position",
+    "..."
+   ],
+   "args": [
+    {
+     "name": "width",
+     "label": "Width",
+     "editor": "number"
+    }
+   ],
+   "palette": true,
+   "pkg": "ggplot2"
+  },
+  {
+   "fn": "geom_bar",
+   "label": "Bar counts",
+   "cat": "plot",
+   "help": "A bar per value of x, as high as its number of rows.",
+   "input": true,
+   "op": "+",
+   "formals": [
+    "mapping",
+    "data",
+    "stat",
+    "position",
+    "..."
+   ],
+   "args": [],
+   "palette": true,
+   "pkg": "ggplot2"
+  },
+  {
+   "fn": "geom_histogram",
+   "label": "Histogram",
+   "cat": "plot",
+   "help": "The distribution of x in bins.",
+   "input": true,
+   "op": "+",
+   "formals": [
+    "mapping",
+    "data",
+    "stat",
+    "position",
+    "..."
+   ],
+   "args": [
+    {
+     "name": "bins",
+     "label": "Bins",
+     "editor": "number"
+    }
+   ],
+   "insert": [
+    {
+     "name": "bins",
+     "value": "30"
+    }
+   ],
+   "palette": true,
+   "pkg": "ggplot2"
+  },
+  {
+   "fn": "geom_errorbar",
+   "label": "Error bars",
+   "cat": "plot",
+   "help": "Vertical intervals (ymin to ymax).",
+   "input": true,
+   "op": "+",
+   "formals": [
+    "mapping",
+    "data",
+    "stat",
+    "position",
+    "..."
+   ],
+   "args": [],
+   "palette": true,
+   "pkg": "ggplot2"
+  },
+  {
+   "fn": "stat_summary",
+   "label": "Summary layer",
+   "cat": "plot",
+   "help": "A summary (e.g. the mean) per value of x.",
+   "input": true,
+   "op": "+",
+   "formals": [
+    "mapping",
+    "data",
+    "stat",
+    "position",
+    "..."
+   ],
+   "args": [
+    {
+     "name": "fun",
+     "label": "Summary",
+     "editor": "code"
+    },
+    {
+     "name": "geom",
+     "label": "Drawn as",
+     "editor": "text"
+    }
+   ],
+   "palette": true,
+   "pkg": "ggplot2"
+  },
+  {
+   "fn": "facet_wrap",
+   "label": "Small multiples",
+   "cat": "plot",
+   "help": "One panel per value of a variable.",
+   "summary": "One panel per {1}",
+   "input": true,
+   "op": "+",
+   "formals": [
+    "facets",
+    "nrow",
+    "ncol",
+    "scales"
+   ],
+   "args": [
+    {
+     "name": "facets",
+     "label": "Panels by",
+     "editor": "code",
+     "main": true
+    },
+    {
+     "name": "scales",
+     "label": "Axes",
+     "editor": "choice",
+     "choices": [
+      "\"fixed\"",
+      "\"free\"",
+      "\"free_x\"",
+      "\"free_y\""
+     ]
+    }
+   ],
+   "insert": [
+    {
+     "name": "",
+     "value": "~ARM"
+    }
+   ],
+   "palette": true,
+   "pkg": "ggplot2"
+  },
+  {
+   "fn": "labs",
+   "label": "Titles",
+   "cat": "plot",
+   "help": "The title and the names of the axes.",
+   "summary": "{title?“}{?title}{title?”}{title?!Axis and legend names}",
+   "input": true,
+   "op": "+",
+   "formals": [
+    "...",
+    "title",
+    "subtitle",
+    "caption",
+    "tag",
+    "x",
+    "y",
+    "colour",
+    "fill"
+   ],
+   "args": [
+    {
+     "name": "title",
+     "label": "Title",
+     "editor": "text",
+     "main": true
+    },
+    {
+     "name": "x",
+     "label": "x axis",
+     "editor": "text"
+    },
+    {
+     "name": "y",
+     "label": "y axis",
+     "editor": "text"
+    },
+    {
+     "name": "colour",
+     "label": "Colour legend",
+     "editor": "text"
+    },
+    {
+     "name": "fill",
+     "label": "Fill legend",
+     "editor": "text"
+    }
+   ],
+   "insert": [
+    {
+     "name": "title",
+     "value": "\"Title\""
+    }
+   ],
+   "palette": true,
+   "pkg": "ggplot2"
+  },
+  {
+   "fn": "theme_minimal",
+   "label": "Minimal theme",
+   "cat": "plot",
+   "help": "A clean look without background.",
+   "input": true,
+   "op": "+",
+   "formals": [
+    "base_size",
+    "base_family"
+   ],
+   "args": [
+    {
+     "name": "base_size",
+     "label": "Text size",
+     "editor": "number"
+    }
+   ],
+   "palette": true,
+   "pkg": "ggplot2"
+  },
+  {
+   "fn": "theme",
+   "label": "Theme tweaks",
+   "cat": "plot",
+   "help": "Fine-tunes the look (legend position, text, ...).",
+   "input": true,
+   "op": "+",
+   "formals": [
+    "mapping",
+    "data",
+    "stat",
+    "position",
+    "..."
+   ],
+   "args": [],
+   "palette": false,
+   "pkg": "ggplot2"
+  },
+  {
+   "fn": "scale_y_log10",
+   "label": "Log scale (y)",
+   "cat": "plot",
+   "help": "Logarithmic y axis.",
+   "input": true,
+   "op": "+",
+   "formals": [
+    "mapping",
+    "data",
+    "stat",
+    "position",
+    "..."
+   ],
+   "args": [],
+   "palette": true,
+   "pkg": "ggplot2"
+  }
+ ],
+ "categories": [
+  {
+   "id": "data",
+   "label": "Data",
+   "help": "Where the rows come from"
+  },
+  {
+   "id": "prep",
+   "label": "Prepare",
+   "help": "Filter, derive, join and reshape rows"
+  },
+  {
+   "id": "layout",
+   "label": "Table layout",
+   "help": "Columns and row groups of a table"
+  },
+  {
+   "id": "analyze",
+   "label": "Statistics",
+   "help": "What each cell of a table shows"
+  },
+  {
+   "id": "output",
+   "label": "Output",
+   "help": "Tables, listings and graphs"
+  },
+  {
+   "id": "plot",
+   "label": "Plot layers",
+   "help": "Build a graph layer by layer"
+  },
+  {
+   "id": "value",
+   "label": "Values",
+   "help": "Lists of values used by other blocks"
+  },
+  {
+   "id": "code",
+   "label": "R code",
+   "help": "Anything else, written in R"
+  }
+ ],
+ "datasets": {
+  "ADSL": "Subjects",
+  "ADAE": "Adverse events",
+  "ADAETTE": "AE time to event",
+  "ADCM": "Concomitant medications",
+  "ADEG": "ECG",
+  "ADEX": "Exposure",
+  "ADLB": "Lab results",
+  "ADLBPCA": "Lab results, one row per subject",
+  "ADQS": "Questionnaires",
+  "ADRS": "Tumour response",
+  "ADTTE": "Time to event",
+  "ADVS": "Vital signs",
+  "ADPC": "PK concentrations",
+  "ADPP": "PK parameters",
+  "ADAB": "Anti-drug antibodies",
+  "ADMH": "Medical history",
+  "ADHY": "Hy's law"
+ }
+}

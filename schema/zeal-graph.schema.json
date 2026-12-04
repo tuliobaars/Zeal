@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeal.local/schema/zeal-graph.schema.json",
+  "title": "Block graph, version 1 (Gen 4's, R/blocks_graph.R)",
+  "description": "Written to accept what R sends today: `packages` is a string when there is one package (jsonlite's auto_unbox), an array otherwise. Zeal always writes arrays.",
+  "type": "object",
+  "required": ["version", "nodes"],
+  "properties": {
+    "version": {"const": 1},
+    "packages": {"oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}]},
+    "nodes": {"type": "array", "items": {"$ref": "#/$defs/node"}},
+    "result": {"type": ["string", "null"]},
+    "template": {"type": ["string", "null"]},
+    "title": {"type": ["string", "null"]},
+    "type": {"type": ["string", "null"], "description": "Table, Listing, Graph (TLG templates); Dataset (Zeal pipelines). Not documented in R/blocks_graph.R."}
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^n[0-9]+$"},
+    "arg": {
+      "type": "object", "required": ["name"], "additionalProperties": false,
+      "properties": {"name": {"type": "string"}, "value": {"type": ["string", "null"]}, "ref": {"oneOf": [{"$ref": "#/$defs/id"}, {"type": "null"}]}},
+      "oneOf": [{"required": ["value"]}, {"required": ["ref"]}]
+    },
+    "node": {
+      "type": "object",
+      "required": ["id", "type"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "type": {"enum": ["dataset", "call", "expr", "code"]},
+        "dataset": {"type": "string"},
+        "fn": {"type": "string"},
+        "args": {"type": "array", "items": {"$ref": "#/$defs/arg"}},
+        "code": {"type": "string"},
+        "input": {"oneOf": [{"$ref": "#/$defs/id"}, {"type": "null"}]},
+        "op": {"enum": ["%>%", "+"]},
+        "name": {"type": ["string", "null"]},
+        "note": {"type": ["string", "null"]},
+        "order": {"type": "number"},
+        "off": {"type": "boolean"}
+      },
+      "allOf": [
+        {"if": {"properties": {"type": {"const": "dataset"}}}, "then": {"required": ["dataset"]}},
+        {"if": {"properties": {"type": {"const": "call"}}}, "then": {"required": ["fn", "args"]}},
+        {"if": {"properties": {"type": {"enum": ["expr", "code"]}}}, "then": {"required": ["code"]}}
+      ]
+    }
+  }
+}

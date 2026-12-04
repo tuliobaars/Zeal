@@ -1,0 +1,17 @@
+{
+  "name": "zeal",
+  "version": "0.5.0",
+  "private": true,
+  "description": "Zeal (Gen 5): ADaM blocks for the canvas, Python runtime, JS/Node contract tests",
+  "license": "MIT",
+  "scripts": {
+    "build": "python3 -m zeal build",
+    "test:py": "python3 -m pytest -q",
+    "test:js": "playwright test",
+    "test": "npm run build && npm run test:py && npm run test:js"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "1.56.1"
+  }
+}

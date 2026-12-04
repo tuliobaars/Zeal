@@ -1,0 +1,353 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeal.local/schema/zeal-block.schema.json",
+  "title": "Zeal block",
+  "description": "One block of the canvas registry. The core is Gen 4's block, exactly as R/blocks_registry.R (bk_block(), bk_arg()) sends it to the browser: every one of Gen 4's 68 blocks validates against it (tests/test_schema.py). Zeal adds one namespaced key, `zeal`, which the canvas ignores; blocks in the category `adam` must have it.",
+  "type": "object",
+  "required": [
+    "fn",
+    "label",
+    "cat",
+    "help",
+    "input",
+    "formals",
+    "args",
+    "palette"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "fn": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Function name as written in the code: R (filter, tidyr::pivot_wider) or a Zeal block (adam.derive_trt_dates)."
+    },
+    "label": {
+      "type": "string",
+      "minLength": 1
+    },
+    "cat": {
+      "type": "string",
+      "enum": [
+        "data",
+        "prep",
+        "layout",
+        "analyze",
+        "output",
+        "plot",
+        "value",
+        "code",
+        "adam"
+      ]
+    },
+    "help": {
+      "type": "string",
+      "minLength": 1
+    },
+    "summary": {
+      "type": "string",
+      "description": "One line on the block: {arg} is the argument's value, {arg?text} shows text if the argument is set, {?arg} its value if set, {arg?!text} text if not set, {N} the N-th formal."
+    },
+    "input": {
+      "type": "boolean"
+    },
+    "op": {
+      "enum": [
+        "%>%",
+        "+"
+      ]
+    },
+    "formals": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "args": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/arg"
+      }
+    },
+    "insert": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/insert"
+      }
+    },
+    "palette": {
+      "type": "boolean"
+    },
+    "hint": {
+      "type": "string"
+    },
+    "icon": {
+      "type": "string",
+      "description": "an icon's name in the registry's `icons` (or the SVG markup itself)"
+    },
+    "pkg": {
+      "type": "string"
+    },
+    "zeal": {
+      "$ref": "#/$defs/zeal"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "cat": {
+            "const": "adam"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "zeal"
+        ]
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "zeal"
+        ]
+      },
+      "then": {
+        "properties": {
+          "input": {
+            "const": true
+          },
+          "formals": {
+            "prefixItems": [
+              {
+                "const": "data"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "arg": {
+      "type": "object",
+      "required": [
+        "name",
+        "label",
+        "editor"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "label": {
+          "type": "string"
+        },
+        "editor": {
+          "enum": [
+            "column",
+            "columns",
+            "symbols",
+            "conditions",
+            "assign",
+            "labels",
+            "text",
+            "number",
+            "bool",
+            "choice",
+            "strings",
+            "named",
+            "aes",
+            "data",
+            "code"
+          ]
+        },
+        "choices": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "R code of each choice (\"\\\"ADSL\\\"\")."
+        },
+        "help": {
+          "type": "string"
+        },
+        "dots": {
+          "const": true
+        },
+        "placeholder": {
+          "type": "string"
+        },
+        "main": {
+          "const": true
+        },
+        "advanced": {
+          "const": true
+        }
+      }
+    },
+    "insert": {
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string",
+          "description": "R code"
+        },
+        "ref": {
+          "type": "null",
+          "description": "an empty wire socket"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "value"
+          ]
+        },
+        {
+          "required": [
+            "ref"
+          ]
+        }
+      ]
+    },
+    "zeal": {
+      "type": "object",
+      "required": [
+        "runtime",
+        "impl",
+        "dataset",
+        "reads",
+        "requires",
+        "derives",
+        "rows",
+        "version",
+        "stage"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "runtime": {
+          "enum": [
+            "python",
+            "js"
+          ]
+        },
+        "impl": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_.]*:[A-Za-z_][A-Za-z0-9_]*$"
+        },
+        "dataset": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^AD[A-Z0-9]{1,6}$"
+          },
+          "minItems": 1
+        },
+        "reads": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "arg",
+              "domain",
+              "vars"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "arg": {
+                "type": "string"
+              },
+              "domain": {
+                "type": "string",
+                "pattern": "^((SUPP)?[A-Z]{2}|AD[A-Z0-9]{1,6})$"
+              },
+              "vars": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Z][A-Z0-9]{0,7}$"
+                },
+                "minItems": 1
+              }
+            }
+          }
+        },
+        "requires": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/varname"
+          }
+        },
+        "derives": {
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/varname"
+              }
+            },
+            {
+              "type": "object",
+              "required": [
+                "arg"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "arg": {
+                  "type": "string"
+                },
+                "suffixes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[A-Z0-9]{1,4}$"
+                  },
+                  "minItems": 1
+                }
+              },
+              "description": "the argument names the columns; with suffixes, it is a prefix (SMQ01 -> SMQ01NAM, SMQ01SC)"
+            }
+          ]
+        },
+        "rows": {
+          "enum": [
+            "preserve",
+            "subject",
+            "any"
+          ]
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$"
+        },
+        "stage": {
+          "enum": [
+            "start",
+            "merge",
+            "timing",
+            "flags",
+            "events",
+            "groups",
+            "finish"
+          ],
+          "description": "The task: the block's region on the pipeline board, left to right."
+        }
+      }
+    },
+    "varname": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9]{0,7}$",
+      "description": "SAS V5 / XPT-safe: 8 characters, upper case"
+    }
+  }
+}
