@@ -464,8 +464,7 @@ def can(u: dict | None, perm: str, s: Store | None = None) -> bool:
     return perm in PERMS.get(u["role"], set())
 
 
-TEAM_PATHS = ("/tracker", "/dashboard", "/admin", "/account", "/api/tracker", "/api/admin", "/api/account", "/api/dashboard",
-              "/api/presence")
+TEAM_PATHS = ("/tracker", "/dashboard", "/admin", "/account", "/api/tracker", "/api/admin", "/api/account", "/api/dashboard")
 PUBLIC_PATHS = ("/login", "/logout", "/api/login", "/api/logout", "/api/session", "/api/setup", "/api/health")
 
 

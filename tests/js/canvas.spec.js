@@ -2,7 +2,7 @@
 // Gen 4's canvas (zeal_editor.js and its CSS, unchanged) with
 // Zeal's registry, driving the Python runtime: what the canvas sends is run by
 // `python3 -m zeal run` and its status sent back, as Shiny would.
-const { test, expect } = require("@playwright/test");
+const { test, expect } = require("./fixtures");  // Playwright's, with the scripts' coverage when asked
 const { execFileSync } = require("child_process");
 const fs = require("fs");
 const path = require("path");

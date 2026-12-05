@@ -9,7 +9,11 @@
     "test:py": "python3 -m pytest -q",
     "test:js": "playwright test",
     "test": "npm run build && npm run test:py && npm run test:js",
-    "offline": "python3 -m zeal offline"
+    "offline": "python3 -m zeal offline",
+    "demo": "node tools/demo.js",
+    "coverage:py": "python3 -m pytest -q --cov=zeal --cov-report=term --cov-report=json:build/coverage.json --cov-fail-under=88",
+    "coverage:js": "node -e \"for (const d of ['build/js-coverage','build/node-coverage']) require('fs').rmSync(d,{recursive:true,force:true})\" && ZEAL_JS_COVERAGE=1 NODE_V8_COVERAGE=build/node-coverage playwright test --project=chromium && node tools/js_coverage.js --min=65",
+    "submission": "python3 tools/make_submission.py ../submission --check"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

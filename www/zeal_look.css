@@ -1,0 +1,101 @@
+/* SPDX-License-Identifier: MIT
+ * Zeal's look, loaded last on every page (host and offline):
+ *   fonts     Lexend (the default), Helvetica Neue (the system's copy: macOS
+ *             and iOS have it; elsewhere its metric twins), or the system's
+ *             UI font (Appearance › Font); a hierarchy of headings by weight,
+ *             not only by size and bold (Appearance › Headings)
+ *   tables    every data table in subtle alternate rows, a tinted header, the
+ *             row under the pointer marked
+ *   buttons   a subtle colour per kind of action: actions (teal), data and
+ *             files (violet), the team (mint), what deletes (crimson); the
+ *             main action of a place stays the filled mint
+ * Colours are Zeal's tokens only (tests/test_theme.py).
+ */
+
+/* ---- fonts ------------------------------------------------------------------------------------------- */
+html[data-zl-font="helvetica"] {
+  --zl-font: "Helvetica Neue", "HelveticaNeue", "Helvetica Neue LT Pro", "Helvetica Neue LT Std", "Neue Haas Grotesk Text Pro",
+    Helvetica, Arial, "Nimbus Sans", "Liberation Sans", sans-serif;
+}
+html[data-zl-font="system"] { --zl-font: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, Cantarell, sans-serif; }
+html[data-zl-font="helvetica"] body, html[data-zl-font="system"] body { letter-spacing: .003em; }
+
+/* ---- headings by weight: Headings › By weight (and the default with Helvetica Neue) ---------------------
+   h1 light and large, h2 regular, h3 medium, h4 small capitals; the labels of a place medium, the body regular */
+html[data-zl-weights="graded"], html[data-zl-font="helvetica"]:not([data-zl-weights="bold"]) {
+  --zl-w-h1: 300; --zl-w-h2: 400; --zl-w-h3: 500; --zl-w-h4: 600; --zl-w-label: 500; --zl-w-strong: 600;
+}
+html[data-zl-weights="graded"] :is(h1, .zt-title h1, .zd-head h1, .zt-head h1, .za-pane h1, .bk-gal-head h2),
+html[data-zl-font="helvetica"]:not([data-zl-weights="bold"]) :is(h1, .zt-title h1, .zd-head h1, .zt-head h1, .za-pane h1, .bk-gal-head h2) {
+  font-weight: var(--zl-w-h1); letter-spacing: -.012em; font-size: 1.6em;
+}
+html[data-zl-weights="graded"] :is(h2, .zd-card h3, .zl-dialog-head b),
+html[data-zl-font="helvetica"]:not([data-zl-weights="bold"]) :is(h2, .zd-card h3, .zl-dialog-head b) { font-weight: var(--zl-w-h2); letter-spacing: -.005em; }
+html[data-zl-weights="graded"] h3, html[data-zl-font="helvetica"]:not([data-zl-weights="bold"]) h3 { font-weight: var(--zl-w-h3); }
+html[data-zl-weights="graded"] :is(h4, .bk-pal-sec-head, .bk-gal-section > h3, .zl-mm-panel-head b),
+html[data-zl-font="helvetica"]:not([data-zl-weights="bold"]) :is(h4, .bk-pal-sec-head, .bk-gal-section > h3, .zl-mm-panel-head b) {
+  font-weight: var(--zl-w-h4); text-transform: uppercase; letter-spacing: .06em; font-size: .78em;
+}
+html[data-zl-weights="graded"] :is(.zd-kpi b, .zt-th-label, .zl-nav > a, .zl-nav-btn),
+html[data-zl-font="helvetica"]:not([data-zl-weights="bold"]) :is(.zd-kpi b, .zt-th-label, .zl-nav > a, .zl-nav-btn) { font-weight: var(--zl-w-label); }
+html[data-zl-weights="graded"] .zd-kpi b, html[data-zl-font="helvetica"]:not([data-zl-weights="bold"]) .zd-kpi b { font-weight: 300; font-size: 30px; }
+
+/* ---- tables: subtle alternate rows, a tinted header, the row under the pointer ------------------------- */
+:root { --zl-zebra: color-mix(in srgb, var(--zl-teal-500) 6%, transparent); --zl-zebra-head: color-mix(in srgb, var(--zl-teal-500) 11%, var(--zl-panel));
+  --zl-zebra-hover: color-mix(in srgb, var(--zl-mint-500) 16%, transparent); }
+html[data-zl-theme="dark"] { --zl-zebra: color-mix(in srgb, var(--zl-teal-300) 7%, transparent); --zl-zebra-head: color-mix(in srgb, var(--zl-teal-300) 12%, var(--zl-panel));
+  --zl-zebra-hover: color-mix(in srgb, var(--zl-mint-400) 14%, transparent); }
+:is(.zeal-rtable, .zeal-listing, .za-table, .za-arm-table, .za-summary, .tn-sl-table, .tn-learn-table, .tn-mini-table, .tn-so-table, .zb-table,
+    .bk-ard-table, .bk-wk-table, .tn-table-grid, .zt-table, .zt-pin-table) tbody tr:nth-child(even) > :is(td, th) { background-color: var(--zl-zebra); }
+:is(.za-table, .za-arm-table, .tn-sl-table, .tn-learn-table, .zb-table, .bk-ard-table, .bk-wk-table, .tn-table-grid, .zt-table) thead :is(th, td) {
+  background-color: var(--zl-zebra-head);
+}
+:is(.zeal-rtable, .zeal-listing, .za-table, .tn-sl-table, .tn-learn-table, .zb-table, .bk-ard-table, .tn-table-grid, .zt-table) tbody tr:hover > :is(td, th) {
+  background-color: var(--zl-zebra-hover);
+}
+.zt-grid tbody tr:nth-child(even) td { background: var(--zl-zebra); }
+.zt-grid tbody tr:hover td:not(.zt-sel) { background: var(--zl-zebra-hover); }
+.zt-grid thead th { background: var(--zl-zebra-head); }
+
+/* ---- buttons: a subtle colour per kind ------------------------------------------------------------------ */
+/* actions (the default): a teal tint instead of white */
+.zl-btn:not(.zl-btn-primary):not(.zt-danger), .bk-btn:not(.bk-btn-primary) {
+  background: color-mix(in srgb, var(--zl-teal-500) 8%, var(--zl-panel));
+  border-color: color-mix(in srgb, var(--zl-teal-600) 26%, var(--zl-line));
+  color: var(--zl-teal-900);
+}
+.zl-btn:not(.zl-btn-primary):not(.zt-danger):hover:not(:disabled), .bk-btn:not(.bk-btn-primary):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--zl-teal-500) 16%, var(--zl-panel)); border-color: color-mix(in srgb, var(--zl-teal-600) 45%, var(--zl-line));
+}
+/* data and files: what goes in or out (import, export, sync, the data dialog, the exports of a result) */
+:is(.zl-btn, .bk-btn):is([data-act="import"], [data-act="export"], [data-act="sync"], [data-act="deliverables"], .zl-data-btn, [data-export]:not(.bk-btn-primary), .bk-btn-report, [data-za-act="report"]) {
+  background: color-mix(in srgb, var(--zl-violet-500) 11%, var(--zl-panel));
+  border-color: color-mix(in srgb, var(--zl-violet-600) 32%, var(--zl-line));
+  color: var(--zl-violet-900);
+}
+:is(.zl-btn, .bk-btn):is([data-act="import"], [data-act="export"], [data-act="sync"], [data-act="deliverables"], .zl-data-btn, [data-export]:not(.bk-btn-primary), .bk-btn-report):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--zl-violet-500) 20%, var(--zl-panel)); border-color: color-mix(in srgb, var(--zl-violet-700) 50%, var(--zl-line));
+}
+/* templates and the gallery: where to start from */
+.bk-btn:is(.bk-btn-gallery, .bk-btn-templates, .bk-btn-new) {
+  background: color-mix(in srgb, var(--zl-mint-500) 16%, var(--zl-panel)); border-color: color-mix(in srgb, var(--zl-mint-700) 35%, var(--zl-line)); color: var(--zl-mint-900);
+}
+/* the team */
+.zl-btn.zl-team-btn { background: color-mix(in srgb, var(--zl-mint-500) 14%, var(--zl-panel)); border-color: color-mix(in srgb, var(--zl-mint-700) 32%, var(--zl-line)); color: var(--zl-mint-900); }
+/* what deletes or discards */
+.zl-btn.zt-danger, .zt-menu .zt-danger { background: color-mix(in srgb, var(--zl-crimson-500) 10%, var(--zl-panel)); border-color: color-mix(in srgb, var(--zl-crimson-700) 30%, var(--zl-line)); color: var(--zl-crimson-800); }
+.zt-menu .zt-danger { background: transparent; }
+/* icon buttons of the header and the canvas's bar: the faintest tint */
+.zl-iconbtn, .bk-tbtn { background-color: color-mix(in srgb, var(--zl-teal-500) 5%, transparent); }
+
+/* dark: the same kinds, lighter inks */
+html[data-zl-theme="dark"] .zl-btn:not(.zl-btn-primary):not(.zt-danger), html[data-zl-theme="dark"] .bk-btn:not(.bk-btn-primary) {
+  background: color-mix(in srgb, var(--zl-teal-400) 12%, var(--zl-panel)); border-color: color-mix(in srgb, var(--zl-teal-300) 28%, var(--zl-line)); color: var(--zl-teal-100);
+}
+html[data-zl-theme="dark"] :is(.zl-btn, .bk-btn):is([data-act="import"], [data-act="export"], [data-act="sync"], [data-act="deliverables"], .zl-data-btn, [data-export]:not(.bk-btn-primary), .bk-btn-report, [data-za-act="report"]) {
+  background: color-mix(in srgb, var(--zl-violet-400) 16%, var(--zl-panel)); border-color: color-mix(in srgb, var(--zl-violet-300) 32%, var(--zl-line)); color: var(--zl-violet-100);
+}
+html[data-zl-theme="dark"] .bk-btn:is(.bk-btn-gallery, .bk-btn-templates, .bk-btn-new), html[data-zl-theme="dark"] .zl-btn.zl-team-btn {
+  background: color-mix(in srgb, var(--zl-mint-400) 14%, var(--zl-panel)); border-color: color-mix(in srgb, var(--zl-mint-300) 30%, var(--zl-line)); color: var(--zl-mint-100);
+}
+html[data-zl-theme="dark"] .zl-btn.zt-danger { background: color-mix(in srgb, var(--zl-crimson-400) 16%, var(--zl-panel)); color: var(--zl-crimson-100); }

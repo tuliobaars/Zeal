@@ -3,7 +3,7 @@
 // the light / dark switch) and the app's pages on the host (/app): Learn ARD,
 // Why ARD, the Visualizations, the exploratory and TLG modules, the report
 // (zeal/shell.py, zeal/appframe.py, www/zeal_shell.js, zeal_app.js, zeal_pages.js).
-const { test, expect } = require("@playwright/test");
+const { test, expect } = require("./fixtures");  // Playwright's, with the scripts' coverage when asked
 const path = require("path");
 const { ZEAL } = require("./harness");
 

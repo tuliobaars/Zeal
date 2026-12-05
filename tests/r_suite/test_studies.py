@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from zeal import app, contract, data_source, ingest, pipeline, studies
+from zeal import app, contract, ingest, pipeline, studies
 from zeal.studies import StudyError
 from zeal.tlg import data as tdata
 

@@ -144,7 +144,9 @@ def _lab_like(adsl, params, name, visits=VISITS, pb_minmax=False, extra=None, se
                 val = base + drift + rng.normal(0, p["sd"] * p.get("noise", 0.35))
                 val = max(val, p.get("min", -math.inf))
                 val = round(float(val), p.get("digits", 2))
-                recs.append([vis, vn, day + int(rng.integers(0, 2)), val])
+                jitter = int(rng.integers(0, 2))
+                # the baseline is the day of the first dose (day 1), never after it; other visits move a day at most
+                recs.append([vis, vn, day if vn == 0 else day + jitter, val])
             base_val = next(r[3] for r in recs if r[0] == "BASELINE")
             for vis, vn, day, val in recs:
                 rows.append(dict(USUBJID=s["USUBJID"], PARAMCD=p["cd"], PARAM=p["param"], AVALU=p["unit"],

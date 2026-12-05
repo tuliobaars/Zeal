@@ -84,7 +84,6 @@ def test_the_deck_on_the_page_the_code_panes_cards():
               ".bk-deck-bar-label { display: flex; flex-direction: column;", '.bk-deck-bar[data-card="python"]'):
         assert x in css, x
     # the host writes the deck only while it is shown; native {cards} canvases are said so
-    from zeal import host
     src = (WWW.parent / "zeal" / "host.py").read_text()
     assert 'if self.deck_on.get(ns):' in src and "D.deck(" in src
     assert ard.is_native(tpl("DMT01_ARD")) and not ard.is_native(tpl("DMT01"))

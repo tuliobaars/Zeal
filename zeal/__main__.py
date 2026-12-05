@@ -2,15 +2,13 @@
 """python -m zeal <command>
 
   fixtures   (re)write the synthetic SDTM in fixtures/sdtm/
-  build      run the ADSL, ADAE and ADLB pipelines on the fixtures; write
-             build/: the registry (Zeal's, and merged with Gen 4's), the graph,
-             its status and Python code, ADSL and ADAE (CSV + JSON with
-             metadata), ADSL as a source of Gen 4's offline page, and the QC
-             compare of all three
+  build      run the ADSL pipeline on the fixtures; write build/: the registry
+             (Zeal's, and merged with Gen 4's), the graph, its status and
+             Python code, ADSL (CSV + JSON with metadata), ADSL as a source of
+             Gen 4's offline page, and the QC compare
   qc         print the QC compare
   theme      write www/zeal_tokens.css (and .json) from zeal/theme.py
-  serve      Zeal's host on http://127.0.0.1:8765/ (--port, --host, --sdtm, --state,
-             --cert and --key for HTTPS): the
+  serve      Zeal's host on http://127.0.0.1:8765/ (--port, --host, --sdtm): the
              pipeline board (/), the canvas (/canvas), the TLG Catalog
              (/catalog) and the app's pages (/app: Learn ARD, Why ARD, the
              Visualizations, the modules, the report); no R, no Shiny
@@ -19,15 +17,14 @@
   offline    Zeal in one HTML file, no server: index.html at the project's root
              (or the file given): the canvas with every template, its results
              and code, the Tutorial, the TLG Catalog and the app's pages
-             (zeal/offline.py; --templates, --no-results, --studies, --no-learn),
-             and a copy of the team's tracker (--state, --no-tracker)
+             (zeal/offline.py; --templates, --no-results, --studies, --no-learn)
+  demo       a demo team (six accounts, 20 tracker rows with six weeks of
+             history): python -m zeal demo [--reset] [--password P]
+  demo-page  demo.html: a tour of every feature with its pictures
+             (docs/demo/; npm run demo retakes them)
   admin      the team's accounts from a terminal (the first administrator
              without a browser): python -m zeal admin create NAME --role admin
              [--password P] | list | reset NAME | role NAME ROLE | access login|open
-  demo       a demo team (six accounts, every role) and tracker (twenty tasks)
-             in demo-state/: python -m zeal demo [--serve] [--reset]
-  demo-page  demo.html at the project's root: every feature, its screenshot
-             (docs/demo/, taken by tools/demo_shots.js from a demo host)
   ard        the {cards} code of an rtables program (a file) or of a TLG
              Catalog output (an id): python -m zeal ard my_table.R
   tlg        run a TLG template (its R code, by Zeal's interpreter) and print
@@ -37,7 +34,6 @@ import json
 import sys
 import time
 
-import pandas as pd
 
 from . import adam, fixtures, graph, pipelines, qc, registry, schema, r_build
 from .paths import BUILD, FIXTURES
@@ -88,6 +84,11 @@ def build() -> dict:
         (BUILD / f"{name}.py").write_text(r.status["code"])
     _dataset_files(adsl, s_adsl, "adsl")
     _dataset_files(adae, s_adae, "adae")
+    lab = graph.run(pipelines.adlb_graph(), dict(sd, ADSL=adsl))
+    if lab.result is None:
+        raise SystemExit(f"the ADLB pipeline failed: {json.dumps(lab.status['nodes'], indent=1, default=str)}")
+    adlb, s_adlb = lab.result, adam.spec_of("ADLB")
+    _dataset_files(adlb, s_adlb, "adlb")
     _json(BUILD / "adsl.source.json", r_build.encode_source(adsl, spec=s_adsl, adae=adae, adae_spec=s_adae))
     from . import codegen_cases
     _json(BUILD / "codegen.cases.json", codegen_cases.cases())
@@ -96,15 +97,9 @@ def build() -> dict:
     q_adsl = qc.qc_adsl(FIXTURES)
     cmp = {"ADSL": qc.compare(qc.normalize_prod(adsl, s_adsl), q_adsl, [v["name"] for v in s_adsl["variables"]]),
            "ADAE": qc.compare(qc.normalize_prod(adae, s_adae, key=("USUBJID", "AESEQ")), qc.qc_adae(FIXTURES, q_adsl),
-                              [v["name"] for v in s_adae["variables"]])}
-    # ADLB: from LB and the ADSL above; QC'd the same way (no data files in build/: 14,000 rows)
-    lab = graph.run(pipelines.adlb_graph(), dict(sd, ADSL=adsl))
-    adlb = lab.result
-    if adlb is None:
-        raise SystemExit(f"the ADLB pipeline failed: {json.dumps({i: s for i, s in lab.status['nodes'].items() if s['state'] != 'ok'}, indent=1)}")
-    s_adlb = adam.spec_of("ADLB")
-    cmp["ADLB"] = qc.compare(qc.normalize_prod(adlb, s_adlb, key=("USUBJID", "LBSEQ")), qc.qc_adlb(FIXTURES, q_adsl),
-                             [v["name"] for v in s_adlb["variables"]])
+                              [v["name"] for v in s_adae["variables"]]),
+           "ADLB": qc.compare(qc.normalize_prod(adlb, s_adlb, key=("USUBJID", "PARAMCD", "LBSEQ")), qc.qc_adlb(FIXTURES, q_adsl),
+                              [v["name"] for v in s_adlb["variables"]])}
     _json(BUILD / "qc.json", cmp)
     summary = {"adsl": list(adsl.shape), "adae": list(adae.shape), "adlb": list(adlb.shape), "qc": {k: v["verdict"] for k, v in cmp.items()},
                "seconds": round(time.perf_counter() - t0, 2),
@@ -208,9 +203,8 @@ def main(argv):
         from . import demo
         return demo.main(argv[2:])
     elif cmd == "demo-page":
-        from . import demo
-        p = demo.write_page()
-        print(f"{p} ({p.stat().st_size / 1e6:.1f} MB)")
+        from . import demo_page
+        return demo_page.main(argv[2:])
     elif cmd == "ard":
         from . import ard
         if len(argv) < 3:

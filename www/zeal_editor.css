@@ -275,8 +275,14 @@ html.bk-has-full { overflow: hidden; }
 /* 3b. The code deck (the Code pane): R v1, R v2.0 and SAS as a deck of cards */
 
 .bk-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
-.bk-deck-top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 10px; margin-bottom: 10px; }
-.bk-deck-bars { flex: 1 1 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px; min-width: 0; }
+.bk-deck-top { display: flex; align-items: flex-end; gap: 10px; margin-bottom: 10px; }
+/* the cards' names: four in a row when the pane is wide, two by two when it is narrow (each name and its
+   libraries readable in full, up to three lines) */
+.bk-deck-bars { flex: 1 1 auto; display: flex; gap: 6px; min-width: 0; }
+.bk-deck-top { container-type: inline-size; flex-wrap: wrap; }
+@container (max-width: 560px) {
+  .bk-deck-bars { flex-basis: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+}
 /* the bars are the names of the cards: a tab each, the front one filled */
 .bk-deck-bar {
   flex: 1 1 0;
@@ -304,19 +310,21 @@ html.bk-has-full { overflow: hidden; }
 .bk-deck-bar[data-card="r1"] { --bk-deck-c: var(--bk-c-layout); }
 .bk-deck-bar[data-card="r2"] { --bk-deck-c: var(--bk-accent); }
 .bk-deck-bar[data-card="sas"] { --bk-deck-c: var(--zl-teal-700); }
-/* the language (R v1, R v2.0, SAS, Python) on a line, then what it is written with on up to three more lines
-   (a narrow panel: "cards + gtsummary" and "DATA step, PROC" wrap rather than end in an ellipsis) */
+/* two lines: the language (R v1, R v2.0, SAS, Python), then what it is written with */
 .bk-deck-bar-label { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; overflow: hidden; }
 .bk-deck-bar-label b { font-family: var(--bk-mono); font-size: 12px; font-weight: 700; color: var(--bk-ink-2); line-height: 1.3; white-space: nowrap; }
-.bk-deck-bar-sub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; max-width: 100%; overflow: hidden;
-  white-space: normal; overflow-wrap: anywhere; font-size: 11px; line-height: 1.3; min-height: 2.6em; color: var(--bk-ink-3); }
+/* the language's libraries: up to three lines under its name, as many as the text needs, never cut mid-word */
+.bk-deck-bar-sub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; max-width: 100%; min-height: 2.5em;
+  overflow: hidden; white-space: normal; overflow-wrap: break-word; hyphens: auto; font-size: 11px; line-height: 1.25; color: var(--bk-ink-3); }
+.bk-deck-bar:not(.active) { background: color-mix(in srgb, var(--bk-deck-c, var(--bk-accent)) 5%, var(--bk-panel));
+  border-color: color-mix(in srgb, var(--bk-deck-c, var(--bk-accent)) 22%, var(--bk-line)); }
 .bk-deck-bar[data-card="python"] { --bk-deck-c: var(--zl-violet-700); }
 html[data-zl-theme="dark"] .bk-deck-bar[data-card="python"] { --bk-deck-c: var(--zl-violet-300); }
 .bk-deck-bar:hover b { color: var(--bk-ink); }
 .bk-deck-bar.active b { color: var(--bk-deck-c, var(--bk-accent)); }
 .bk-deck-bar.active .bk-deck-bar-sub { color: var(--bk-ink-3); }
 .bk-deck-bar:focus-visible { outline: 2px solid var(--bk-accent); outline-offset: 2px; border-radius: 4px; }
-.bk-deck-compare { flex: none; align-self: flex-start; }
+.bk-deck-compare { flex: none; align-self: stretch; height: auto; }
 /* below the cards: the neighbours by name, where we are */
 .bk-deck-pager { display: flex; align-items: center; gap: 8px; margin: -6px 12px 4px; }
 .bk-deck-nav {

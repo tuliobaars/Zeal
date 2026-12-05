@@ -124,7 +124,7 @@ def test_stages_never_go_backwards():
         assert st == sorted(st)
 
 
-@pytest.mark.parametrize("dataset", ["ADSL", "ADAE"])
+@pytest.mark.parametrize("dataset", ["ADSL", "ADAE", "ADLB"])
 def test_requires_are_met_in_pipeline_order(dataset):
     """Each block's required columns exist when it runs: derived by a block
     above it or read from the source by the first block."""

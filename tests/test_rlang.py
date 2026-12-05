@@ -5,7 +5,6 @@ import math
 import pytest
 
 from zeal.r import ParseError, parse, parse_one, text
-from zeal.r.ast import Call, Const, Sym
 from zeal.r.deparse import deparse, format_real
 from zeal.r.values import evaluate, NotConstant
 from golden_util import gold
@@ -83,3 +82,54 @@ def test_constants(code, values, names):
 def test_only_constants_are_evaluated(code):
     with pytest.raises(NotConstant):
         evaluate(parse_one(code))
+
+
+# ---- R constants evaluated (zeal.r.values): what the code deck reads of an argument without R ------------
+
+from zeal.r.parse import parse_one  # noqa: E402
+from zeal.r.values import NotConstant, evaluate, try_evaluate  # noqa: E402
+
+
+@pytest.mark.parametrize("code,kind,values,names", [
+    ("c(a = 1, b = 2) * 2", "num", [2.0, 4.0], ["a", "b"]),
+    ("1:3 + 1L", "int", [2, 3, 4], None),
+    ("c(1, NA) - 1", "num", [0.0, None], None),
+    ("10 / c(2, 4)", "num", [5.0, 2.5], None),
+    ("-c(1L, 2L)", "int", [-1, -2], None),
+    ("3:1", "int", [3, 2, 1], None),
+    ("c('a', 'b') == 'a'", "lgl", [True, False], None),
+    ("c(1, 2) != 2", "lgl", [True, False], None),
+    ("!c(TRUE, NA)", "lgl", [False, None], None),
+    ("c('x', 'y') %in% c('y')", "lgl", [False, True], None),
+    ("unique(c(1, 2, 2, 3, 1))", "num", [1.0, 2.0, 3.0], None),
+    ("rev(c(a = 1, b = 2))", "num", [2.0, 1.0], ["b", "a"]),
+    ("setdiff(c('a', 'b', 'c'), 'b')", "chr", ["a", "c"], None),
+    ("union(c(1, 2), c(2, 3))", "num", [1.0, 2.0, 3.0], None),
+    ("intersect(1:5, c(2, 9))", "num", [2.0], None),
+    ("paste('A', 1:2)", "chr", ["A 1", "A 2"], None),
+    ("paste0('x', c('a', 'b'), collapse = '+')", "chr", ["xa+xb"], None),
+    ("paste(c('a', NA), sep = '-')", "chr", ["a", "NA"], None),
+    ("seq_len(3)", "int", [1, 2, 3], None),
+    ("seq_along(c('a', 'b'))", "int", [1, 2], None),
+    ("as.character(c(1.5, 2))", "chr", ["1.5", "2"], None),
+    ("as.numeric(c(1L, NA))", "num", [1.0, None], None),
+    ("toupper(c('a', 'B'))", "chr", ["A", "B"], None),
+    ("sort(c(3, 1, NA, 2))", "num", [1.0, 2.0, 3.0], None),
+    ("length(c(1, 2, 3))", "int", [3], None),
+    ("nchar(c('abc', ''))", "int", [3, 0], None),
+    ("sprintf('%s = %d', c('n', 'm'), 3L)", "chr", ["n = 3", "m = 3"], None),
+    ("sprintf('%.1f%%', 12.345)", "chr", ["12.3%"], None),
+    ("c(x = 1, y = 2)['y']", "num", [2.0], ["y"]),
+])
+def test_constants_are_evaluated_like_r(code, kind, values, names):
+    v = evaluate(parse_one(code))
+    assert (v.kind, v.values) == (kind, values)
+    if names is not None:
+        assert v.names == names
+
+
+def test_what_is_not_a_constant_is_said():
+    with pytest.raises(NotConstant):
+        evaluate(parse_one("mean(AGE)"))
+    assert try_evaluate(parse_one("ADSL$AGE + 1")) is None
+    assert evaluate(parse_one("n + 1"), {"n": evaluate(parse_one("2L"))}).values == [3]

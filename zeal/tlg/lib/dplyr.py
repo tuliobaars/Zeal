@@ -7,8 +7,8 @@ import numpy as np
 from ...r import parse
 from ...r.ast import Call, Const, Sym
 from .. import vec as rv
-from ..frame import DF, as_df, group_rows
-from ..interp import Formula, Lit, Mask, lambda_of
+from ..frame import DF, as_df
+from ..interp import Formula, Lit, lambda_of
 from ..rfun import MISSING_ARG, Named, Q, dots_split, r
 from ..vec import NULL, RError, RList, V, as_character, is_null
 from .base import _flag, _num1, _str1, _v

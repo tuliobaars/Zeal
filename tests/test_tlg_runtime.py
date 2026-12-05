@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: MIT
 """Zeal's R interpreter and its vectors (zeal.tlg.interp, zeal.tlg.vec):
 R's semantics the templates rely on, and what it refuses to run."""
-import math
 
 import numpy as np
 import pandas as pd

@@ -8,9 +8,9 @@ import numpy as np
 from .. import rtables as rt
 from .. import vec as rv
 from ..frame import DF, as_df
-from ..interp import Closure, Formula, PyFunction
+from ..interp import Closure, PyFunction
 from ..rfun import MISSING_ARG, dots_split, r
-from ..vec import NULL, RError, RList, V, as_character, is_null
+from ..vec import NULL, RError, RList, V
 from .base import _flag, _num1, _str1, _v
 
 

@@ -41,9 +41,6 @@ class Evaluator:
         self.interp = Interp(_DatasetEnv(datasets))
         self.env = self.interp.globals
 
-    def value_in(self, v):
-        """A value for R: pandas data frames become DF (once)."""
-        return _as_r(v)
 
     def eval_node(self, n: dict, values: dict, var_of=None):
         for k, v in values.items():

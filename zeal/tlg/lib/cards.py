@@ -15,11 +15,11 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from ...r.ast import Call, Sym
+from ...r.ast import Call
 from .. import vec as rv
 from ..frame import DF, as_df
 from ..interp import Formula, Lit, lambda_of
-from ..rfun import MISSING_ARG, Named, Q, dots_split, r
+from ..rfun import MISSING_ARG, Q, dots_split, r
 from ..vec import NULL, RError, RList, V, as_character, as_numeric
 from .base import _flag, _num1, _str1, _v
 from .dplyr import q_of, select_names
@@ -275,7 +275,6 @@ def _stat_for(spec_arg, var, df, ctx, default, selectors=None):
 def _num_stat(name, x: np.ndarray, fns, ctx):
     if name in fns:
         f = fns[name]
-        from ..interp import Closure
         v = ctx.call(lambda_of(f) if isinstance(f, Formula) else f, rv.num(x.tolist()))
         return rv.py(v)
     n = len(x)
@@ -741,7 +740,6 @@ def filter_ard_hierarchical(x, filter=None, keep_empty=False, _ctx=None):
     left with no inner level go too."""
     if filter is None or not isinstance(x, ARD):
         return x
-    from .dplyr import q_of
     variables = list(x.args.get("variables") or [])
     by = list(x.args.get("by") or [])
     if not variables:

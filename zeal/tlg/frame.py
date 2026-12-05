@@ -15,8 +15,8 @@ import math
 import numpy as np
 import pandas as pd
 
-from .vec import (NULL, RError, RList, V, as_character, as_v, chr_, empty, fct, from_dates, int_, lgl,
-                  list_v, num, order, rep_len)
+from .vec import (RError, RList, V, as_v, chr_, from_dates, int_, lgl,
+                  num, order, rep_len)
 
 
 class DF:

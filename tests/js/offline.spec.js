@@ -2,7 +2,7 @@
 // Gen 4's offline stand-in (zeal_standin.js, unchanged):
 // its JS code writer against the R code of all 139 templates, and what it
 // writes for Zeal's ADSL graph.
-const { test, expect } = require("@playwright/test");
+const { test, expect } = require("./fixtures");  // Playwright's, with the scripts' coverage when asked
 const fs = require("fs");
 const path = require("path");
 const zlib = require("zlib");

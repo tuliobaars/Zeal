@@ -72,9 +72,10 @@ async function send(page, type, msg) {
 // under an ES module loader (Playwright's, a bundler) `this` is undefined and
 // they throw. Load them as CommonJS with a `this` (report.md: use globalThis).
 function load(rel) {
-  const code = read(path.join(WWW, rel));
+  const file = path.join(WWW, rel);
   const m = { exports: {} };
-  new Function("module", "exports", "require", code).call({}, m, m.exports, require);
+  // compiled with its file's name: Node's coverage (NODE_V8_COVERAGE) names the script by it
+  require("vm").compileFunction(read(file), ["module", "exports", "require"], { filename: file }).call({}, m, m.exports, require);
   return m.exports;
 }
 

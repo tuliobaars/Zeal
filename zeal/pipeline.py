@@ -45,10 +45,11 @@ def _global_env() -> dict:
 
 def code_fingerprint() -> str:
     """A hash of Zeal's version and of the code of every module that makes the data."""
-    from . import __version__, contract, fixtures, pipelines
+    from . import __version__, adae, adam, adlb, contract, fixtures, pipelines
     from .tlg import data as tdata, dictionaries
     h = hashlib.sha256(__version__.encode())
-    for mod in (ingest, preprocess, studies, contract, fixtures, pipelines, tdata, dictionaries):
+    # the derivations too (adam, adae, adlb): a rule changed is data changed
+    for mod in (ingest, preprocess, studies, contract, fixtures, pipelines, adam, adae, adlb, tdata, dictionaries):
         h.update(inspect.getsource(mod).encode())
     return h.hexdigest()[:32]
 

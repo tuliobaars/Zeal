@@ -2,153 +2,185 @@
 """ADaM blocks: ADLB from SDTM LB and ADSL, one derivation per block.
 
 The rules are written in zeal/specs/adlb.json (ADaM BDS): one record per LB
-record; the parameter (PARAMCD, PARAM) and its analysis value in standard
-units; the subject's variables from ADSL; the analysis date, study day and
-visit window; the on-treatment and analysis flags; the reference range
-indicator and the toxicity grade; the baseline (the last non-missing value on
-or before the first dose day), the change from it, the shift. Conventions as
+record, the subject's variables from ADSL, the parameter and its analysis
+value in standard (SI) units, the analysis date and study day, analysis
+visits by windows of study days (with their target day), the baseline (the
+last result on or before the first dose), on-treatment records, reference
+range indicators, a toxicity grade (NCI CTCAE v5 for these tests), the
+analysis record of each visit, and change from baseline. Conventions as
 zeal/adam.py.
-
-Analysis windows (AVISIT from the study day, not from the visit collected):
-
-  BASELINE  day 1 or before   the latest non-missing value is the baseline
-  WEEK 2    days 2 to 21      target day 15
-  WEEK 4    days 22 to 42     target day 29
-  WEEK 8    days 43 to 70     target day 57
-  WEEK 12   days 71 to 126    target day 85
-  WEEK 24   days 127 to 210   target day 169
-  WEEK 36   days 211 to 294   target day 253
-  WEEK 48   days 295 to 378   target day 337
-
-Of several records of one window, the analysis record (ANL01FL) is the one
-nearest the target day (the later of two as near, then the higher LBSEQ).
 """
 from __future__ import annotations
+
+import math
 
 import numpy as np
 import pandas as pd
 
-from .adam import BlockError, _blank_to_none, _need, parse_dtc, study_day, warn
+from .adam import BlockError, _blank_to_none, _need, parse_dtc, study_day, tidy_sdtm, warn
 from .registry import arg, block, insert, reads
 
-LB_KEEP = ["STUDYID", "USUBJID", "LBSEQ", "LBTESTCD", "LBTEST", "LBCAT", "LBORRES", "LBORRESU", "LBSTRESN", "LBSTRESU",
-           "LBSTNRLO", "LBSTNRHI", "LBNRIND", "LBSTAT", "LBBLFL", "VISITNUM", "VISIT", "LBDTC"]
-LB_NUMERIC = ("LBSEQ", "LBSTRESN", "LBSTNRLO", "LBSTNRHI", "VISITNUM")
-ADSL_CARRY_LB = ["SUBJID", "SITEID", "AGE", "AGEGR1", "SEX", "RACE", "ARM", "ARMCD", "ACTARM", "ACTARMCD", "TRT01P",
-                 "TRT01A", "TRTSDT", "TRTEDT", "SAFFL", "ITTFL"]
-PARAM_ORDER = ["ALT", "AST", "BILI", "CREAT", "HGB"]
-
-# (AVISIT, AVISITN, first study day, last study day, target day); the baseline window: day 1 or before
-WINDOWS = [("WEEK 2", 2, 2, 21, 15), ("WEEK 4", 4, 22, 42, 29), ("WEEK 8", 8, 43, 70, 57), ("WEEK 12", 12, 71, 126, 85),
-           ("WEEK 24", 24, 127, 210, 169), ("WEEK 36", 36, 211, 294, 253), ("WEEK 48", 48, 295, 378, 337)]
-
-# toxicity grades (a simplified NCI-CTCAE v5): above the upper limit (multiples of ANRHI, grades 1 to 4), or below
-# the lower limit (HGB, g/L: negative grades, as Gen 4's lab tables write them)
-TOX_HIGH = {"ALT": (1, 3, 5, 20), "AST": (1, 3, 5, 20), "BILI": (1, 1.5, 3, 10), "CREAT": (1, 1.5, 3, 6)}
-TOX_LOW = {"HGB": (100.0, 80.0)}  # grade -1 below ANRLO, -2 below 100 g/L, -3 below 80 g/L
+LB_KEEP = ["STUDYID", "USUBJID", "LBSEQ", "LBTESTCD", "LBTEST", "LBCAT", "LBORRES", "LBORRESU", "LBSTRESC", "LBSTRESN",
+           "LBSTRESU", "LBSTNRLO", "LBSTNRHI", "LBNRIND", "LBSTAT", "LBBLFL", "VISITNUM", "VISIT", "LBDTC"]
+ADSL_CARRY_LB = ["SUBJID", "SITEID", "AGE", "AGEGR1", "SEX", "RACE", "COUNTRY", "ARM", "ARMCD", "ACTARM", "ACTARMCD",
+                 "TRT01P", "TRT01A", "TRTSDT", "TRTEDT", "SAFFL", "ITTFL"]
+# analysis visits: their target study day (the window of a visit runs half way to its neighbours')
+VISIT_TARGETS = {"WEEK 4": 29, "WEEK 8": 57, "WEEK 12": 85, "WEEK 24": 169, "WEEK 36": 253, "WEEK 48": 337}
+# NCI CTCAE v5, as multiples of the normal range's limits: (direction, [lower bounds of grades 1, 2, 3, 4])
+#   ALT increased: > ULN - 3 x ULN: 1; > 3 - 5: 2; > 5 - 20: 3; > 20: 4
+#   creatinine increased: > ULN - 1.5 x ULN: 1; > 1.5 - 3: 2; > 3 - 6: 3; > 6: 4
+#   anemia (hemoglobin, g/L): < LLN - 100: 1; < 100 - 80: 2; < 80: 3 (grade 4: life-threatening, a clinical call)
+TOX = {"ALT": ("HI", [1.0, 3.0, 5.0, 20.0]), "CREAT": ("HI", [1.0, 1.5, 3.0, 6.0]), "HGB": ("LO", [None, 100.0, 80.0])}
 
 
 @block(
     "adam.adlb_from_lb", "ADLB from LB", "adam",
     "Starts ADLB from the laboratory results (LB): one row per result, with its test, category, the result as "
-    "collected and in standard units with its normal range, the visit and date as collected.",
+    "collected and in standard units, the normal range, the lab's indicator, the visit and the date. Results not "
+    "done are kept (their value is missing).",
     summary="Results of LB",
     reads=[reads("data", "LB", LB_KEEP)],
     derives=LB_KEEP, rows="any", hint="adlb", dataset=("ADLB",), stage="start", icon="lab",
 )
 def adlb_from_lb(data):
     _need(data, LB_KEEP, "LB")
-    out = data[LB_KEEP].copy()
+    out = tidy_sdtm(data[LB_KEEP], "LB").copy()
     if out.duplicated(["STUDYID", "USUBJID", "LBSEQ"]).any():
         raise BlockError("LB has more than one record per STUDYID, USUBJID, LBSEQ")
     for c in LB_KEEP:
-        if c in LB_NUMERIC:
-            out[c] = pd.to_numeric(out[c])
-        else:
-            out[c] = _blank_to_none(out[c])
-    out["LBSEQ"] = out["LBSEQ"].astype("Int64")
+        if c in ("LBSEQ", "LBSTRESN", "LBSTNRLO", "LBSTNRHI", "VISITNUM"):
+            continue
+        out[c] = _blank_to_none(out[c])
+    out["LBSEQ"] = pd.to_numeric(out["LBSEQ"]).astype("Int64")
+    for c in ("LBSTRESN", "LBSTNRLO", "LBSTNRHI", "VISITNUM"):
+        raw = out[c].replace("", None) if out[c].dtype == object else out[c]
+        num = pd.to_numeric(raw, errors="coerce")
+        bad = raw.notna() & num.isna()
+        if bad.any():
+            raise BlockError(f"{c} is not a number for {int(bad.sum())} records, e.g. {raw[bad].iloc[0]!r}")
+        out[c] = num.astype("float64")
     return out.reset_index(drop=True)
 
 
 @block(
-    "adam.derive_param", "Parameters", "adam",
-    "The analysis parameter of each result: PARAMCD from the test code, PARAM the test's name with its standard "
-    "unit, PARAMN in the order given, PARCAT1 the category; AVAL the result in standard units, ANRLO and ANRHI its "
-    "normal range.",
-    summary="PARAMCD, PARAM, AVAL from {order?}{?order}{order?!the tests}",
-    args=[arg("order", "Parameters in order", "strings", main=True)],
-    insert=insert(order=PARAM_ORDER),
-    requires=["LBTESTCD", "LBTEST", "LBCAT", "LBSTRESN", "LBSTRESU", "LBSTNRLO", "LBSTNRHI"],
-    derives=["PARAMCD", "PARAM", "PARAMN", "PARCAT1", "AVAL", "ANRLO", "ANRHI"], dataset=("ADLB",), stage="start", icon="lab",
+    "adam.derive_param", "Parameter and value", "adam",
+    "The analysis parameter of each result (PARAMCD from the test code; PARAM: the test and its unit), its category, "
+    "the analysis value in standard units (AVAL, and AVALC as the lab wrote it: '<5' stays text) and the normal range.",
+    summary="PARAM and AVAL from the standard results",
+    requires=["LBTESTCD", "LBTEST", "LBCAT", "LBSTRESN", "LBSTRESC", "LBSTRESU", "LBSTNRLO", "LBSTNRHI"],
+    derives=["PARAMCD", "PARAM", "PARCAT1", "AVAL", "AVALC", "AVALU", "ANRLO", "ANRHI"], dataset=("ADLB",), stage="merge",
+    icon="lab",
 )
-def derive_param(data, order=tuple(PARAM_ORDER)):
-    order = [order] if isinstance(order, str) else list(order or [])
+def derive_param(data):
     out = data.copy()
-    codes = sorted(set(out["LBTESTCD"].dropna()))
-    rank = {c: i + 1 for i, c in enumerate(order)}
-    for c in codes:
-        if c not in rank:
-            rank[c] = len(rank) + 1
-    units = {}
-    for c, u in zip(out["LBTESTCD"], out["LBSTRESU"]):
-        if u is not None and u == u:
-            units.setdefault(c, set()).add(u)
-    mixed = {c: u for c, u in units.items() if len(u) > 1}
-    if mixed:
-        raise BlockError("a test with more than one standard unit: " + ", ".join(f"{c} ({', '.join(sorted(u))})" for c, u in mixed.items()))
-    unit = {c: next(iter(u)) for c, u in units.items()}
     out["PARAMCD"] = out["LBTESTCD"].astype(object)
-    out["PARAM"] = [None if t is None else (f"{t} ({unit[c]})" if c in unit else t) for c, t in zip(out["LBTESTCD"], out["LBTEST"])]
-    out["PARAMN"] = pd.array([rank.get(c) for c in out["LBTESTCD"]], dtype="Int64")
+    unit = out["LBSTRESU"].astype(object)
+    out["PARAM"] = pd.Series([None if t is None else (f"{t} ({u})" if u else str(t)) for t, u in zip(out["LBTEST"], unit)],
+                             index=out.index, dtype=object)
     out["PARCAT1"] = out["LBCAT"].astype(object)
     out["AVAL"] = pd.to_numeric(out["LBSTRESN"]).astype("float64")
+    out["AVALC"] = out["LBSTRESC"].astype(object).where(out["LBSTRESC"].notna(), None)
+    out["AVALU"] = unit.where(unit.notna(), None)
     out["ANRLO"] = pd.to_numeric(out["LBSTNRLO"]).astype("float64")
     out["ANRHI"] = pd.to_numeric(out["LBSTNRHI"]).astype("float64")
+    units = out.groupby("PARAMCD")["AVALU"].nunique()
+    if (units > 1).any():
+        raise BlockError(f"a parameter has more than one standard unit: {', '.join(units[units > 1].index)}")
     return out
 
 
-def window_of(ady):
-    """(AVISIT, AVISITN, target day) of a study day; (None, None, None) outside every window."""
-    if ady is None or ady is pd.NA or (isinstance(ady, float) and ady != ady):
-        return None, None, None
-    if ady <= 1:
-        return "BASELINE", 0, 1
-    for name, n, lo, hi, target in WINDOWS:
-        if lo <= ady <= hi:
-            return name, n, target
-    return None, None, None
-
-
 @block(
-    "adam.derive_lb_dates", "Analysis dates and visits", "adam",
-    "The date of each result (ADT, from LBDTC; a partial date is not a date), its study day from the first dose "
-    "(ADY) and its analysis visit by the study's windows (AVISIT, AVISITN): day 1 or before is BASELINE, then WEEK 2 "
-    "(days 2 to 21), WEEK 4 (22 to 42), ... WEEK 48 (295 to 378).",
-    summary="ADT, ADY, AVISIT by windows",
-    requires=["LBDTC", "TRTSDT"], derives=["ADT", "ADY", "AVISIT", "AVISITN"], dataset=("ADLB",), stage="timing", icon="dates",
+    "adam.derive_lb_dates", "Result dates", "adam",
+    "The analysis date of each result (ADT, from LBDTC; a partial date stays missing) and its study day from the "
+    "first dose (ADY, no day 0).",
+    summary="ADT and ADY from LBDTC",
+    requires=["LBDTC", "TRTSDT"], derives=["ADT", "ADY"], dataset=("ADLB",), stage="timing", icon="dates",
 )
 def derive_lb_dates(data):
     out = data.copy()
-    adt = []
-    for v in out["LBDTC"]:
-        d = parse_dtc(v)[0] if v is not None and str(v)[:10].count("-") == 2 and len(str(v)) >= 10 else None
-        adt.append(d.date() if d else None)
-    out["ADT"] = pd.to_datetime(pd.Series(adt, index=out.index, dtype=object))
+    out["ADT"] = pd.to_datetime([None if p[0] is None else p[0].date() for p in (parse_dtc(x) for x in out["LBDTC"])])
     out["ADY"] = study_day(out["ADT"], pd.to_datetime(out["TRTSDT"]))
-    w = [window_of(None if pd.isna(x) else int(x)) for x in out["ADY"]]
-    out["AVISIT"] = pd.Series([x[0] for x in w], index=out.index, dtype=object)
-    out["AVISITN"] = pd.array([x[1] for x in w], dtype="Int64")
-    late = out["ADY"].notna() & out["AVISIT"].isna()
-    if late.any():
-        warn(f"{int(late.sum())} results after the last window (day 378): no analysis visit")
+    return out
+
+
+def _windows(targets: dict) -> list[tuple[str, float, int, int]]:
+    """(visit, number, first day, last day): a visit's window runs half way to its neighbours' target days."""
+    items = sorted(((str(k), int(v)) for k, v in targets.items()), key=lambda kv: kv[1])
+    if not items or items[0][1] < 2:
+        raise BlockError("the target days are after day 1 (day 1 and before: the baseline)")
+    out = []
+    for i, (name, t) in enumerate(items):
+        lo = 2 if i == 0 else (items[i - 1][1] + t) // 2 + 1
+        hi = (t + items[i + 1][1]) // 2 if i + 1 < len(items) else t + (t - (items[i - 1][1] if i else 1)) // 2
+        out.append((name, i + 1.0, lo, hi))
+    return out
+
+
+@block(
+    "adam.derive_ablfl", "Baseline record", "adam",
+    "Flags the baseline of each subject and parameter (ABLFL = Y): the last result with a value on or before the "
+    "first dose (by date, then visit number and sequence). A baseline not done leaves the one before it.",
+    summary="ABLFL: the last value on or before the first dose",
+    requires=["USUBJID", "PARAMCD", "AVAL", "ADT", "TRTSDT", "VISITNUM", "LBSEQ"], derives=["ABLFL"], dataset=("ADLB",),
+    stage="flags", icon="first",
+)
+def derive_ablfl(data):
+    out = data.copy()
+    adt, trt = pd.to_datetime(out["ADT"]).dt.normalize(), pd.to_datetime(out["TRTSDT"]).dt.normalize()
+    pre = out["AVAL"].notna() & adt.notna() & trt.notna() & (adt <= trt)
+    cand = out[pre].assign(_adt=adt[pre]).sort_values(["USUBJID", "PARAMCD", "_adt", "VISITNUM", "LBSEQ"], kind="stable")
+    last = cand.index[~cand.duplicated(["USUBJID", "PARAMCD"], keep="last")]
+    out["ABLFL"] = pd.Series(np.where(out.index.isin(last), "Y", None), index=out.index, dtype=object)
+    return out
+
+
+@block(
+    "adam.derive_avisit", "Analysis visits", "adam",
+    "Puts each result in an analysis visit by its study day: the baseline record is BASELINE, other results of day 1 "
+    "and before SCREENING; after day 1, the visit whose window holds the day (each window runs half way to the next "
+    "visit's target day). Unscheduled results join a visit; results beyond the last window have none. The target day "
+    "is kept (AWTARGET).",
+    summary="AVISIT by study day windows",
+    args=[arg("targets", "Visit = target day", "named", main=True)],
+    insert=insert(targets=VISIT_TARGETS),
+    requires=["ADY", "ABLFL"], derives=["AVISIT", "AVISITN", "AWTARGET"], dataset=("ADLB",), stage="flags", icon="dates",
+)
+def derive_avisit(data, targets=None):
+    targets = dict(VISIT_TARGETS if targets is None else targets)
+    wins = _windows(targets)
+    out = data.copy()
+    vis, num, aw = [], [], []
+    for d, bl in zip(out["ADY"], out["ABLFL"]):
+        if bl == "Y":
+            vis.append("BASELINE")
+            num.append(0.0)
+            aw.append(1)
+        elif d is None or pd.isna(d):
+            vis.append(None)
+            num.append(math.nan)
+            aw.append(None)
+        elif d <= 1:
+            vis.append("SCREENING")
+            num.append(-1.0)
+            aw.append(None)
+        else:
+            w = next((w for w in wins if w[2] <= d <= w[3]), None)
+            vis.append(w[0] if w else None)
+            num.append(w[1] if w else math.nan)
+            aw.append(int(targets[w[0]]) if w else None)
+    out["AVISIT"] = pd.Series(vis, index=out.index, dtype=object)
+    out["AVISITN"] = pd.Series(num, index=out.index, dtype="float64")
+    out["AWTARGET"] = pd.Series(aw, index=out.index, dtype="Int64")
+    beyond = out["ADY"].notna() & out["AVISIT"].isna()
+    if beyond.any():
+        warn(f"{int(beyond.sum())} results after the last window (day {wins[-1][3]}): no analysis visit")
     return out
 
 
 @block(
     "adam.derive_ontrtfl", "On treatment", "adam",
-    "Flags the results taken after the first dose day and no later than the window after the last dose "
-    "(ONTRTFL = Y).",
-    summary="On treatment: after the first dose to the last + {window?}{?window}{window?! 30} days",
+    "Flags the results taken on treatment (ONTRTFL = Y): from the first dose to the last dose plus the window.",
+    summary="ONTRTFL from the first dose to the last + {window?}{?window}{window?! 30} days",
     args=[arg("window", "Days after the last dose", "number", main=True)],
     insert=insert(window=30),
     requires=["ADT", "TRTSDT", "TRTEDT"], derives=["ONTRTFL"], dataset=("ADLB",), stage="flags", icon="population",
@@ -160,151 +192,110 @@ def derive_ontrtfl(data, window=30):
     a = pd.to_datetime(out["ADT"]).dt.normalize()
     s = pd.to_datetime(out["TRTSDT"]).dt.normalize()
     e = pd.to_datetime(out["TRTEDT"]).dt.normalize() + pd.Timedelta(days=int(window))
-    on = a.notna() & s.notna() & (a > s) & (a <= e)
+    on = a.notna() & s.notna() & (a >= s) & (a <= e)
     out["ONTRTFL"] = pd.Series(np.where(on, "Y", None), index=out.index, dtype=object)
     return out
 
 
 @block(
-    "adam.derive_lb_anl01fl", "Analysis record per visit", "adam",
-    "Marks one record per subject, parameter and analysis visit (ANL01FL = Y), among those with a value: at BASELINE "
-    "the latest on or before the first dose day; in a later window the one nearest its target day (the later of "
-    "two as near).",
-    summary="ANL01FL: one record per visit window",
-    requires=["PARAMCD", "AVAL", "ADT", "ADY", "AVISIT", "LBSEQ", "TRTSDT"], derives=["ANL01FL"], dataset=("ADLB",),
-    stage="flags", icon="first",
-)
-def derive_lb_anl01fl(data):
-    out = data.copy()
-    targets = {"BASELINE": None, **{w[0]: w[4] for w in WINDOWS}}
-    ok = out["AVAL"].notna() & out["ADT"].notna() & out["AVISIT"].notna()
-    base = ok & (out["AVISIT"] == "BASELINE") & (pd.to_datetime(out["ADT"]) <= pd.to_datetime(out["TRTSDT"]))
-    post = ok & (out["AVISIT"] != "BASELINE")
-    flag = pd.Series(None, index=out.index, dtype=object)
-    b = out[base].sort_values(["USUBJID", "PARAMCD", "ADT", "LBSEQ"], kind="stable")
-    flag.loc[b.index[~b.duplicated(["USUBJID", "PARAMCD"], keep="last")]] = "Y"
-    p = out[post].copy()
-    if len(p):
-        p["_dist"] = (p["ADY"].astype("float64") - p["AVISIT"].map(targets).astype("float64")).abs()
-        p["_negady"] = -p["ADY"].astype("float64")
-        p["_negseq"] = -p["LBSEQ"].astype("float64")
-        p = p.sort_values(["USUBJID", "PARAMCD", "AVISIT", "_dist", "_negady", "_negseq"], kind="stable")
-        flag.loc[p.index[~p.duplicated(["USUBJID", "PARAMCD", "AVISIT"])]] = "Y"
-    out["ANL01FL"] = flag
-    return out
-
-
-@block(
     "adam.derive_anrind", "Reference range indicator", "adam",
-    "Each value against its normal range: LOW below ANRLO, HIGH above ANRHI, NORMAL within (a value on a limit is "
-    "NORMAL); missing when the value or the range is.",
-    summary="ANRIND from AVAL, ANRLO, ANRHI",
-    requires=["AVAL", "ANRLO", "ANRHI"], derives=["ANRIND"], dataset=("ADLB",), stage="events", icon="flags",
+    "Where each value stands against its normal range (ANRIND): LOW below the lower limit, HIGH above the upper, "
+    "NORMAL between them. A value the lab gave as text ('<5') keeps the lab's indicator.",
+    summary="ANRIND from AVAL and the normal range",
+    requires=["AVAL", "ANRLO", "ANRHI", "LBNRIND"], derives=["ANRIND"], dataset=("ADLB",), stage="flags", icon="range",
 )
 def derive_anrind(data):
     out = data.copy()
     v, lo, hi = out["AVAL"], out["ANRLO"], out["ANRHI"]
-    known = v.notna() & lo.notna() & hi.notna()
-    ind = np.select([v < lo, v > hi], ["LOW", "HIGH"], "NORMAL")
-    out["ANRIND"] = pd.Series(np.where(known, ind, None), index=out.index, dtype=object)
-    return out
-
-
-def tox_grade(paramcd, aval, anrlo, anrhi):
-    """ATOXGR of one value: "0" to "4" above the upper limit, "-1" to "-3" below the lower one (HGB); None if unknown."""
-    if aval is None or aval != aval:
-        return None
-    if paramcd in TOX_HIGH:
-        if anrhi is None or anrhi != anrhi or anrhi <= 0:
-            return None
-        r = aval / anrhi
-        g1, g2, g3, g4 = TOX_HIGH[paramcd]
-        return "4" if r > g4 else "3" if r > g3 else "2" if r > g2 else "1" if r > g1 else "0"
-    if paramcd in TOX_LOW:
-        if anrlo is None or anrlo != anrlo:
-            return None
-        c2, c3 = TOX_LOW[paramcd]
-        return "-3" if aval < c3 else "-2" if aval < c2 else "-1" if aval < anrlo else "0"
-    return None
-
-
-@block(
-    "adam.derive_lb_toxgr", "Toxicity grade", "adam",
-    "The toxicity grade of each value (ATOXGR, a simplified NCI-CTCAE): for ALT and AST above 1, 3, 5 and 20 times "
-    "the upper limit, bilirubin 1, 1.5, 3 and 10 times, creatinine 1, 1.5, 3 and 6 times (grades 1 to 4); "
-    "hemoglobin below the lower limit, 100 and 80 g/L (grades -1 to -3); 0 otherwise.",
-    summary="ATOXGR (NCI-CTCAE, simplified)",
-    requires=["PARAMCD", "AVAL", "ANRLO", "ANRHI"], derives=["ATOXGR"], dataset=("ADLB",), stage="events", icon="warning",
-)
-def derive_lb_toxgr(data):
-    out = data.copy()
-    out["ATOXGR"] = pd.Series([tox_grade(c, v, lo, hi) for c, v, lo, hi in zip(out["PARAMCD"], out["AVAL"], out["ANRLO"], out["ANRHI"])],
+    ind = np.select([v.isna(), lo.notna() & (v < lo), hi.notna() & (v > hi)], ["", "LOW", "HIGH"], "NORMAL")
+    lab = out["LBNRIND"].astype(object)
+    out["ANRIND"] = pd.Series([(lab.iloc[i] or None) if ind[i] == "" else ind[i] for i in range(len(out))],
                               index=out.index, dtype=object)
     return out
 
 
+def toxicity_grade(paramcd, aval, anrlo, anrhi):
+    """The CTCAE grade of one value ("0" to "4"; None without a value or a rule)."""
+    rule = TOX.get(paramcd)
+    if rule is None or aval is None or (isinstance(aval, float) and math.isnan(aval)):
+        return None
+    direction, cuts = rule
+    if direction == "HI":
+        if anrhi is None or (isinstance(anrhi, float) and math.isnan(anrhi)) or anrhi <= 0:
+            return None
+        x = aval / anrhi
+        return str(sum(1 for c in cuts if x > c))
+    if anrlo is None or (isinstance(anrlo, float) and math.isnan(anrlo)):
+        return None
+    if aval >= anrlo:
+        return "0"
+    return "3" if aval < cuts[2] else ("2" if aval < cuts[1] else "1")
+
+
 @block(
-    "adam.derive_lb_baseline", "Baseline", "adam",
-    "Each subject's baseline of each parameter: the latest non-missing value on or before the first dose day "
-    "(ABLFL = Y; of two on one day, the higher LBSEQ). BASE, BNRIND and BTOXGR are its value, range indicator and "
-    "grade, on every record of the parameter.",
-    summary="ABLFL, BASE, BNRIND, BTOXGR",
-    requires=["PARAMCD", "AVAL", "ADT", "TRTSDT", "LBSEQ", "ANRIND", "ATOXGR"], derives=["ABLFL", "BASE", "BNRIND", "BTOXGR"],
-    dataset=("ADLB",), stage="groups", icon="groups",
+    "adam.derive_atoxgr", "Toxicity grade", "adam",
+    "The NCI CTCAE v5 grade of each value (ATOXGR, 0 to 4): ALT and creatinine increased by multiples of the upper "
+    "limit, anemia by the hemoglobin in g/L. Parameters without a rule have none.",
+    summary="ATOXGR by NCI CTCAE v5",
+    requires=["PARAMCD", "AVAL", "ANRLO", "ANRHI"], derives=["ATOXGR"], dataset=("ADLB",), stage="events", icon="flags",
 )
-def derive_lb_baseline(data):
+def derive_atoxgr(data):
     out = data.copy()
-    cand = out["AVAL"].notna() & out["ADT"].notna() & out["TRTSDT"].notna() & \
-        (pd.to_datetime(out["ADT"]) <= pd.to_datetime(out["TRTSDT"]))
-    b = out[cand].sort_values(["USUBJID", "PARAMCD", "ADT", "LBSEQ"], kind="stable")
-    b = b[~b.duplicated(["USUBJID", "PARAMCD"], keep="last")]
-    out["ABLFL"] = pd.Series(None, index=out.index, dtype=object)
-    out.loc[b.index, "ABLFL"] = "Y"
-    key = b.set_index(["USUBJID", "PARAMCD"])
-    idx = pd.MultiIndex.from_arrays([out["USUBJID"], out["PARAMCD"]])
-    out["BASE"] = key["AVAL"].reindex(idx).to_numpy(dtype="float64")
-    out["BNRIND"] = pd.Series(key["ANRIND"].reindex(idx).to_numpy(), index=out.index, dtype=object)
-    out["BTOXGR"] = pd.Series(key["ATOXGR"].reindex(idx).to_numpy(), index=out.index, dtype=object)
-    for c in ("BNRIND", "BTOXGR"):
-        out[c] = out[c].where(out[c].notna(), None)
-    nob = out.loc[out["TRTSDT"].notna(), ["USUBJID", "PARAMCD"]].drop_duplicates()
-    miss = len(nob) - len(b.merge(nob, on=["USUBJID", "PARAMCD"]))
-    if miss > 0:
-        warn(f"{miss} subject-parameters of treated subjects without a baseline value")
+    out["ATOXGR"] = pd.Series([toxicity_grade(p, None if pd.isna(a) else float(a), None if pd.isna(lo) else float(lo),
+                                              None if pd.isna(hi) else float(hi))
+                               for p, a, lo, hi in zip(out["PARAMCD"], out["AVAL"], out["ANRLO"], out["ANRHI"])],
+                              index=out.index, dtype=object)
+    none = sorted(set(out["PARAMCD"].dropna()) - set(TOX))
+    if none:
+        warn(f"no toxicity grading for {', '.join(none)}")
     return out
 
 
 @block(
-    "adam.derive_chg", "Change from baseline", "adam",
-    "The change from baseline (CHG = AVAL - BASE) and the percent change (PCHG = CHG / BASE x 100, unless BASE is 0) "
-    "of the results after the first dose day; missing on the baseline and before.",
-    summary="CHG, PCHG after baseline",
-    requires=["AVAL", "BASE", "ADT", "TRTSDT"], derives=["CHG", "PCHG"], dataset=("ADLB",), stage="groups", icon="analyze",
+    "adam.derive_bds_anl01fl", "Analysis record of a visit", "adam",
+    "Marks the records the analyses by visit use (ANL01FL = Y): each baseline, and in each post-baseline visit the "
+    "on-treatment result with a value nearest the visit's target day (the later one on a tie).",
+    summary="ANL01FL: one record per visit",
+    requires=["USUBJID", "PARAMCD", "AVISIT", "AVISITN", "AWTARGET", "ADY", "AVAL", "ABLFL", "ONTRTFL", "LBSEQ"],
+    derives=["ANL01FL"], dataset=("ADLB",), stage="flags", icon="population",
 )
-def derive_chg(data):
+def derive_bds_anl01fl(data):
     out = data.copy()
-    post = pd.to_datetime(out["ADT"]) > pd.to_datetime(out["TRTSDT"])
+    post = (out["AVISITN"] > 0) & out["AVAL"].notna() & (out["ONTRTFL"] == "Y") & out["ADY"].notna()
+    c = out[post].copy()
+    c["_dist"] = (c["ADY"].astype("float64") - c["AWTARGET"].astype("float64")).abs()
+    c["_ady"] = -c["ADY"].astype("float64")
+    c["_seq"] = -c["LBSEQ"].astype("float64")
+    c = c.sort_values(["USUBJID", "PARAMCD", "AVISITN", "_dist", "_ady", "_seq"], kind="stable")
+    pick = c.index[~c.duplicated(["USUBJID", "PARAMCD", "AVISITN"])]
+    flag = out.index.isin(pick) | (out["ABLFL"] == "Y").to_numpy()
+    out["ANL01FL"] = pd.Series(np.where(flag, "Y", None), index=out.index, dtype=object)
+    return out
+
+
+@block(
+    "adam.derive_base", "Baseline and change", "adam",
+    "Each record gets its subject's baseline for the parameter (BASE, BNRIND, BTOXGR: the ABLFL record's), and the "
+    "post-baseline records the change (CHG = AVAL - BASE) and percent change (PCHG).",
+    summary="BASE, CHG and PCHG",
+    requires=["USUBJID", "PARAMCD", "AVAL", "ABLFL", "AVISITN", "ANRIND", "ATOXGR"],
+    derives=["BASE", "BNRIND", "BTOXGR", "CHG", "PCHG"], dataset=("ADLB",), stage="groups", icon="vitals",
+)
+def derive_base(data):
+    out = data.copy()
+    bl = out[out["ABLFL"] == "Y"]
+    if bl.duplicated(["USUBJID", "PARAMCD"]).any():
+        raise BlockError("more than one baseline record (ABLFL) for a subject and parameter")
+    key = list(zip(out["USUBJID"], out["PARAMCD"]))
+    bkey = list(zip(bl["USUBJID"], bl["PARAMCD"]))
+    base = dict(zip(bkey, bl["AVAL"]))
+    bnr = dict(zip(bkey, bl["ANRIND"]))
+    btox = dict(zip(bkey, bl["ATOXGR"]))
+    out["BASE"] = pd.Series([base.get(k, math.nan) for k in key], index=out.index, dtype="float64")
+    out["BNRIND"] = pd.Series([bnr.get(k) for k in key], index=out.index, dtype=object)
+    out["BTOXGR"] = pd.Series([btox.get(k) for k in key], index=out.index, dtype=object)
+    post = out["AVISITN"] > 0
     chg = (out["AVAL"] - out["BASE"]).where(post)
     out["CHG"] = chg.astype("float64")
-    base = out["BASE"].where(out["BASE"] != 0)
-    out["PCHG"] = (chg / base * 100).astype("float64")
+    out["PCHG"] = (chg / out["BASE"] * 100).where(post & (out["BASE"] != 0)).astype("float64")
     return out
-
-
-@block(
-    "adam.derive_shift", "Shift from baseline", "adam",
-    "The shift of each result after the first dose day from the baseline's range indicator: SHIFT1 = "
-    "'<BNRIND> to <ANRIND>' (e.g. 'NORMAL to HIGH').",
-    summary="SHIFT1: BNRIND to ANRIND",
-    requires=["BNRIND", "ANRIND", "ADT", "TRTSDT"], derives=["SHIFT1"], dataset=("ADLB",), stage="groups", icon="arrow",
-)
-def derive_shift(data):
-    out = data.copy()
-    post = (pd.to_datetime(out["ADT"]) > pd.to_datetime(out["TRTSDT"])) & out["BNRIND"].notna() & out["ANRIND"].notna()
-    out["SHIFT1"] = pd.Series([f"{b} to {a}" if p else None for p, b, a in zip(post, out["BNRIND"], out["ANRIND"])],
-                              index=out.index, dtype=object)
-    return out
-
-
-ADLB_BLOCKS = {"adlb_from_lb", "derive_param", "derive_lb_dates", "derive_ontrtfl", "derive_lb_anl01fl", "derive_anrind",
-               "derive_lb_toxgr", "derive_lb_baseline", "derive_chg", "derive_shift"}

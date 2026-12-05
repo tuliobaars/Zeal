@@ -15,7 +15,7 @@ from .. import stats as st
 from .. import vec as rv
 from ..formats import format_value
 from ..frame import DF, as_df
-from ..rfun import MISSING_ARG, r
+from ..rfun import r
 from ..vec import NULL, RError, RList, V, as_character, as_numeric
 from .base import _flag, _num1, _str1, _v
 from .rtables_fns import _lyt

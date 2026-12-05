@@ -366,8 +366,6 @@ class Table:
         counts = [format_value(c.count, self.colcount_format) for c in self.cols] if self.show_colcounts else None
         return rows, counts
 
-    def col_labels(self):
-        return [c.label for c in self.cols]
 
     def __repr__(self):
         return to_text(self)
@@ -414,11 +412,6 @@ class CellCtx:
         """The column's rows of the whole data (no row split)."""
         return self.full_df.where(self.col.mask)
 
-    @property
-    def alt_col_df(self):
-        if self.alt_df is None:
-            return None
-        return self.alt_df.where(self.col.alt_mask)
 
     def parent_df(self, level):
         """The rows of the split at ``level`` (0: the first split), in this column."""

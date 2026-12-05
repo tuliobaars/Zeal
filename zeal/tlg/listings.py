@@ -15,7 +15,7 @@ import numpy as np
 from . import vec as rv
 from .frame import DF, as_df
 from .rfun import r
-from .vec import NULL, RError, V, as_character
+from .vec import NULL, RError, V
 
 
 def cell_text(v: V, i: int) -> str:

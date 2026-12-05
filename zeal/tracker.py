@@ -137,6 +137,52 @@ def changes(s: A.Store, since: int) -> dict:
     return {"rev": rev(s), "rows": rs, "columns": columns(s) if cs else None}
 
 
+# ---- who is on the page: presence (in memory: it lasts as long as a page keeps saying it is there) -------
+
+PRESENCE_TTL = 15.0  # seconds without a word: gone
+_PRESENCE: dict[str, dict] = {}
+_PRES_LOCK = __import__("threading").Lock()
+
+
+def touch(client: str, u: dict | None, page: str = "tracker", cell: str | None = None, editing: bool = False,
+          now: float | None = None) -> list[dict]:
+    """A page says it is there (every few seconds, and when its selection moves): `client` is the page's own
+    id (one per browser tab), `cell` "row:col" where its cursor is, `editing` whether it types in it. Returns
+    the others on the same page (not this client), newest first."""
+    import time as _t
+    now = _t.time() if now is None else now
+    client = str(client or "")[:64]
+    if client:
+        with _PRES_LOCK:
+            _PRESENCE[client] = {"client": client, "user": _me(u), "name": (u or {}).get("name") or _me(u).title(),
+                                 "page": str(page or "tracker")[:32], "cell": (str(cell)[:80] if cell else None),
+                                 "editing": bool(editing) and bool(cell), "at": now}
+    return present(page, client, now)
+
+
+def present(page: str, but: str | None = None, now: float | None = None) -> list[dict]:
+    import time as _t
+    now = _t.time() if now is None else now
+    with _PRES_LOCK:
+        for k in [k for k, v in _PRESENCE.items() if now - v["at"] > PRESENCE_TTL]:
+            del _PRESENCE[k]
+        out = [dict(v, seconds=round(now - v["at"], 1)) for k, v in _PRESENCE.items() if v["page"] == page and k != but]
+    return sorted(out, key=lambda v: -v["at"])
+
+
+def online(now: float | None = None) -> list[dict]:
+    """Everyone on a team page now (the header's count): one entry per user, their pages."""
+    import time as _t
+    now = _t.time() if now is None else now
+    by: dict[str, dict] = {}
+    with _PRES_LOCK:
+        for v in _PRESENCE.values():
+            if now - v["at"] <= PRESENCE_TTL:
+                e = by.setdefault(v["user"], {"user": v["user"], "name": v["name"], "pages": set()})
+                e["pages"].add(v["page"])
+    return [dict(e, pages=sorted(e["pages"])) for e in sorted(by.values(), key=lambda e: e["name"])]
+
+
 def rights(u: dict | None, s: A.Store) -> dict:
     open_ = u is None and A.count(s) == 0
     p = A.PERMS["admin"] if open_ else A.PERMS.get((u or {}).get("role"), set())
@@ -333,10 +379,7 @@ def set_cells(s: A.Store, u: dict | None, cells: list[dict]) -> dict:
                 refused.append({"row": rid, "col": key, "why": "your role cannot change this cell"})
                 continue
             if "old" in ch and ch["old"] != before and not (ch["old"] in (None, "") and before in (None, "")):
-                conflicts.append({"row": cur["id"], "col": key, "value": before, "by": cur["updated_by"], "at": cur["updated"],
-                                  "mine": ch.get("value")})
-                # both edits are in the history: theirs (kept) and this one (not applied: the page asks which to keep)
-                _history(s, u, cur["id"], key, "conflict", before, ch.get("value"))
+                conflicts.append({"row": cur["id"], "col": key, "value": before, "by": cur["updated_by"], "at": cur["updated"]})
                 continue
             value, p = normalize(col, ch.get("value"), us)
             if p:
@@ -354,6 +397,10 @@ def set_cells(s: A.Store, u: dict | None, cells: list[dict]) -> dict:
             touched[cur["id"]] = True
     if touched:
         A.log(s, _me(u), "tracker.cells", "", {"rows": len(touched), "cells": len(cells) - len(conflicts) - len(refused)})
+    if conflicts:  # the edit that did not win is in the log too: who tried what, over whose value
+        A.log(s, _me(u), "tracker.conflict", "", {"cells": [{"row": c["row"], "col": c["col"], "kept": c["value"], "by": c["by"],
+                                                              "tried": next((ch.get("value") for ch in cells if str(ch.get("row")) == str(c["row"])
+                                                                             and ch.get("col") == c["col"]), None)} for c in conflicts[:50]]})
     # the rows changed, and those of a conflict (their value now, to be seen)
     back = list(touched) + [c["row"] for c in conflicts if c["row"] not in touched]
     return {"rev": rev(s), "rows": [row(s, i) for i in dict.fromkeys(back)], "conflicts": conflicts, "refused": refused,
@@ -602,148 +649,6 @@ def history(s: A.Store, rid: int | None = None, limit: int = 200) -> list[dict]:
     return out
 
 
-# ---- the tracker away from the host: a snapshot out, changes back in (the offline page) ------------------
-
-def instance_id(s: A.Store) -> str:
-    """This tracker's name for the copies made of it (the offline page's): made once."""
-    i = s.meta("instance")
-    if not i:
-        import uuid
-        i = uuid.uuid4().hex[:12]
-        s.set_meta("instance", i)
-    return i
-
-
-def export_snapshot(s: A.Store, u: dict | None = None) -> dict:
-    """The tracker as a copy to take away (the offline page reads it): its columns, rows, the team's names and roles
-    (no e-mail, no password), the status changes (the dashboard's progress), its revision."""
-    ensure(s)
-    users = [{"username": x["username"], "name": x["name"], "role": x["role"], "active": x["active"]} for x in A.users(s)]
-    hist = [{"at": h["at"], "row_id": h["row_id"], "old": h["old"], "new": h["new"]} for h in history(s, limit=5000)
-            if h["col"] == "status" and h["action"] == "set"]
-    return {"kind": "zeal-tracker", "version": 1, "instance": instance_id(s), "rev": rev(s), "exported": A.now(),
-            "by": _me(u), "columns": columns(s), "rows": rows(s), "users": users, "status_history": hist}
-
-
-SYNC_KINDS = ("cell", "row", "delete")
-
-
-def _sync_cards(s: A.Store, u: dict | None, changes: list) -> list[dict]:
-    """Each change of an offline copy against the tracker now: A (the copy's), B (the tracker's), and what it is:
-    clean (the tracker did not change it since the copy: A applies), same (the tracker has A already), conflict
-    (both changed it: choose), gone (its row was deleted), new (a row added offline), refused (your role cannot)."""
-    if not isinstance(changes, list) or not all(isinstance(c, dict) for c in changes):
-        raise A.AccessError("The changes are a list of objects (the file the offline page saves).", 400)
-    if len(changes) > 20000:
-        raise A.AccessError("Too many changes at once (20,000 at most).", 400)
-    cols = {c["key"]: c for c in columns(s)}
-    us = _user_list(s) + [{"username": x["username"], "name": x["name"], "email": x["email"]} for x in A.users(s)]
-    ok_rows = rights(u, s)["rows"]
-    cards = []
-    for k, ch in enumerate(changes):
-        kind = ch.get("kind")
-        cid = str(ch.get("id") or f"c{k + 1}")
-        card = {"id": cid, "kind": kind, "a_by": ch.get("by"), "a_at": ch.get("at")}
-        if kind == "row":
-            data = ch.get("data") if isinstance(ch.get("data"), dict) else {}
-            card.update(status="new" if ok_rows else "refused", a=data, b=None, title=str(data.get("title") or "(a new row)"))
-            cards.append(card)
-            continue
-        rid = ch.get("row")
-        cur = row(s, int(rid)) if isinstance(rid, (int, str)) and str(rid).isdigit() else None
-        card.update(row=rid, title=(cur or {}).get("data", {}).get("title") or f"row {rid}")
-        if kind == "delete":
-            if cur is None:
-                card.update(status="gone", a=None, b=None)
-            elif cur["deleted"]:
-                card.update(status="same", a=None, b=None)
-            else:
-                base = ch.get("base") if isinstance(ch.get("base"), dict) else {}
-                changed = {kk: v for kk, v in cur["data"].items() if base.get(kk) != v}
-                card.update(status="refused" if not ok_rows else ("conflict" if changed else "clean"), a="(deleted)",
-                            b=cur["data"], b_by=cur["updated_by"], b_at=cur["updated"])
-            cards.append(card)
-            continue
-        if kind != "cell":
-            card.update(status="refused", a=None, b=None, why=f"unknown kind {kind!r}")
-            cards.append(card)
-            continue
-        key = ch.get("col")
-        col = cols.get(key)
-        card.update(col=key, column=(col or {}).get("label", key))
-        if cur is None or cur["deleted"] or col is None:
-            card.update(status="gone", a=ch.get("value"), b=None)
-            cards.append(card)
-            continue
-        mine = normalize(col, ch.get("value"), us)[0]
-        base = normalize(col, ch.get("base"), us)[0]
-        now = cur["data"].get(key)
-        card.update(a=mine, b=now, base=base, b_by=cur["updated_by"], b_at=cur["updated"])
-        if mine == now:
-            card["status"] = "same"
-        elif not may_edit(u, s, cur, col):
-            card["status"] = "refused"
-        elif now == base:
-            card["status"] = "clean"
-        else:
-            card["status"] = "conflict"
-        cards.append(card)
-    return cards
-
-
-def sync_plan(s: A.Store, u: dict | None, payload: dict) -> dict:
-    """What an offline copy's changes would do (nothing is changed): the cards, and how many of each."""
-    if not isinstance(payload, dict):
-        raise A.AccessError("Not a file of changes.", 400)
-    cards = _sync_cards(s, u, payload.get("changes") or [])
-    count = {k: sum(1 for c in cards if c["status"] == k) for k in ("clean", "same", "conflict", "gone", "new", "refused")}
-    return {"instance": instance_id(s), "same_tracker": payload.get("instance") in (None, instance_id(s)),
-            "base_rev": payload.get("base_rev"), "rev": rev(s), "cards": cards, "count": count,
-            "by": payload.get("by")}
-
-
-def sync_apply(s: A.Store, u: dict | None, payload: dict, choices: dict | None) -> dict:
-    """The changes applied, each as chosen: A (the copy's) or B (the tracker's, kept). Unchosen: A where the tracker
-    did not change (clean, new), B where it did (conflict). The edits go in the history as any edit."""
-    if not rights(u, s)["cells"]:
-        raise A.AccessError("Your role cannot change the tracker.")
-    plan = sync_plan(s, u, payload)
-    choices = {str(k): v for k, v in (choices or {}).items()}
-    changes = {str(c.get("id") or f"c{k + 1}"): c for k, c in enumerate(payload.get("changes") or [])}
-    cells, adds, dels, kept = [], [], [], 0
-    keys = {x["key"] for x in columns(s)}
-    for c in plan["cards"]:
-        pick = choices.get(c["id"]) or ("A" if c["status"] in ("clean", "new") else "B")
-        if c["status"] in ("same", "gone", "refused") or pick != "A":
-            kept += c["status"] == "conflict"
-            continue
-        ch = changes[c["id"]]
-        if c["kind"] == "cell":
-            cells.append({"row": int(c["row"]), "col": c["col"], "value": ch.get("value"), "old": c["b"]})
-        elif c["kind"] == "row":
-            data = ch.get("data") if isinstance(ch.get("data"), dict) else {}
-            adds.append({k: v for k, v in data.items() if k in keys})
-        elif c["kind"] == "delete":
-            dels.append(int(c["row"]))
-    out = {"cells": 0, "rows": 0, "deleted": 0, "kept_theirs": kept, "conflicts": [], "refused": [], "changed": []}
-    if cells:
-        r = set_cells(s, u, cells)
-        out.update(cells=len(cells) - len(r["conflicts"]) - len(r["refused"]), conflicts=r["conflicts"], refused=r["refused"])
-        out["changed"] += r["rows"]
-    if adds:
-        r = add_rows(s, u, adds)
-        out["rows"] = len(r["rows"])
-        out["changed"] += r["rows"]
-    if dels:
-        r = delete_rows(s, u, dels)
-        out["deleted"] = len(dels)
-        out["changed"] += r["rows"]
-    A.log(s, _me(u), "tracker.sync", "", {"from": (payload.get("by") or {}).get("username") if isinstance(payload.get("by"), dict) else payload.get("by"),
-                                          "cells": out["cells"], "rows": out["rows"], "deleted": out["deleted"], "kept_theirs": kept})
-    out["rev"] = rev(s)
-    return out
-
-
 # ---- a spreadsheet in: pasted cells, a CSV or Excel file -------------------------------------------------
 
 def parse_table(text: str) -> list[list[str]]:
@@ -954,10 +859,109 @@ def import_table(s: A.Store, u: dict | None, table: list[list[str]], header: boo
             "problems": res["problems"], "columns": columns(s), "rev": rev(s)}
 
 
+# ---- the offline page: a copy of the tracker, and its changes back, card by card --------------------------
+
+SNAPSHOT_FORMAT = "zeal-tracker/1"
+CHANGES_FORMAT = "zeal-tracker-changes/1"
+
+
+def offline_snapshot(s: A.Store) -> dict:
+    """The tracker for the offline page (python -m zeal offline reads it from the database; the host exports it
+    as JSON): the columns, the rows, the people's names (no e-mail, no password), the revision, the dashboard."""
+    return {"format": SNAPSHOT_FORMAT, "rev": rev(s), "exported": A.now(), "columns": columns(s), "rows": rows(s),
+            "users": [{"username": x["username"], "name": x["name"], "role": x["role"], "active": x["active"]} for x in A.users(s)],
+            "dashboard": dashboard(s)}
+
+
+def _last_change(s: A.Store, rid: int, key: str) -> dict:
+    h = s.q("SELECT at, user FROM tracker_history WHERE row_id = ? AND col = ? AND action = 'set' ORDER BY id DESC LIMIT 1", (rid, key))
+    return {"by": h[0]["user"], "at": h[0]["at"]} if h else {}
+
+
+def _changeset(cs) -> list[dict]:
+    if not isinstance(cs, dict) or cs.get("format") != CHANGES_FORMAT or not isinstance(cs.get("changes"), list):
+        raise A.AccessError(f"Not a file of the offline page's changes (format {CHANGES_FORMAT}).", 400)
+    if len(cs["changes"]) > MAX_ROWS:
+        raise A.AccessError(f"Too many changes at once ({MAX_ROWS:,} at most).", 400)
+    out = []
+    for i, ch in enumerate(cs["changes"]):
+        if not isinstance(ch, dict) or ch.get("kind") not in ("cell", "row"):
+            raise A.AccessError(f"Change {i + 1} is neither a cell nor a row.", 400)
+        out.append(dict(ch, id=str(i)))
+    return out
+
+
+def sync_plan(s: A.Store, u: dict | None, cs: dict) -> dict:
+    """The offline page's changes as cards, one per change: A, the offline value; B, the host's now. A cell the
+    host changed since the offline copy was made (its value is no longer the one the copy had) is a conflict:
+    nobody chose for you. A cell whose two values agree needs no choice."""
+    changes = _changeset(cs)
+    cols = {c["key"]: c for c in columns(s)}
+    us = [{"username": x["username"], "name": x["name"], "email": x["email"]} for x in A.users(s)]
+    cards = []
+    for ch in changes:
+        if ch["kind"] == "row":
+            data = {k: v for k, v in (ch.get("data") or {}).items() if k in cols}
+            cards.append({"id": ch["id"], "kind": "row", "title": str(data.get("title") or "(no title)"),
+                          "a": {"value": data, "by": ch.get("by"), "at": ch.get("at")}, "b": None, "conflict": False,
+                          "same": False, "choice": "A", "may": rights(u, s)["rows"]})
+            continue
+        rid, key = ch.get("row"), ch.get("col")
+        cur = row(s, int(rid)) if str(rid).lstrip("-").isdigit() else None
+        col = cols.get(key)
+        card = {"id": ch["id"], "kind": "cell", "row": rid, "col": key, "label": col["label"] if col else key,
+                "title": (cur or {}).get("data", {}).get("title", "") if cur else "",
+                "a": {"value": ch.get("value"), "by": ch.get("by"), "at": ch.get("at")}}
+        if cur is None or cur["deleted"] or col is None:
+            card.update(b=None, conflict=True, same=False, choice="B", may=False,
+                        why="the row or the column is no longer on the host")
+            cards.append(card)
+            continue
+        host = cur["data"].get(key)
+        a_norm = normalize(col, ch.get("value"), us)[0]
+        old_norm = normalize(col, ch.get("old"), us)[0]
+        conflict = old_norm != host and not (old_norm in (None, "") and host in (None, ""))
+        same = a_norm == host
+        card.update(b=dict({"value": host}, **_last_change(s, cur["id"], key)), conflict=conflict and not same, same=same,
+                    choice="B" if same else (None if conflict else "A"), may=may_edit(u, s, cur, col))
+        cards.append(card)
+    return {"cards": cards, "base_rev": cs.get("base_rev"), "host_rev": rev(s),
+            "counts": {"cells": sum(1 for c in cards if c["kind"] == "cell"), "rows": sum(1 for c in cards if c["kind"] == "row"),
+                       "conflicts": sum(1 for c in cards if c.get("conflict")), "same": sum(1 for c in cards if c.get("same"))}}
+
+
+def sync_apply(s: A.Store, u: dict | None, cs: dict, choices: dict) -> dict:
+    """What was chosen: A (the offline value) is written over the host's, B (the host's) is kept. A conflict
+    left without a choice keeps the host's. Every change written is in the history under who applied it."""
+    plan = {c["id"]: c for c in sync_plan(s, u, cs)["cards"]}
+    choices = {str(k): v for k, v in (choices or {}).items()}
+    cells, new_rows, kept = [], [], 0
+    for cid, card in plan.items():
+        pick = choices.get(cid, card.get("choice"))
+        if pick != "A" or card.get("same"):
+            kept += 1
+            continue
+        if card["kind"] == "row":
+            new_rows.append(card["a"]["value"])
+        elif card.get("b") is not None:
+            cells.append({"row": int(card["row"]), "col": card["col"], "value": card["a"]["value"], "old": card["b"]["value"]})
+    res = set_cells(s, u, cells) if cells else {"rows": [], "refused": [], "conflicts": [], "problems": []}
+    added = add_rows(s, u, new_rows) if new_rows else {"rows": [], "problems": []}
+    A.log(s, _me(u), "tracker.sync", "", {"cells": len(cells) - len(res["refused"]) - len(res["conflicts"]),
+                                         "rows": len(added["rows"]), "kept": kept})
+    return {"written": len(cells) - len(res["refused"]) - len(res["conflicts"]), "added": len(added["rows"]), "kept": kept,
+            "refused": res["refused"], "conflicts": res["conflicts"], "problems": res["problems"] + added["problems"],
+            "rows": res["rows"] + added["rows"], "rev": rev(s)}
+
+
 def export(s: A.Store, fmt: str = "csv") -> tuple[bytes, str, str]:
-    """(the file, its media type, its name): the tracker as CSV or Excel, with its history sheet in Excel."""
+    """(the file, its media type, its name): the tracker as CSV or Excel, with its history sheet in Excel; JSON:
+    the copy the offline page reads (offline_snapshot())."""
+    if fmt == "json":
+        return (json.dumps(offline_snapshot(s), default=str, ensure_ascii=False).encode("utf-8"), "application/json",
+                "zeal-tracker.json")
     if fmt not in ("csv", "xlsx"):
-        raise ValueError(f"the tracker exports as csv or xlsx, not {fmt}")
+        raise ValueError(f"the tracker exports as csv, xlsx or json, not {fmt}")
     cols = columns(s)
     rs = rows(s)
     head = ["#"] + [c["label"] for c in cols] + ["Updated", "Updated by"]

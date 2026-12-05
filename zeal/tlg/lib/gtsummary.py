@@ -16,14 +16,13 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from ...r.ast import Call, Const, Sym
 from .. import vec as rv
 from ..frame import DF, as_df
 from ..interp import Formula, Lit, lambda_of
-from ..rfun import MISSING_ARG, Named, Q, dots_split, r
+from ..rfun import MISSING_ARG, Q, dots_split, r
 from ..vec import NULL, RError, RList, V, as_character, as_numeric
 from .base import _flag, _num1, _str1, _v
-from .cards import (ARD, Fmt, _levels, _lvl, _rows_in, hierarchical_rows, mk, round5, summary_rows,
+from .cards import (ARD, _levels, _lvl, hierarchical_rows, mk, round5, summary_rows,
                     tabulate_rows)
 from .dplyr import select_names
 

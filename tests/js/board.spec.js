@@ -2,7 +2,7 @@
 // The pipeline board on Zeal's host (python3 -m zeal serve, started by the
 // config): regions left to right, blocks snapping into the region of their
 // stage, the order the structure imposes, the inspector, the templates.
-const { test, expect } = require("@playwright/test");
+const { test, expect } = require("./fixtures");  // Playwright's, with the scripts' coverage when asked
 const AxeBuilder = require("@axe-core/playwright").default;
 const fs = require("fs");
 const path = require("path");
@@ -43,23 +43,9 @@ async function drag(page, from, to) {
 test("canvas templates: the gallery, featured first", async ({ page }) => {
   await fresh(page);
   const ids = await page.locator(".zb-welcome .zb-tpl").evaluateAll((x) => x.map((e) => e.getAttribute("data-template")));
-  expect(ids).toEqual(["ZEAL_STUDY", "ZEAL_ADSL", "ZEAL_ADAE", "ZEAL_ADSL_65", "ZEAL_ADSL_SCREENED", "ZEAL_ADAE_ONTRT", "ZEAL_ADLB", "ZEAL_STUDY_LAB",
-    "ZEAL_BLANK_ADSL", "ZEAL_BLANK_ADAE"]);
+  expect(ids).toEqual(["ZEAL_STUDY", "ZEAL_ADSL", "ZEAL_ADAE", "ZEAL_ADSL_65", "ZEAL_ADSL_SCREENED", "ZEAL_ADAE_ONTRT", "ZEAL_ADLB", "ZEAL_BLANK_ADSL", "ZEAL_BLANK_ADAE"]);
   await expect(page.locator(".zb-welcome .zb-tpl").first().locator(".zb-mm")).toHaveCount(8);
   await page.screenshot({ path: path.join(shots, "board-welcome.png") });
-});
-
-test("the board of a study with labs: three lanes, ADLB reading ADSL, every block in its step", async ({ page }) => {
-  const errors = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  await fresh(page);
-  await page.locator('.zb-welcome .zb-tpl[data-template="ZEAL_STUDY_LAB"]').click();
-  await expect.poll(async () => (await lanes(page)).map((l) => l.dataset)).toEqual(["ADSL", "ADAE", "ADLB"]);
-  await expect(page.locator(".zb-lane-flow").nth(2)).toContainText("14,099 rows", { timeout: 60000 });
-  const L = await lanes(page);
-  await expect(cell(page, L[2].id, "source").locator(".zb-source-lane")).toContainText("ADSL");
-  await page.screenshot({ path: path.join(shots, "board-lab-study.png") });
-  expect(errors).toEqual([]);
 });
 
 test("the study: two lanes, every block in the region of its stage, left to right", async ({ page }) => {

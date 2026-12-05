@@ -354,11 +354,6 @@ def try_evaluate(e, consts=None):
         return None
 
 
-def to_expr(v: RVec):
-    """An atomic length-one value as a constant expression."""
-    x = v.values[0]
-    return Const(x, {"chr": "str", "num": "num", "int": "int", "lgl": "lgl"}[v.kind])
-
 
 def r_format(x: float, scientific: bool | None = None, digits: int = 7) -> str:
     """R's format(x) for one number (trim = TRUE): 7 significant digits; with

@@ -86,9 +86,6 @@ def study_table() -> pd.DataFrame:
         "arms": [x["default_arms"] for x in p.values()], "patients": [x["patients"] for x in p.values()]})
 
 
-def study_effects() -> dict:
-    return dict(EFFECTS)
-
 
 def _whole(x) -> bool:
     try:

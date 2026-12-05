@@ -216,15 +216,6 @@ def filters(mods: Group, data=None) -> Filters:
     return Filters(slices, mapping)
 
 
-def file_viewer_paths(source: dict) -> dict:
-    """The files behind the data: the folder of the parquet or files source, else Zeal's own files."""
-    if source.get("source") == "parquet":
-        return {"Parquet data folder": source["parquet_dir"]}
-    if source.get("source") == "files":
-        return {"Data folder": source["data_dir"]}
-    from .paths import ZEAL
-    return {"Zeal's files": str(ZEAL)}
-
 
 def data_label(source: dict, n_subjects: int | None = None, study: dict | None = None) -> str:
     """What the data are, for the header: "HORIZON-Lung (LUM-ONC-301) · 386 subjects"."""

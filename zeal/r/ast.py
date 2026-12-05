@@ -61,9 +61,6 @@ class Call(Node):
         """The function's name when it is a symbol (an operator too)."""
         return self.fn.name if isinstance(self.fn, Sym) else None
 
-    def arg_values(self):
-        return [a.value for a in self.args]
-
 
 @dataclass(eq=True)
 class Func(Node):
@@ -80,13 +77,6 @@ def call(fn, *args, **kwargs) -> Call:
     out = [Arg(None, a) for a in args] + [Arg(k, v) for k, v in kwargs.items()]
     return Call(f, out)
 
-
-def is_call(e, name: str | None = None, n: int | None = None) -> bool:
-    if not isinstance(e, Call):
-        return False
-    if name is not None and e.fname != name:
-        return False
-    return n is None or len(e.args) == n
 
 
 def all_names(e) -> list[str]:

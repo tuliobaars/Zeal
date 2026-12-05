@@ -13,7 +13,6 @@ already has for ADSL, read from Gen 4's own files:
 """
 import re
 
-import pandas as pd
 import pytest
 
 from zeal import graph, r_build

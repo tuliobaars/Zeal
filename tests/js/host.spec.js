@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Gen 4's free canvas on Zeal's host: the Shiny stand-in over HTTP, the
 // Python runtime behind it, the canvas fixes switched on by the host's config.
-const { test, expect } = require("@playwright/test");
+const { test, expect } = require("./fixtures");  // Playwright's, with the scripts' coverage when asked
 const fs = require("fs");
 const path = require("path");
 const { ZEAL } = require("./harness");
@@ -223,8 +223,8 @@ test("canvas templates: a gallery of whole pipelines on the canvas; one opens in
   await expect(page.locator("#zc-app .bk-empty-state .bk-gal-card")).toHaveCount(3);
   await page.locator("#zc-app .bk-btn-gallery").click();
   const cards = page.locator(".bk-gallery .bk-gal-card");
-  await expect(cards).toHaveCount(17); // round 7: ADLB, the study with labs, the flow to LBT01
-  await expect(page.locator('.bk-gallery .bk-gal-section[data-kind="pipeline"] .bk-gal-card')).toHaveCount(10);
+  await expect(cards).toHaveCount(16);  // r7: ADLB (a pipeline) and SDTM -> LBT01 (a flow)
+  await expect(page.locator('.bk-gallery .bk-gal-section[data-kind="pipeline"] .bk-gal-card')).toHaveCount(9);
   await expect(page.locator('.bk-gallery .bk-gal-section[data-kind="flow"] .bk-gal-card')).toHaveCount(7);
   await expect(page.locator(".bk-gallery .bk-gal-out")).toHaveCount(8);
   await page.screenshot({ path: path.join(ZEAL, "build", "screens", "canvas-gallery.png") });

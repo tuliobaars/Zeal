@@ -99,14 +99,6 @@ def data_app(key, default, build=None) -> Chosen:
     return Chosen(a, key, False)
 
 
-def data_ui(default, build=None):
-    """The page of the app of the request's data: fn(request) -> page."""
-    def ui(request=None):
-        chosen = data_app(request_data_key(request or {}), default, build)
-        u = getattr(chosen.app, "ui", chosen.app.get("ui") if isinstance(chosen.app, dict) else None)
-        return u(request) if callable(u) else u
-    return ui
-
 
 # ---- uploads ---------------------------------------------------------------------------------------
 

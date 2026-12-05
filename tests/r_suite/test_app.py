@@ -2,7 +2,6 @@
 """test-app.R: the app (zeal.app, zeal.host): built once for this file,
 without launching a browser."""
 import re
-import threading
 import warnings
 from http.server import ThreadingHTTPServer
 
@@ -140,11 +139,19 @@ def test_the_classic_modules_the_new_way(parts):
             assert f'href="/canvas?template={m.tlg}"' in page, m.label
 
 
-def test_the_file_viewer_points_at_files_that_exist():
-    """R: test-app.R › the File viewer points at files that exist"""
-    from pathlib import Path
-    assert Path(next(iter(app.file_viewer_paths({"source": "bundled"}).values()))).is_dir()
-    assert next(iter(app.file_viewer_paths({"source": "parquet", "parquet_dir": "x"}).values())) == "x"
+def test_the_file_viewer_points_at_files_that_exist(parts):
+    """R: test-app.R › the File viewer points at files that exist
+
+    Gen 4's File viewer listed folders of the server (teal's file viewer module). Zeal's is a page of the
+    app: the study's datasets, each one as the file it would download (drawn in the browser from the app's
+    data). It must be in the Modules menu, have its page, and every dataset it lists must be in the data."""
+    from zeal import appframe, shell
+    pages = {m["slug"]: m for m in shell.module_pages()}
+    assert "file-viewer" in pages and pages["file-viewer"]["label"] == "File viewer"
+    assert 'data-route="m/file-viewer"' in appframe.panes("host")
+    src = parts["zeal"].app_data()["sources"][0]  # the study's data, as the page receives them
+    names = {k for k, v in src.items() if isinstance(v, dict) and "n" in v}
+    assert {"ADSL", "ADAE", "ADTTE", "ADLB"} <= names and all(src[k]["n"] > 0 for k in names)
 
 
 def test_plots_get_the_apps_default_theme_where_none_is_set(parts):

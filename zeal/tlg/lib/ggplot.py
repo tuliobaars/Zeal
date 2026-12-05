@@ -11,7 +11,7 @@ from ..frame import as_df
 from ..interp import Formula
 from ..rfun import MISSING_ARG, Named, Q, dots_split, r
 from ..vec import NULL, RError, RList, V, as_character, as_numeric
-from .base import _flag, _num1, _str1, _v
+from .base import _num1, _str1, _v
 
 
 class _Blank:

@@ -2,7 +2,7 @@
 // Gen 4's ARD engine (zeal_engine.js, unchanged) on the ADSL
 // Zeal built from SDTM, checked against statistics computed here, in plain
 // JS, from the ADSL rows: the Python ADSL plugs into Gen 4's JS consumers.
-const { test, expect } = require("@playwright/test");
+const { test, expect } = require("./fixtures");  // Playwright's, with the scripts' coverage when asked
 const path = require("path");
 const { build, load, rPage } = require("./harness");
 

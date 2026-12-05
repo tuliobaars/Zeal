@@ -54,21 +54,19 @@ import base64
 import hashlib
 import html as _html
 import json
-import os
 import logging
 import mimetypes
 import threading
 import time
 from collections import OrderedDict
-from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
 import pandas as pd
 
-from . import fixtures, graph, inspect, options, pipeline, pipelines, r_build, registry, templates
-from .paths import FIXTURES, WWW, ZEAL
+from . import fixtures, graph, inspect, options, pipeline, r_build, registry, templates
+from .paths import FIXTURES, WWW
 
 MAX_BODY = 4 << 20
 KEEP_DATA = 6  # the data of this many ?data= keys are kept in memory
@@ -143,7 +141,7 @@ def _study_info(sdtm: dict, sdtm_dir, adsl, study) -> dict:
             "title": (study or {}).get("title")}
 
 
-SDTM_DOMAINS = {"DM", "SUPPDM", "EX", "DS", "AE", "VS", "LB"}
+SDTM_DOMAINS = {"DM", "SUPPDM", "EX", "DS", "AE", "VS"}
 
 
 class Zeal:
@@ -378,14 +376,6 @@ def _check_graph(g):
 # ---- pages -------------------------------------------------------------------------------------
 
 
-def _q(key: str | None, **extra) -> str:
-    """The query of a page's links: its data (?data=...) and more."""
-    from urllib.parse import urlencode
-    params = dict(extra)
-    if key:
-        params["data"] = key
-    return ("?" + urlencode(params)) if params else ""
-
 
 def color_mode() -> str:
     """The pages' colour mode before the user picks one (option color_mode: light or dark)."""
@@ -425,6 +415,7 @@ def _page(title: str, body: str, scripts: list[str], styles: list[str], boot: di
 <link rel="stylesheet" href="/static/zeal/zeal_tokens.css">
 <link rel="stylesheet" href="/static/zeal/zeal_shell.css">
 {css}
+<link rel="stylesheet" href="/static/zeal/zeal_look.css">
 </head>
 <body class="zl-body">
 {header}
@@ -785,8 +776,6 @@ def make_handler(H: "Host | Zeal"):
                 return self._send(200, H.page("catalog", u.query).encode(), "text/html; charset=utf-8")
             if path == "/app":
                 return self._send(200, H.page("app", u.query).encode(), "text/html; charset=utf-8")
-            if path in ("/demo", "/demo.html") and (ZEAL / "demo.html").exists():
-                return self._send(200, (ZEAL / "demo.html").read_bytes(), "text/html; charset=utf-8")  # the tour (python -m zeal demo-page)
             if path.startswith("/api/app/"):
                 from urllib.parse import parse_qs
                 q = parse_qs(u.query)
@@ -825,7 +814,7 @@ def make_handler(H: "Host | Zeal"):
             if n < 0:
                 self.close_connection = True
                 return self._json({"error": "a request says its length (Content-Length)"}, 400)
-            if n > (MAX_UPLOAD if path in ("/api/data/files", "/api/data/source", "/api/tracker/import") else MAX_BODY):
+            if n > (MAX_UPLOAD if path in ("/api/data/files", "/api/data/source", "/api/tracker/import", "/api/tracker/sync") else MAX_BODY):
                 self.close_connection = True
                 return self._json({"error": "request too large"}, 413)
             try:
@@ -891,20 +880,46 @@ def make_handler(H: "Host | Zeal"):
     return Handler
 
 
-def serve(host="127.0.0.1", port=8765, sdtm=FIXTURES, ready=None, cert=None, key=None):
-    """Zeal's host. With `cert` (and `key`: a PEM certificate and its private key) it speaks HTTPS itself (the
-    session cookie is then Secure); else plain HTTP, for this machine or behind a TLS proxy."""
+class TLSServer(ThreadingHTTPServer):
+    """HTTPS: the TLS handshake of each connection in its own thread (a client that never speaks blocks
+    nobody), with a deadline."""
+
+    def __init__(self, addr, handler, context, handshake_timeout=20.0):
+        self.tls, self.handshake_timeout = context, handshake_timeout
+        super().__init__(addr, handler)
+
+    def finish_request(self, request, client_address):
+        import ssl
+        request.settimeout(self.handshake_timeout)
+        try:
+            tls = self.tls.wrap_socket(request, server_side=True)
+        except (ssl.SSLError, OSError):
+            return
+        try:
+            tls.settimeout(None)
+            self.RequestHandlerClass(tls, client_address, self)
+        finally:
+            try:
+                tls.close()
+            except OSError:
+                pass
+
+
+def serve(host="127.0.0.1", port=8765, sdtm=FIXTURES, ready=None, certfile=None, keyfile=None):
+    """Zeal's host; with `certfile` (and `keyfile`, if the certificate file has no key): HTTPS, the session
+    cookie marked Secure."""
     H = Host(Path(sdtm))
-    httpd = ThreadingHTTPServer((host, port), make_handler(H))
-    httpd.daemon_threads = True
-    if cert:
+    if certfile:
+        import os
         import ssl
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         ctx.minimum_version = ssl.TLSVersion.TLSv1_2
-        ctx.load_cert_chain(cert, key)
-        httpd.socket = ctx.wrap_socket(httpd.socket, server_side=True)
+        ctx.load_cert_chain(certfile, keyfile)
+        httpd = TLSServer((host, port), make_handler(H), ctx)
         os.environ["ZEAL_COOKIE_SECURE"] = "1"
-        httpd.zeal_tls = True
+    else:
+        httpd = ThreadingHTTPServer((host, port), make_handler(H))
+    httpd.daemon_threads = True
     httpd.zeal_host = H
     if ready:
         ready(httpd)
@@ -919,25 +934,18 @@ def main(argv=None):
     ap.add_argument("--source", choices=["bundled", "synthetic", "parquet", "files"], help="the data the app starts with (option data_source)")
     ap.add_argument("--study", help="a sample study: oncology, cardiology, neurology, immunology, infectious_disease, metabolic")
     ap.add_argument("--data-dir", help="the folder of the files source")
-    ap.add_argument("--cert", help="HTTPS: a PEM certificate (chain) file; with --key, Zeal speaks TLS itself")
-    ap.add_argument("--key", help="HTTPS: the certificate's private key (PEM)")
-    ap.add_argument("--state", help="the team's state directory (accounts, tracker, log; default instance/ or ZEAL_STATE_DIR)")
+    ap.add_argument("--cert", help="HTTPS: the certificate (PEM; with its key, or give --key)")
+    ap.add_argument("--key", help="HTTPS: the private key of --cert (PEM)")
     a = ap.parse_args(argv)
-    if a.state:
-        options.set(state_dir=a.state)
     if a.source:
         options.set(data_source=a.source)
     if a.study:
         options.set(study=a.study)
     if a.data_dir:
         options.set(data_dir=a.data_dir)
-    if a.key and not a.cert:
-        raise SystemExit("HTTPS needs --cert (the certificate) with --key")
-    try:
-        httpd = serve(a.host, a.port, a.sdtm, cert=a.cert, key=a.key)
-    except (OSError, ValueError) as e:  # ssl.SSLError is an OSError: a certificate that is not one, a key that does not fit
-        raise SystemExit(f"Zeal could not start: {e}") from None
-    print(f"Zeal {VERSION}: {'https' if a.cert else 'http'}://{a.host}:{httpd.server_address[1]}/  (pipeline board)  /canvas  /catalog  /app (Learn ARD, Why ARD, Visualizations, modules)", flush=True)
+    httpd = serve(a.host, a.port, a.sdtm, certfile=a.cert, keyfile=a.key)
+    scheme = "https" if a.cert else "http"
+    print(f"Zeal {VERSION}: {scheme}://{a.host}:{httpd.server_address[1]}/  (pipeline board)  /canvas  /catalog  /app (Learn ARD, Why ARD, Visualizations, modules)", flush=True)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

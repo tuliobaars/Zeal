@@ -163,9 +163,7 @@
     var lanes = [];
     var seen = {};
     g.nodes.forEach(function (n) {
-      // a lane starts where the rows come from: a Start block reading a dataset (not one after another block of
-      // its lane, e.g. ADLB's Parameters after ADLB from LB)
-      if (n.type !== "call" || stageOf(n) !== "start" || (n.input && m[n.input] && m[n.input].type === "call")) return;
+      if (n.type !== "call" || stageOf(n) !== "start") return;
       var chain = [n.id];
       seen[n.id] = true;
       var cur = n.id;

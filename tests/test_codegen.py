@@ -5,7 +5,6 @@ import pytest
 
 from zeal.codegen import ard, deck, sas
 from zeal.codegen import common as C
-from zeal.tlg import library
 from golden_util import IDS, gold, status_of
 
 

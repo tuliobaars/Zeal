@@ -5,7 +5,6 @@ run with plain Python (zeal.tlg.api), gives exactly the table, listing or
 graph the interpreter gives from the R code."""
 import pytest
 
-from zeal.r.graph import graph_from_code
 from zeal.tlg import data, library, pyexport
 from zeal.tlg import run as tlgrun
 

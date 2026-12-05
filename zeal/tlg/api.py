@@ -31,7 +31,7 @@ from . import lib  # noqa: F401  (registers the functions)
 from . import vec as rv
 from .frame import DF
 from .interp import _NOT_FOUND, Ctx, Env, Interp, Lit
-from .rfun import BUILTINS, MISSING_ARG, Builtin, Named, Q, pyname
+from .rfun import BUILTINS, MISSING_ARG, Builtin, Named, Q
 from .vec import NULL, RList, V
 
 _INTERP = Interp(Env({}, None, "global"))

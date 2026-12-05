@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import re
 
-from .ast import MISSING, Arg, Call, Func, Sym, all_names
+from .ast import MISSING, Arg, Call, Sym, all_names
 from .deparse import deparse, is_syntactic, text
 from .parse import ParseError, parse, parse_one
 

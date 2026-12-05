@@ -6,7 +6,7 @@
 // step by step (www/zeal_shell.css, the @media rules); this is what
 // keeps those steps honest when a button is added (the Team menu, round 6).
 // Logged in (the Team button with a name): tests/js/team.spec.js.
-const { test, expect } = require("@playwright/test");
+const { test, expect } = require("./fixtures");  // Playwright's, with the scripts' coverage when asked
 const path = require("path");
 const { ZEAL, sweepHeader: sweep } = require("./harness");
 
@@ -26,71 +26,68 @@ test("the header at every width: the offline page", async ({ page }) => {
   expect(await sweep(page)).toEqual([]);
 });
 
-// ---- round 7: the look: typefaces and weights, alternate rows, buttons by what they do, the code tabs' names ----
-
-test("Appearance: a typeface and headings by weight, kept; Reset goes back to Lexend", async ({ page }) => {
+test("Appearance: a font (Helvetica Neue) and headings by weight, kept across pages", async ({ page }) => {
   await page.goto("/app#/learn-ard");
-  await page.waitForFunction(() => document.documentElement.classList.contains("za-ready"));
   await page.evaluate(() => localStorage.removeItem("zeal:appearance"));
-  const face = () => page.evaluate(() => getComputedStyle(document.body).fontFamily);
-  expect(await face()).toContain("Lexend");
+  await page.reload();
+  await page.waitForFunction(() => document.documentElement.classList.contains("za-ready"));
+  const h1 = page.locator("h1:visible").first();
+  const before = await h1.evaluate((e) => getComputedStyle(e).fontWeight);
   await page.locator('[data-act="appearance"]').click();
-  await page.locator('[data-set="font"][data-value="helvetica"]').click();
-  await page.locator('[data-set="weights"][data-value="contrast"]').click();
-  expect(await face()).toContain("Helvetica Neue");
-  await page.goto("/dashboard");
-  await page.waitForSelector(".zd-head h1");
-  expect(await page.evaluate(() => getComputedStyle(document.querySelector(".zd-head h1")).fontWeight)).toBe("200");
-  expect(await page.evaluate(() => getComputedStyle(document.querySelector(".zd-card h3")).fontWeight)).toBe("500");
-  expect(await face()).toContain("Helvetica Neue");  // kept: applied before the page paints
+  await expect(page.locator('#zl-appear [data-set="font"]')).toHaveCount(3);
+  await page.locator('#zl-appear [data-set="font"][data-value="helvetica"]').click();
+  await expect(page.locator("html")).toHaveAttribute("data-zl-font", "helvetica");
+  expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toMatch(/^"?Helvetica Neue/);
+  // Auto: with Helvetica Neue, headings by weight (the title light)
+  expect(Number(await h1.evaluate((e) => getComputedStyle(e).fontWeight))).toBe(300);
+  await page.locator('#zl-appear [data-set="weights"][data-value="bold"]').click();
+  expect(Number(await h1.evaluate((e) => getComputedStyle(e).fontWeight))).toBe(Number(before));
+  await page.locator('#zl-appear [data-set="weights"][data-value="graded"]').click();
+  // kept: another page, before it paints
+  await page.goto("/canvas");
+  await expect(page.locator("html")).toHaveAttribute("data-zl-font", "helvetica");
+  await expect(page.locator("html")).toHaveAttribute("data-zl-weights", "graded");
   await page.locator('[data-act="appearance"]').click();
-  await page.locator('.zl-appear [data-set="reset"]').click();
-  expect(await face()).toContain("Lexend");
-  expect(await page.evaluate(() => getComputedStyle(document.querySelector(".zd-head h1")).fontWeight)).not.toBe("200");
+  await page.locator('#zl-appear [data-set="reset"]').click();
+  await expect(page.locator("html")).not.toHaveAttribute("data-zl-font", /./);
+  expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toMatch(/^"?Lexend/);
 });
 
-test("tables: a tinted header and alternate rows; buttons coloured by what they do; the code tabs' names whole", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+test("tables in subtle alternate rows; buttons coloured by kind (actions, data and files, templates)", async ({ page }) => {
   await page.goto("/canvas");
   await page.waitForFunction(() => window.zealCanvas && window.zealCanvas.apps["zc-"]);
-  await page.evaluate(() => window.zealCanvas.apps["zc-"].loadTemplate("AET02"));
-  await expect(page.locator("#zc-result table.zeal-rtable")).toBeVisible({ timeout: 60000 });
-  const bg = (sel) => page.evaluate((s) => getComputedStyle(document.querySelector(s)).backgroundColor, sel);
-  const odd = await bg("#zc-result table.zeal-rtable tbody tr:nth-child(1) td");
-  const even = await bg("#zc-result table.zeal-rtable tbody tr:nth-child(2) td");
+  test.setTimeout(150000);
+  await page.evaluate(() => window.zealCanvas.apps["zc-"].loadTemplate("DMT01"));
+  await expect(page.locator("#zc-app .bk-run")).toHaveClass(/bk-run-ok/, { timeout: 120000 });
+  await expect(page.locator("#zc-result table.zeal-rtable tbody tr").nth(3)).toBeVisible({ timeout: 30000 });
+  const bg = (sel) => page.locator(sel).first().evaluate((e) => getComputedStyle(e).backgroundColor);
+  const odd = await bg("#zc-result table.zeal-rtable tbody tr:nth-child(odd) > td");
+  const even = await bg("#zc-result table.zeal-rtable tbody tr:nth-child(even) > td");
   expect(even).not.toBe(odd);
-  expect(await bg("#zc-result table.zeal-rtable thead th")).not.toBe("rgba(0, 0, 0, 0)");
-  // buttons: not white; templates teal, exports violet, the code as a file teal, "Export all" the primary
-  const white = "rgb(255, 255, 255)";
-  expect(await bg("#zc-app .bk-btn-gallery")).not.toBe(white);
-  expect(await bg('#zc-result .bk-result-tools [data-export="txt"]')).not.toBe(await bg('#zc-result .bk-result-tools [data-export="py"]'));
-  expect(await bg("#zl-data-btn")).not.toBe(white);
-  // the Code tab: each language's name, then what it is written with, whole (on up to three more lines)
-  await page.evaluate(() => window.zealCanvas.apps["zc-"].showPane("code"));
-  const subs = page.locator("#zc-app .bk-deck-bar-sub");
-  await expect(subs).toHaveCount(4);
-  const cut = await subs.evaluateAll((els) => els.filter((e) => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
-  expect(cut).toEqual([]);
+  // the kinds: an export (data and files: violet), an action (teal), the gallery (templates: mint), the main action (mint, filled)
+  const exp = await bg("#zc-app [data-export]:not(.bk-btn-primary)");
+  const gal = await bg("#zc-app .bk-btn-gallery");
+  const main = await bg("#zc-app .bk-top .bk-btn-primary");
+  // an action: the inspector's (Bypass, Show as result, Duplicate) for the table's block
+  await page.evaluate(() => { const a = window.zealCanvas.apps["zc-"]; a.select(a.g.nodes.find((n) => n.fn === "build_table").id); a.showPane("block"); });
+  const act = await bg("#zc-app .bk-inspector .bk-btn:not(.bk-btn-primary):not([data-export])");
+  expect(new Set([exp, act, gal, main]).size, JSON.stringify({ exp, act, gal, main })).toBe(4);
+  for (const c of [exp, act, gal]) expect(c).not.toBe("rgb(255, 255, 255)");  // not white
 });
 
-test("demo.html: every feature with its picture, the contents' links, Zeal's look", async ({ page }) => {
-  const fs = require("fs");
-  const file = path.join(ZEAL, "demo.html");
-  test.skip(!fs.existsSync(file), "demo.html not built (python -m zeal demo-page)");
-  const errors = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("file://" + file);
-  const n = await page.locator("main section").count();
-  expect(n).toBeGreaterThanOrEqual(15);
-  expect(await page.locator("nav.toc a").count()).toBe(n);
-  const broken = await page.evaluate(() => Promise.all([...document.images].map((i) => i.decode().then(() => i.naturalWidth > 0, () => false))).then((x) => x.filter((ok) => !ok).length));
-  expect(broken).toBe(0);
-  await page.locator('nav.toc a[href="#sync"]').click();
-  await expect(page.locator("#sync h2")).toBeInViewport();
-  expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toContain("Lexend");
-  for (const w of [1440, 1024, 760]) {
+test("the code pane: every card's name and its libraries read in full", async ({ page }) => {
+  await page.goto("/canvas");
+  await page.waitForFunction(() => window.zealCanvas && window.zealCanvas.apps["zc-"]);
+  await page.evaluate(() => { const a = window.zealCanvas.apps["zc-"]; a.loadTemplate("AET02"); a.showPane("code"); });
+  const subs = page.locator("#zc-app .bk-deck-bar-sub");
+  await expect(subs).toHaveCount(4);
+  for (const w of [1600, 1366, 1180]) {
     await page.setViewportSize({ width: w, height: 900 });
-    expect(await page.evaluate(() => document.scrollingElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    await page.waitForTimeout(200);
+    const cut = await subs.evaluateAll((els) => els.filter((e) => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
+    expect(cut, `${w}px`).toEqual([]);
   }
-  expect(errors).toEqual([]);
+  // the first time: the coach says there are four versions, names them all (Python was missing)
+  await expect(page.locator("#zc-app .bk-deck-coach strong")).toHaveText("Four versions of this code");
+  await expect(page.locator("#zc-app .bk-deck-coach p")).toContainText("and Python (pandas + zeal.tlg)");
 });

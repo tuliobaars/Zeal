@@ -1160,8 +1160,9 @@
       try { window.localStorage.setItem("zeal:deck-coach", "1"); } catch (e) { /* ignore */ }
     };
     var box = h("div", { class: "bk-deck-coach", role: "note" }, [
-      h("strong", { text: "Three versions of this code" }),
-      h("p", { html: "R v1 (tern + rtables), R v2.0 (cards + gtsummary) and SAS. <b>Swipe the card</b>, click a name above, or use <b>← →</b>." }),
+      h("strong", { text: CARDS.length === 4 ? "Four versions of this code" : "Three versions of this code" }),
+      h("p", { html: CARDS.map(function (c) { return esc(c.label) + " (" + esc(c.sub) + ")"; }).join(", ").replace(/, ([^,]*)$/, " and $1") +
+        ". <b>Swipe the card</b>, click a name above, or use <b>\u2190 \u2192</b>." }),
       h("div", { class: "bk-deck-coach-acts" }, [
         h("button", { type: "button", class: "bk-btn bk-btn-sm bk-btn-primary", text: "Show " + next.label, onclick: function () { close(); self.deckGo(self.deck.idx + 1, 1); } }),
         h("button", { type: "button", class: "bk-btn bk-btn-sm", text: "Got it", onclick: close })

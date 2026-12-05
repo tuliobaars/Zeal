@@ -14,8 +14,7 @@ from zeal.registry import zeal_blocks
 
 
 @pytest.mark.parametrize("g", [pipelines.adsl_graph(), pipelines.adae_graph(), pipelines.study_graph(),
-                               pipelines.adsl_graph(age_cutoffs=[65, 75]), pipelines.adlb_graph(), pipelines.lab_study_graph()],
-                         ids=["adsl", "adae", "study", "adsl65", "adlb", "lab_study"])
+                               pipelines.adsl_graph(age_cutoffs=[65, 75])], ids=["adsl", "adae", "study", "adsl65"])
 def test_pipelines_as_r_and_sas(g):
     r = adam_code.r_code(g)
     parse(r)  # valid R

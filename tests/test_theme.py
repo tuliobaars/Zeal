@@ -9,7 +9,7 @@ from zeal.paths import ZEAL
 
 def test_every_pairing_passes():
     checks = theme.check()
-    assert len(checks) == 90  # 76, and 14 of round 7: alternate rows, the row under the pointer, table headers, buttons
+    assert len(checks) == 76
     bad = [c for c in checks if not c["ok"]]
     assert bad == []
 

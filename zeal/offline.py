@@ -372,7 +372,32 @@ def canvas_config(cd: dict) -> dict:
             "code": {"lang": "Python", "button": "Show code", "placeholder": "a value, e.g. 45 or c(45, 65)"}}
 
 
-def frame(cfg: dict, title: str, label: str = "Zeal study (bundled)", datasets: dict | None = None, generated: str = "") -> str:
+def tracker_snapshot(source=None) -> dict:
+    """The tracker the page carries: `source` a zeal.db (the team's database) or a zeal-tracker.json (the host's
+    Export › For the offline page); by default the state directory's database (instance/ or ZEAL_STATE_DIR) if
+    there is one, else an empty tracker with the default columns (rows added offline go to a host by Sync)."""
+    import os
+    from . import accounts as A
+    from . import tracker as T
+    if source is not None and str(source).lower().endswith(".json"):
+        snap = json.loads(Path(source).read_text(encoding="utf-8"))
+        if snap.get("format") != T.SNAPSHOT_FORMAT:
+            raise ValueError(f"{source} is not the host's tracker for the offline page ({T.SNAPSHOT_FORMAT})")
+        return snap
+    if source is None:
+        from . import options
+        d = options.get().get("state_dir") or os.environ.get("ZEAL_STATE_DIR") or str(Path(__file__).resolve().parent.parent / "instance")
+        db = Path(d).expanduser() / "zeal.db"
+        source = db if db.exists() else ":memory:"
+    s = A.Store(str(source))
+    try:
+        return T.offline_snapshot(s)
+    finally:
+        s.close()
+
+
+def frame(cfg: dict, title: str, label: str = "Zeal study (bundled)", datasets: dict | None = None, generated: str = "",
+          tracker: dict | None = None) -> str:
     """The page: the header (zeal/shell.py, as the host's), the canvas (and its Tutorial), the TLG Catalog and
     the app's pages (zeal/appframe.py), one view at a time."""
     from . import appframe, shell
@@ -384,49 +409,29 @@ def frame(cfg: dict, title: str, label: str = "Zeal study (bundled)", datasets: 
     badge = (f'<span class="zl-offline-badge" title="This page needs no server: what every block gave when it was built ({html.escape(generated)}); '
              f'Zeal\'s host (python -m zeal serve) runs changed blocks">offline</span>')
     titles = {t["id"]: t["title"] for t in cfg["templates"]}
-    header = shell.header("offline", None, tools=badge + tut_btn, titles=titles, board=False)
+    header = shell.header("offline", None, tools=badge + tut_btn, titles=titles, board=False, tracker=tracker is not None)
     canvas = ('<section class="zl-view zl-view-canvas" data-route="canvas" data-value="Canvas">'
               '<div class="bk-page zl-canvas-page" id="zl-canvas-page" data-view="main">'
               f'<div class="bk-view" data-view="main">{skeleton(NS, cfg)}</div>'
               f'<div class="bk-view" data-view="tutorial" hidden>{skeleton("canvas-tutorial-", dict(cfg, tutorial=True))}</div>'
               "</div></section>")
     catalog = f'<section class="zl-view zl-view-catalog" data-route="catalog" data-value="TLG Catalog" hidden>{catalog_body(label, mode="offline")}</section>'
-    # the team's tracker and dashboard: a copy of the host's (zeal_offline_team.js answers for the host)
-    team = ('<section class="zl-view zl-view-tracker" data-route="tracker" data-value="Tracker" hidden>'
-            '<div class="zt-page zt-tracker-page" id="zt-tracker"><div class="zt-boot">Opening the tracker\u2026</div></div></section>'
-            '<section class="zl-view zl-view-dashboard" data-route="dashboard" data-value="Dashboard" hidden>'
-            '<div class="zt-page" id="zt-dashboard"><div class="zt-boot">Opening the dashboard\u2026</div></div></section>')
+    team = ""
+    if tracker is not None:
+        snap = json.dumps(tracker, default=str, ensure_ascii=False).replace("</", "<\\/")
+        team = ('<section class="zl-view" data-route="tracker" data-value="Tracker" hidden>'
+                '<div class="zt-page zt-tracker-page" id="zt-tracker"><div class="zt-boot">Opening the tracker\u2026</div></div></section>'
+                '<section class="zl-view" data-route="dashboard" data-value="Dashboard" hidden>'
+                '<div class="zt-page" id="zt-dashboard"><div class="zt-boot">Opening the dashboard\u2026</div></div></section>'
+                f'<script type="application/json" id="zl-tracker-snapshot">{snap}</script>')
     return (f'{header}<main class="zl-main" id="zl-main"><div class="za-app" id="za-app">{canvas}{catalog}{team}'
             f'{appframe.panes("offline", datasets=datasets)}</div></main>')
 
 
-JS = ["zeal_highlight.js", "zeal_engine.js", "zeal_offline_team.js", "zeal_shell.js", "zeal_tools.js", "zeal_pages.js", "zeal_standin.js",
-      "zeal_tutorial.js", "zeal_editor.js", "zeal_app.js", "zeal_catalog.js", "zeal_sync.js", "zeal_tracker.js", "zeal_dashboard.js"]
+JS = ["zeal_highlight.js", "zeal_engine.js", "zeal_shell.js", "zeal_local.js", "zeal_tools.js", "zeal_pages.js", "zeal_standin.js",
+      "zeal_tutorial.js", "zeal_editor.js", "zeal_app.js", "zeal_catalog.js", "zeal_tracker.js", "zeal_dashboard.js"]
 CSS = ["zeal_tokens.css", "zeal_shell.css", "zeal_base.css", "zeal_highlight.css", "zeal_editor.css", "zeal_canvas.css", "zeal_app.css",
-       "zeal_team.css"]
-
-
-def tracker_copy(state: str | None = None) -> dict:
-    """The host's tracker as the offline page carries it (zeal/tracker.py export_snapshot()): read from the team's
-    database (the state directory: `state`, else the host's), or, without one, an empty tracker of the default
-    columns. Names and roles of the team, no e-mail, no password."""
-    import tempfile
-    from . import accounts, tracker
-    d = Path(state) if state else None
-    if d is None:
-        from . import options
-        import os
-        d = Path(options.get().get("state_dir") or os.environ.get("ZEAL_STATE_DIR") or (Path(__file__).resolve().parent.parent / "instance"))
-    db = d / "zeal.db"
-    if db.exists():
-        return tracker.export_snapshot(accounts.store(db))
-    tmp = accounts.Store(Path(tempfile.mkdtemp(prefix="zeal-copy-")) / "zeal.db")
-    try:
-        snap = tracker.export_snapshot(tmp)
-    finally:
-        tmp.close()
-    snap["instance"] = "local"
-    return snap
+       "zeal_team.css", "zeal_look.css"]
 
 
 def assets(cfg: dict, title: str, label: str = "Zeal study (bundled)", datasets: dict | None = None, generated: str = "", index=None,
@@ -435,11 +440,10 @@ def assets(cfg: dict, title: str, label: str = "Zeal study (bundled)", datasets:
     # the page's styles: no web fonts to fetch (they are in the page, as data: URLs)
     css = re.sub(r"@import url\([^)]*\);?", "", css)
     css = re.sub(r"@font-face\s*\{[^}]*url\('fonts/[^}]*\}", "", css)
-    from . import shell
     boot = {"icons": json.loads(_read(WWW / "zeal_icons.json"))["icons"], "config": {"study": study}, "index": index or [],
-            "page": None, "route": "canvas", "offline": True, "tracker": tracker}
+            "page": None, "route": "canvas", "offline": True}
     js = [_read(WWW / f) for f in JS] + [BOOT]
-    return {"frame": frame(cfg, title, label, datasets, generated), "css": css, "js": js, "boot": boot}
+    return {"frame": frame(cfg, title, label, datasets, generated, tracker), "css": css, "js": js, "boot": boot}
 
 
 def study_sources(datasets: dict, ids) -> list:
@@ -459,13 +463,12 @@ def study_sources(datasets: dict, ids) -> list:
 
 
 def build(file=None, datasets=None, ids=None, results=True, title="Zeal", progress=None, studies="all", learn=True,
-          tracker=True, state=None) -> Path:
+          tracker="default") -> Path:
     """Write the page (default: index.html at the project's root); returns its path. studies: the sample
-    studies it carries as data sources too ("all", or ids); learn: every table's ARD for Learn ARD; tracker: a
-    copy of the team's tracker (from the state directory `state`, else the host's; False: an empty one)."""
+    studies it carries as data sources too ("all", or ids); learn: every table's ARD for Learn ARD; tracker:
+    the team's tracker it carries ("default": tracker_snapshot(); a path; None: none)."""
     from . import appframe, shell
     from . import studies as zst
-    from .paths import ZEAL
     if datasets is None:
         from .tlg import data
         from . import fixtures
@@ -488,7 +491,7 @@ def build(file=None, datasets=None, ids=None, results=True, title="Zeal", progre
     fav = "data:image/svg+xml;base64," + base64.b64encode((WWW / "zeal_mark.svg").read_bytes()).decode()
     fill = {"VERSION": VERSION, "TITLE": html.escape(title), "FONTS": _fonts(), "FAVICON": fav, "HEAD": shell.HEAD_SCRIPT,
             "ASSETS": pack(assets(cfg, title, label, adams, generated, index, study,
-                                  tracker_copy(state) if tracker else dict(tracker_copy("/nonexistent-zeal-state"), instance="local"))),
+                                  None if tracker is None else tracker_snapshot(None if tracker == "default" else tracker))),
             "DATA": pack(payload)}
     out = TEMPLATE
     for k, v in fill.items():
@@ -511,8 +514,9 @@ def main(argv=None):
     ap.add_argument("--title", default="Zeal")
     ap.add_argument("--studies", default="all", help="sample studies to carry as data sources too (default all; e.g. oncology,cardiology; none)")
     ap.add_argument("--no-learn", action="store_true", help="without every table's ARD (Learn ARD computes the four {cards} outputs only)")
-    ap.add_argument("--state", default=None, help="the team's state directory whose tracker the page carries (default: the host's)")
-    ap.add_argument("--no-tracker", action="store_true", help="an empty tracker instead of a copy of the team's")
+    ap.add_argument("--tracker", default="default",
+                    help="the team's tracker to carry: a zeal.db or the host's zeal-tracker.json (default: the state directory's database, "
+                         "else an empty tracker); none: no tracker")
     a = ap.parse_args(argv)
     ids = [x.strip() for x in a.templates.split(",") if x.strip()] or None
     t0 = time.perf_counter()
@@ -521,8 +525,8 @@ def main(argv=None):
         print(f"\r{k}/{n} {tid:<24} {s:5.2f}s", end="", flush=True)
 
     sts = "all" if a.studies.strip() == "all" else [] if a.studies.strip() in ("", "none") else [x.strip() for x in a.studies.split(",") if x.strip()]
-    p = build(a.file, ids=ids, results=not a.no_results, title=a.title, progress=prog, studies=sts, learn=not a.no_learn,
-              tracker=not a.no_tracker, state=a.state)
+    trk = None if a.tracker.strip().lower() == "none" else a.tracker.strip()
+    p = build(a.file, ids=ids, results=not a.no_results, title=a.title, progress=prog, studies=sts, learn=not a.no_learn, tracker=trk)
     print(f"\n{p} ({p.stat().st_size / 1e6:.1f} MB) in {time.perf_counter() - t0:.0f} s")
 
 

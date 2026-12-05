@@ -6,7 +6,6 @@ import pickle
 import time
 
 import pandas as pd
-import pytest
 
 from zeal import ingest, options, pipeline
 

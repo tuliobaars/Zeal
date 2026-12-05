@@ -47,9 +47,6 @@ class IngestError(ValueError):
     """The data source cannot be read as asked."""
 
 
-def data_sources() -> list[str]:
-    return list(SOURCES)
-
 
 # ---- settings ---------------------------------------------------------------------------------------
 

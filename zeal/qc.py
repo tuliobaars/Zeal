@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""QC of ADSL, ADAE and ADLB: an independent second program, and a compare.
+"""QC of ADSL: an independent second program, and a compare.
 
 Double programming, as a statistical programming team does it: the same
 specification (zeal/specs/adsl.json) programmed a second time, on a
@@ -8,11 +8,6 @@ different code path, and the two datasets compared value by value.
 * ``qc_adsl(sdtm_dir)`` reads the SDTM CSV files with the standard library
   only (csv, datetime, decimal): no pandas, no shared helper with
   zeal/adam.py, no block, no graph. Dates are handled as ISO strings.
-* Coded values are read as the pipeline reads them, with a regular
-  expression of QC's own (``_CODE``): DM's values trimmed (spaces, tabs,
-  non-breaking spaces), ARMCD, ACTARMCD and SEX also upper-cased, so a
-  padded or lower-case SDTM gives the same ADSL on both sides.
-* ``qc_adae`` and ``qc_adlb``: the same for ADAE and ADLB, from QC's own ADSL.
 * ``compare(prod, qc)`` is a PROC COMPARE: subjects in one and not the other,
   variables in one and not the other, and per variable the number of values
   that differ (numbers within 1e-9), with examples.
@@ -32,41 +27,32 @@ from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 
+# SDTM as delivered is sometimes padded (" M", "ARM A ") or in lower case ("scrnfail"). The production
+# pipeline tidies it (zeal.adam.tidy_sdtm, from the spec's "coded" lists); the QC program does it its own
+# way, by pattern, as one would with grep: every value trimmed, and the variables whose names say they hold
+# controlled terms in upper case. tests/test_adam.py checks that the pattern and the spec name the same
+# variables, and that padded, lower-case SDTM gives both programs the same datasets.
+TRIM = re.compile(r"^\s+|\s+$")
+CODED = re.compile(
+    r"^(?:SEX|RACE|ETHNIC|COUNTRY|AGEU|DTHFL|A?C?T?ARMCD|RDOMAIN|QNAM|EPOCH"
+    r"|AE(?:DECOD|BODSYS|SOC|SEV|SER|REL|ACN|OUT|SCONG|SDISAB|SDTH|SHOSP|SLIFE|SMIE)"
+    r"|DS(?:DECOD|CAT|SCAT)|VS(?:TESTCD|BLFL)|LB(?:TESTCD|CAT|NRIND|STAT|BLFL))$")
+
+
+def _clean(name: str, value):
+    if value is None:
+        return value
+    v = TRIM.sub("", value)
+    return v.upper() if CODED.match(name) else v
+
+
 def _read(path: Path) -> list[dict]:
     with open(path, newline="", encoding="utf-8") as f:
-        return list(csv.DictReader(f))
+        return [{k: _clean(k, v) for k, v in row.items()} for row in csv.DictReader(f)]
 
 
 def _blank(x):
     return None if x is None or x == "" else x
-
-
-# like grep -E '^[[:space:]]+|[[:space:]]+$': what surrounds a value (spaces, tabs, non-breaking spaces)
-_EDGE = re.compile(r"^[\s\u00a0]+|[\s\u00a0]+$")
-# coded DM variables: compared as upper-case codes ("arm a " is "ARM A")
-CODED_DM = ("ARMCD", "ACTARMCD", "SEX")
-
-
-def _clean(x):
-    """A character value without what surrounds it; '' (or only spaces) is missing."""
-    x = _blank(x)
-    if x is None:
-        return None
-    x = _EDGE.sub("", x)
-    return x or None
-
-
-def _code(x):
-    x = _clean(x)
-    return None if x is None else x.upper()
-
-
-def _read_dm(path: Path) -> list[dict]:
-    """DM as the pipeline reads it: every value trimmed, the coded ones upper-cased."""
-    rows = []
-    for r in _read(path):
-        rows.append({k: (_code(v) if k in CODED_DM else _clean(v)) or "" for k, v in r.items()})
-    return rows
 
 
 def _iso_date(s, impute_first=False):
@@ -114,7 +100,7 @@ def _round1(x):
 
 def qc_adsl(sdtm_dir, age_cutoff=45, death_days=30, regions=None) -> dict[str, dict]:
     sdtm_dir = Path(sdtm_dir)
-    dm = _read_dm(sdtm_dir / "dm.csv")
+    dm = _read(sdtm_dir / "dm.csv")
     supp = _read(sdtm_dir / "suppdm.csv")
     ex = _read(sdtm_dir / "ex.csv")
     ds = _read(sdtm_dir / "ds.csv")
@@ -303,107 +289,131 @@ def qc_adae(sdtm_dir, adsl_rows: dict[str, dict], window=30) -> dict[str, dict]:
 
 # ---- ADLB ---------------------------------------------------------------------------------------
 
-# QC's own copy of the spec's windows and grades (zeal/specs/adlb.json): (AVISIT, AVISITN, first day, last day, target)
-_LB_WINDOWS = [("WEEK 2", 2, 2, 21, 15), ("WEEK 4", 4, 22, 42, 29), ("WEEK 8", 8, 43, 70, 57), ("WEEK 12", 12, 71, 126, 85),
-               ("WEEK 24", 24, 127, 210, 169), ("WEEK 36", 36, 211, 294, 253), ("WEEK 48", 48, 295, 378, 337)]
-_LB_HIGH = {"ALT": [20, 5, 3, 1], "AST": [20, 5, 3, 1], "BILI": [10, 3, 1.5, 1], "CREAT": [6, 3, 1.5, 1]}
+LB_TARGETS = (("WEEK 4", 29), ("WEEK 8", 57), ("WEEK 12", 85), ("WEEK 24", 169), ("WEEK 36", 253), ("WEEK 48", 337))
 
 
-def _lb_grade(cd, v, lo, hi):
-    if v is None:
-        return None
-    if cd in _LB_HIGH:
-        if hi is None or hi <= 0:
-            return None
-        for g, m in zip("4321", _LB_HIGH[cd]):
-            if v > m * hi:
-                return g
-        return "0"
-    if cd == "HGB":
-        if lo is None:
-            return None
-        return "-3" if v < 80 else "-2" if v < 100 else "-1" if v < lo else "0"
-    return None
-
-
-def _f(x):
+def _fnum(x):
     x = _blank(x)
     return None if x is None else float(x)
 
 
-def qc_adlb(sdtm_dir, adsl_rows: dict[str, dict], window=30, order=("ALT", "AST", "BILI", "CREAT", "HGB")) -> dict[str, dict]:
-    """ADLB, second program: keyed 'USUBJID|LBSEQ'. `adsl_rows`: QC's own ADSL (qc_adsl())."""
+def _visit_of(ady, baseline, targets=LB_TARGETS):
+    """(AVISIT, AVISITN, AWTARGET) of a record: BASELINE for the baseline record, SCREENING for others up to day 1;
+    a window per visit, its edges half way (rounded down) between two target days; the last window as wide on its
+    right as on its left."""
+    if baseline:
+        return "BASELINE", 0.0, 1
+    if ady is None:
+        return None, None, None
+    if ady <= 1:
+        return "SCREENING", -1.0, None
+    tg = sorted(targets, key=lambda kv: kv[1])
+    for i, (name, day) in enumerate(tg):
+        left = 2 if i == 0 else (tg[i - 1][1] + day) // 2 + 1
+        if i + 1 < len(tg):
+            right = (day + tg[i + 1][1]) // 2
+        else:
+            right = day + (day - (tg[i - 1][1] if i else 1)) // 2
+        if left <= ady <= right:
+            return name, float(i + 1), day
+    return None, None, None
+
+
+def _ctcae(paramcd, aval, lo, hi):
+    if aval is None:
+        return None
+    if paramcd in ("ALT", "CREAT"):
+        if not hi:
+            return None
+        x = aval / hi
+        steps = (1.0, 3.0, 5.0, 20.0) if paramcd == "ALT" else (1.0, 1.5, 3.0, 6.0)
+        g = 0
+        for s in steps:
+            if x > s:
+                g += 1
+        return str(g)
+    if paramcd == "HGB":
+        if lo is None:
+            return None
+        if aval >= lo:
+            return "0"
+        if aval < 80:
+            return "3"
+        return "2" if aval < 100 else "1"
+    return None
+
+
+def qc_adlb(sdtm_dir, adsl_rows: dict[str, dict], window=30) -> dict[str, dict]:
+    """ADLB, second program: keyed 'USUBJID|PARAMCD|LBSEQ'. `adsl_rows`: QC's own ADSL (qc_adsl())."""
     lb = _read(Path(sdtm_dir) / "lb.csv")
-    carry = ["SUBJID", "SITEID", "AGE", "AGEGR1", "SEX", "RACE", "ARM", "ARMCD", "ACTARM", "ACTARMCD", "TRT01P", "TRT01A",
-             "TRTSDT", "TRTEDT", "SAFFL", "ITTFL"]
-    units = {}
-    for r in lb:
-        if _clean(r["LBSTRESU"]):
-            units[r["LBTESTCD"]] = _clean(r["LBSTRESU"])
-    rank = {c: i + 1 for i, c in enumerate(order)}
-    for c in sorted({r["LBTESTCD"] for r in lb}):
-        if c not in rank:
-            rank[c] = len(rank) + 1
+    carry = ["SUBJID", "SITEID", "AGE", "AGEGR1", "SEX", "RACE", "COUNTRY", "ARM", "ARMCD", "ACTARM", "ACTARMCD",
+             "TRT01P", "TRT01A", "TRTSDT", "TRTEDT", "SAFFL", "ITTFL"]
     out = {}
     for r in lb:
-        s = {k: _clean(r[k]) for k in ("STUDYID", "USUBJID", "LBTESTCD", "LBTEST", "LBCAT", "LBORRES", "LBORRESU", "LBSTRESU",
-                                       "LBNRIND", "LBSTAT", "LBBLFL", "VISIT", "LBDTC")}
+        s = {k: _blank(r[k]) for k in ("STUDYID", "USUBJID", "LBTESTCD", "LBTEST", "LBCAT", "LBORRES", "LBORRESU",
+                                         "LBSTRESC", "LBSTRESU", "LBNRIND", "LBSTAT", "LBBLFL", "VISIT", "LBDTC")}
         s["LBSEQ"] = int(r["LBSEQ"])
         for k in ("LBSTRESN", "LBSTNRLO", "LBSTNRHI", "VISITNUM"):
-            s[k] = _f(r[k])
+            s[k] = _fnum(r[k])
         sl = adsl_rows.get(s["USUBJID"], {})
         for c in carry:
             s[c] = sl.get(c)
         s["TRTP"], s["TRTA"] = s["TRT01P"], s["TRT01A"]
-        cd = s["LBTESTCD"]
-        s["PARAMCD"], s["PARCAT1"] = cd, s["LBCAT"]
-        s["PARAM"] = f"{s['LBTEST']} ({units[cd]})" if cd in units else s["LBTEST"]
-        s["PARAMN"] = rank[cd]
-        s["AVAL"], s["ANRLO"], s["ANRHI"] = s["LBSTRESN"], s["LBSTNRLO"], s["LBSTNRHI"]
-        dtc = s["LBDTC"] or ""
-        s["ADT"] = dtc[:10] if len(dtc) >= 10 else None
+        s["PARAMCD"], s["PARCAT1"] = s["LBTESTCD"], s["LBCAT"]
+        s["PARAM"] = f"{s['LBTEST']} ({s['LBSTRESU']})" if s["LBSTRESU"] else s["LBTEST"]
+        s["AVAL"], s["AVALC"], s["AVALU"] = s["LBSTRESN"], s["LBSTRESC"], s["LBSTRESU"]
+        s["ANRLO"], s["ANRHI"] = s["LBSTNRLO"], s["LBSTNRHI"]
+        s["ADT"] = s["LBDTC"][:10] if s["LBDTC"] and len(s["LBDTC"]) >= 10 else None
         s["ADY"] = _sday(s["ADT"], s["TRTSDT"])
-        s["AVISIT"] = s["AVISITN"] = None
-        s["_target"] = None
-        if s["ADY"] is not None:
-            if s["ADY"] <= 1:
-                s["AVISIT"], s["AVISITN"] = "BASELINE", 0
-            for name, n, lo, hi, target in _LB_WINDOWS:
-                if lo <= s["ADY"] <= hi:
-                    s["AVISIT"], s["AVISITN"], s["_target"] = name, n, target
-        trt, end = s["TRTSDT"], s["TRTEDT"]
-        s["ONTRTFL"] = "Y" if s["ADT"] and trt and end and trt < s["ADT"] and _days(s["ADT"], end) <= window else None
-        v, lo, hi = s["AVAL"], s["ANRLO"], s["ANRHI"]
-        s["ANRIND"] = None if v is None or lo is None or hi is None else "LOW" if v < lo else "HIGH" if v > hi else "NORMAL"
-        s["ATOXGR"] = _lb_grade(cd, v, lo, hi)
-        out[f"{s['USUBJID']}|{s['LBSEQ']}"] = s
-    # the baseline: the latest value on or before the first dose day (then the higher LBSEQ); ANL01FL at BASELINE too
-    base, visit = {}, {}
-    for s in out.values():
-        if s["AVAL"] is None or s["ADT"] is None:
+        on = bool(s["ADT"] and s["TRTSDT"] and s["TRTEDT"] and s["TRTSDT"] <= s["ADT"]
+                  and _days(s["ADT"], s["TRTEDT"]) <= window)
+        s["ONTRTFL"] = "Y" if on else None
+        v = s["AVAL"]
+        if v is None:
+            s["ANRIND"] = s["LBNRIND"]
+        elif s["ANRLO"] is not None and v < s["ANRLO"]:
+            s["ANRIND"] = "LOW"
+        elif s["ANRHI"] is not None and v > s["ANRHI"]:
+            s["ANRIND"] = "HIGH"
+        else:
+            s["ANRIND"] = "NORMAL"
+        s["ATOXGR"] = _ctcae(s["PARAMCD"], v, s["ANRLO"], s["ANRHI"])
+        s["ABLFL"] = s["ANL01FL"] = None
+        out[f"{s['USUBJID']}|{s['PARAMCD']}|{s['LBSEQ']}"] = s
+    # baseline: the last value on or before the first dose
+    best = {}
+    for k, s in out.items():
+        if s["AVAL"] is None or not s["ADT"] or not s["TRTSDT"] or s["ADT"] > s["TRTSDT"]:
             continue
-        k = (s["USUBJID"], s["PARAMCD"])
-        if s["TRTSDT"] and s["ADT"] <= s["TRTSDT"]:
-            if k not in base or (s["ADT"], s["LBSEQ"]) > (base[k]["ADT"], base[k]["LBSEQ"]):
-                base[k] = s
-        if s["AVISIT"] not in (None, "BASELINE"):
-            kv = k + (s["AVISIT"],)
-            rank_ = (abs(s["ADY"] - s["_target"]), -s["ADY"], -s["LBSEQ"])
-            if kv not in visit or rank_ < visit[kv][0]:
-                visit[kv] = (rank_, s)
-    chosen = {id(s) for s in base.values()} | {id(x[1]) for x in visit.values()}
+        g = (s["USUBJID"], s["PARAMCD"])
+        rank = (s["ADT"], s["VISITNUM"] if s["VISITNUM"] is not None else -1e9, s["LBSEQ"])
+        if g not in best or rank > best[g][0]:
+            best[g] = (rank, k)
+    for g, (_, k) in best.items():
+        out[k]["ABLFL"] = "Y"
+        out[k]["ANL01FL"] = "Y"
+    for s in out.values():
+        s["AVISIT"], s["AVISITN"], s["AWTARGET"] = _visit_of(s["ADY"], s["ABLFL"] == "Y")
+    # the analysis record of each post-baseline visit: nearest the target day, the later on a tie
+    pick = {}
+    for k, s in out.items():
+        if not (s["AVISITN"] and s["AVISITN"] > 0 and s["AVAL"] is not None and s["ONTRTFL"] == "Y" and s["ADY"] is not None):
+            continue
+        g = (s["USUBJID"], s["PARAMCD"], s["AVISITN"])
+        rank = (-abs(s["ADY"] - s["AWTARGET"]), s["ADY"], s["LBSEQ"])
+        if g not in pick or rank > pick[g][0]:
+            pick[g] = (rank, k)
+    for _, k in pick.values():
+        out[k]["ANL01FL"] = "Y"
+    base = {(out[k]["USUBJID"], out[k]["PARAMCD"]): out[k] for _, k in best.values()}
     for s in out.values():
         b = base.get((s["USUBJID"], s["PARAMCD"]))
-        s["ABLFL"] = "Y" if b is s else None
-        s["ANL01FL"] = "Y" if id(s) in chosen else None
         s["BASE"] = b["AVAL"] if b else None
         s["BNRIND"] = b["ANRIND"] if b else None
         s["BTOXGR"] = b["ATOXGR"] if b else None
-        post = bool(s["ADT"] and s["TRTSDT"] and s["ADT"] > s["TRTSDT"])
+        post = bool(s["AVISITN"] and s["AVISITN"] > 0)
         s["CHG"] = s["AVAL"] - s["BASE"] if post and s["AVAL"] is not None and s["BASE"] is not None else None
-        s["PCHG"] = s["CHG"] / s["BASE"] * 100 if s["CHG"] is not None and s["BASE"] != 0 else None
-        s["SHIFT1"] = f"{s['BNRIND']} to {s['ANRIND']}" if post and s["BNRIND"] and s["ANRIND"] else None
-        del s["_target"]
+        s["PCHG"] = s["CHG"] / s["BASE"] * 100 if s["CHG"] is not None and s["BASE"] else None
     return out
 
 

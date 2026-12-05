@@ -37,8 +37,7 @@ from __future__ import annotations
 import inspect
 import json
 from dataclasses import dataclass, field
-from pathlib import Path
-from typing import Any, Callable
+from typing import Callable
 
 from . import rlit
 
@@ -189,9 +188,6 @@ def zeal_blocks() -> dict[str, Block]:
     from . import adae, adam, adlb  # noqa: F401  (declares the blocks)
     return dict(_BLOCKS)
 
-
-def load_json(path: Path) -> Any:
-    return json.loads(Path(path).read_text())
 
 
 def registry_client(r_registry: dict | None = None) -> dict:

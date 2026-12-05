@@ -378,6 +378,7 @@ def make_sdtm(seed: int = SEED, n: int = N_RANDOMISED, n_screen_fail: int | None
                                AETOXGR="5", AESTDTC=_d(max(first_dose, death_date - dt.timedelta(days=4))), AEENDTC=_d(death_date)))
 
     ae.extend(_extra_aes(seed, dm, ex))
+    lb = _labs(seed, dm, ex)
     if max_n_aes is not None:
         kept, seen = [], {}
         for a_ in ae:
@@ -386,7 +387,6 @@ def make_sdtm(seed: int = SEED, n: int = N_RANDOMISED, n_screen_fail: int | None
                 kept.append(a_)
         ae = kept
     _ae_enrich(ae)
-    lb = _labs(seed, dm)
 
     def frame(rows, domain, seq, order):
         df = pd.DataFrame(rows)
@@ -477,149 +477,113 @@ def _extra_aes(seed, dm_rows, ex_rows):
     return out
 
 
-# ---- LB: laboratory results -----------------------------------------------------------------------------
-# (LBTESTCD, LBTEST, LBCAT, standard unit, collected unit, collected -> standard factor, standard digits,
-#  mean, sd, normal range low, high (standard units))
-LAB_TESTS = [
-    ("ALT", "Alanine Aminotransferase", "CHEMISTRY", "U/L", "U/L", 1.0, 0, 24.0, 8.0, 7.0, 40.0),
-    ("AST", "Aspartate Aminotransferase", "CHEMISTRY", "U/L", "U/L", 1.0, 0, 23.0, 7.0, 8.0, 40.0),
-    ("BILI", "Bilirubin", "CHEMISTRY", "umol/L", "mg/dL", 17.1, 1, 10.0, 3.5, 3.0, 21.0),
-    ("CREAT", "Creatinine", "CHEMISTRY", "umol/L", "mg/dL", 88.4, 0, 80.0, 14.0, 53.0, 106.0),
-    ("HGB", "Hemoglobin", "HEMATOLOGY", "g/L", "g/dL", 10.0, 0, 138.0, 12.0, 115.0, 165.0),
-]
-# the scheduled visits: (VISITNUM, VISIT, days after the first dose; None: at consent)
-LAB_VISITS = [(1, "SCREENING", None), (2, "DAY 1", 0), (3, "WEEK 2", 14), (4, "WEEK 4", 28), (5, "WEEK 8", 56),
-              (6, "WEEK 12", 84), (7, "WEEK 24", 168)]
+# ---- LB: laboratory tests (a stream of its own: the other domains do not move) -----------------
+
+# LBTESTCD: (LBTEST, LBCAT, original unit, SI unit, factor original -> SI, SI digits,
+#            normal range in the original unit by sex, mean and sd of a subject's baseline by sex (original unit))
+LAB_TESTS = {
+    "ALT": ("Alanine Aminotransferase", "CHEMISTRY", "U/L", "U/L", 1.0, 0, {"F": (7, 35), "M": (7, 45)}, {"F": (20, 6), "M": (26, 8)}),
+    "CREAT": ("Creatinine", "CHEMISTRY", "mg/dL", "umol/L", 88.4, 1, {"F": (0.5, 1.1), "M": (0.7, 1.3)}, {"F": (0.76, 0.12), "M": (0.96, 0.14)}),
+    "HGB": ("Hemoglobin", "HEMATOLOGY", "g/dL", "g/L", 10.0, 0, {"F": (12.0, 15.5), "M": (13.5, 17.5)}, {"F": (13.6, 0.9), "M": (15.3, 1.0)}),
+}
+LAB_NOISE = {"ALT": 0.14, "CREAT": 0.06, "HGB": 0.035}  # visit to visit, a fraction of the subject's baseline
+ORIG_DIGITS = {"ALT": 0, "CREAT": 2, "HGB": 1}  # as the lab reports them
+# scheduled visits: (VISITNUM, VISIT, week)
+LAB_VISITS = [(3, "WEEK 4", 4), (4, "WEEK 8", 8), (5, "WEEK 12", 12), (6, "WEEK 24", 24), (7, "WEEK 36", 36), (8, "WEEK 48", 48)]
+# what each arm does to a test, per week on treatment (a fraction of the baseline)
+LAB_EFFECT = {"ARM A": {"ALT": 0.012}, "ARM C": {"ALT": 0.02, "HGB": -0.002}}
 GOLDEN_LB = {
-    "0001": "ALT not done at DAY 1: the baseline is the screening value; ALT exactly at the upper limit at WEEK 4 "
-            "(NORMAL); 3.2 times the upper limit at WEEK 8 (HIGH, grade 2)",
-    "0002": "WEEK 4 done on day 33 and an unscheduled visit on day 28 (nearer the target day 29): ANL01FL on the unscheduled one",
-    "0005": "DAY 1 labs with a time (08:00, before the first dose at 09:30): the baseline (dates compared as dates)",
-    "0009": "HGB normal at baseline, 95 g/L at WEEK 4: ANRIND LOW, grade -2, SHIFT1 'NORMAL to LOW'",
+    "0002": "ALT at week 4 below the limit of quantification: LBORRES and LBSTRESC '<5', LBSTRESN missing "
+            "(AVAL missing, AVALC '<5', ANRIND from the lab's LBNRIND: LOW)",
+    "0003": "randomised, never dosed: a screening sample only (no baseline: TRTSDT missing)",
+    "0005": "an unscheduled ALT on study day 32, in the window of week 4 with the week 4 visit (day 29): "
+            "the visit is the analysis record (nearer the target day)",
+    "0006": "ALT 4 x ULN at week 8: ANRIND HIGH, ATOXGR 2; shift NORMAL to HIGH",
+    "0009": "the day-1 hemoglobin was not done (LBSTAT NOT DONE): the screening value is the baseline",
+    "0008": "a follow-up sample 35 days after the last dose: not on treatment (ONTRTFL missing), not analysed",
 }
 
 
-def _labs(seed, dm_rows):
-    """LB for every subject: the screening labs, then the scheduled visits while on treatment (before the data cut,
-    the end of study and death), a follow-up 28 days after the last dose, a few unscheduled repeats and tests not
-    done. A stream of its own (seed + 2): the other domains do not move. The golden records are written."""
+def _labs(seed, dm_rows, ex_rows):
+    """LB for every randomised subject: screening, day 1 (before the first dose), the scheduled visits while on
+    treatment, a follow-up 35 days after the last dose; results in the original unit (LBORRES) and in SI
+    (LBSTRESN), the lab's normal range and indicator; the golden cases of ADLB (GOLDEN_LB)."""
     r = random.Random(seed + 2)
+    first, last = {}, {}
+    for e in ex_rows:
+        u = e["USUBJID"]
+        d0, d1 = dt.date.fromisoformat(e["EXSTDTC"][:10]), dt.date.fromisoformat(e["EXENDTC"][:10])
+        first[u] = min(first.get(u, d0), d0)
+        last[u] = max(last.get(u, d1), d1)
     out = []
 
-    def rec(u, test, visitnum, visit, dtc, std=None, not_done=False):
-        cd, name, cat, su, ou, f, dg, _, _, lo, hi = test
-        row = dict(USUBJID=u, LBTESTCD=cd, LBTEST=name, LBCAT=cat, LBORRESU=ou, LBSTRESU=su,
-                   LBORNRLO=_num(lo / f, 2), LBORNRHI=_num(hi / f, 2), LBSTNRLO=lo, LBSTNRHI=hi,
-                   VISITNUM=visitnum, VISIT=visit, LBDTC=dtc, LBBLFL="", LBSTAT="", LBREASND="")
-        if not_done or std is None:
-            row.update(LBORRES="", LBSTRESC="", LBSTRESN=None, LBNRIND="", LBSTAT="NOT DONE", LBREASND="SAMPLE NOT RECEIVED",
-                       LBORRESU="", LBSTRESU="")
+    def rec(d, u, sex, cd, visitnum, visit, day, value, blfl="", stat=""):
+        test, cat, ou, su, f, dig, rng, _ = LAB_TESTS[cd]
+        lo, hi = rng[sex]
+        slo, shi = round(lo * f, dig), round(hi * f, dig)
+        fmt = (lambda x: f"{x:.{dig}f}")
+        if stat:
+            orres = stresc = ""
+            stresn = ""
+            nrind = ""
+        elif isinstance(value, str):  # below the limit of quantification: as the lab writes it
+            orres = stresc = value
+            stresn = ""
+            nrind = "LOW" if float(value.lstrip("<")) * f < slo else "NORMAL"
         else:
-            orig = std / f
-            std = round(orig * f, dg) if dg else float(int(round(orig * f)))
-            row.update(LBORRES=_num(orig, 2 if f != 1 else 0), LBSTRESC=_num(std, dg), LBSTRESN=std,
-                       LBNRIND="LOW" if std < lo else "HIGH" if std > hi else "NORMAL")
-        out.append(row)
-        return row
+            orres = f"{value:.{ORIG_DIGITS[cd]}f}"
+            sn = round(float(orres) * f, dig)
+            stresn = stresc = fmt(sn)
+            nrind = "LOW" if sn < slo else ("HIGH" if sn > shi else "NORMAL")
+        out.append(dict(USUBJID=u, LBTESTCD=cd, LBTEST=test, LBCAT=cat, LBORRES=orres, LBORRESU=ou,
+                        LBORNRLO=f"{lo:g}", LBORNRHI=f"{hi:g}", LBSTRESC=stresc, LBSTRESN=stresn, LBSTRESU=su,
+                        LBSTNRLO=fmt(slo), LBSTNRHI=fmt(shi), LBNRIND=nrind,
+                        LBSTAT=stat, LBREASND="SAMPLE HEMOLYZED" if stat else "", LBBLFL=blfl,
+                        VISITNUM=visitnum, VISIT=visit, LBDTC=_d(day)))
 
     for d in dm_rows:
-        u, subjid = d["USUBJID"], d["SUBJID"]
         if d["ARMCD"] == "SCRNFAIL":
             continue
+        u, sex, subjid = d["USUBJID"], d["SEX"], d["SUBJID"]
         consent = dt.date.fromisoformat(d["RFICDTC"])
-        first = dt.date.fromisoformat(d["RFXSTDTC"][:10]) if d["RFXSTDTC"] else None
-        last = dt.date.fromisoformat(d["RFXENDTC"][:10]) if d["RFXENDTC"] else None
-        stop = min([x for x in (CUTOFF, dt.date.fromisoformat(d["RFENDTC"]) if d["RFENDTC"] else None,
-                                dt.date.fromisoformat(d["DTHDTC"]) if len(d["DTHDTC"]) == 10 else None) if x])
-        active = d["ARMCD"] in ("ARM A", "ARM C")
-        level = {t[0]: max(t[9] * 0.6, r.gauss(t[7], t[8] * 0.8)) for t in LAB_TESTS}
-        subj = []
-        for vn, visit, after in LAB_VISITS:
-            if after is None:
-                day = consent + dt.timedelta(days=1)
-            elif first is None:
-                break
+        end = dt.date.fromisoformat(d["RFPENDTC"]) if d["RFPENDTC"] else CUTOFF
+        if d["DTHDTC"]:
+            end = min(end, dt.date.fromisoformat(d["DTHDTC"][:7] + "-01") if len(d["DTHDTC"]) == 7 else dt.date.fromisoformat(d["DTHDTC"]))
+        base = {cd: max(spec[7][sex][0] * 0.4, r.gauss(*spec[7][sex])) for cd, spec in LAB_TESTS.items()}
+        screen = consent + dt.timedelta(days=r.randrange(0, 3))
+        for cd in LAB_TESTS:
+            v = base[cd] * (1 + r.gauss(0, LAB_NOISE[cd]))
+            # the SDTM baseline flag: the last result before the first dose (day 1's, unless it was not done)
+            rec(d, u, sex, cd, 1, "SCREENING", screen, v, blfl="Y" if subjid == "0009" and cd == "HGB" else "")
+        if u not in first:
+            continue  # never dosed: screening only
+        f0, l0 = first[u], last[u]
+        for cd in LAB_TESTS:
+            if subjid == "0009" and cd == "HGB":
+                rec(d, u, sex, cd, 2, "DAY 1", f0, None, stat="NOT DONE")
             else:
-                day = first + dt.timedelta(days=after)
-                if after and (day > last or day > stop):
-                    break
-            subj.append((vn, visit, day, after or 0))
-        if first is not None and last + dt.timedelta(days=28) <= stop:
-            subj.append((99, "FOLLOW-UP", last + dt.timedelta(days=28), (last - first).days + 28))
-        for vn, visit, day, after in subj:
-            weeks = after / 7
-            for t in LAB_TESTS:
-                cd, sd, lo, hi = t[0], t[8], t[9], t[10]
-                v = level[cd] + r.gauss(0, sd * 0.35)
-                if active and cd in ("ALT", "AST"):
-                    v += 0.15 * weeks * (1.6 if d["ARMCD"] == "ARM C" else 1.0)
-                if d["ARMCD"] == "ARM C" and cd == "HGB":
-                    v -= 0.25 * weeks
-                if cd in ("ALT", "AST") and after and r.random() < 0.02:
-                    v *= r.uniform(2.5, 4.5)  # a spike
-                v = max(v, lo * 0.3)
-                rec(u, t, vn, visit, _d(day), std=v, not_done=r.random() < 0.015)
-            # an unscheduled repeat now and then (a result to confirm), a few days later
-            if after and vn < 99 and r.random() < 0.05:
-                t = LAB_TESTS[r.randrange(len(LAB_TESTS))]
-                rec(u, t, vn + 0.1, f"UNSCHEDULED {vn}.1", _d(day + dt.timedelta(days=r.randrange(2, 6))),
-                    std=level[t[0]] + r.gauss(0, t[8] * 0.35))
-        if subjid in GOLDEN_LB:
-            _golden_labs(subjid, u, first, last, out, rec)
-    # the baseline flag of SDTM: the last non-missing result on or before the first dose day
-    firsts = {d["USUBJID"]: d["RFXSTDTC"][:10] for d in dm_rows if d["RFXSTDTC"]}
-    out.sort(key=lambda x: (x["USUBJID"], x["LBDTC"], x["VISITNUM"], x["LBTESTCD"]))
-    best = {}
-    for x in out:
-        f0 = firsts.get(x["USUBJID"])
-        if f0 and x["LBSTRESN"] is not None and x["LBDTC"][:10] <= f0:
-            best[(x["USUBJID"], x["LBTESTCD"])] = x
-    for x in best.values():
-        x["LBBLFL"] = "Y"
-    for x in out:
-        x["VISITNUM"] = _num(x["VISITNUM"], 1) if x["VISITNUM"] % 1 else int(x["VISITNUM"])
+                rec(d, u, sex, cd, 2, "DAY 1", f0, base[cd] * (1 + r.gauss(0, LAB_NOISE[cd])), blfl="Y")
+        eff = LAB_EFFECT.get(d["ACTARMCD"], {})
+        for vn, visit, wk in LAB_VISITS:
+            day = f0 + dt.timedelta(days=7 * wk + r.randrange(-3, 4))
+            if subjid == "0005" and wk == 4:
+                day = f0 + dt.timedelta(days=28)  # study day 29: the target day of week 4
+            if day > l0 or day > end:
+                break
+            for cd in LAB_TESTS:
+                v = base[cd] * (1 + eff.get(cd, 0.0) * wk + r.gauss(0, LAB_NOISE[cd]))
+                if subjid == "0002" and cd == "ALT" and wk == 4:
+                    v = "<5"
+                if subjid == "0006" and cd == "ALT" and wk == 8:
+                    v = 4 * LAB_TESTS["ALT"][6][sex][1]  # 4 x the upper limit
+                rec(d, u, sex, cd, vn, visit, day, v)
+            if subjid == "0005" and wk == 4:
+                rec(d, u, sex, "ALT", 3.1, "UNSCHEDULED 3.1", f0 + dt.timedelta(days=31), base["ALT"] * 1.1)
+        fu = l0 + dt.timedelta(days=35)
+        if fu <= end and (subjid == "0008" or r.random() < 0.5):
+            for cd in LAB_TESTS:
+                rec(d, u, sex, cd, 99, "FOLLOW-UP", fu, base[cd] * (1 + r.gauss(0, LAB_NOISE[cd])))
     return out
-
-
-def _golden_labs(subjid, u, first, last, out, rec):
-    """The golden LB records (GOLDEN_LB): the drawn ones of the visit replaced."""
-    T = {t[0]: t for t in LAB_TESTS}
-
-    def drop(test, visit):
-        out[:] = [x for x in out if not (x["USUBJID"] == u and x["LBTESTCD"] == test and x["VISIT"] == visit)]
-
-    def at(days):
-        return _d(first + dt.timedelta(days=days))
-    if subjid == "0001":
-        drop("ALT", "DAY 1")
-        rec(u, T["ALT"], 2, "DAY 1", at(0), not_done=True)
-        drop("ALT", "WEEK 4")
-        rec(u, T["ALT"], 4, "WEEK 4", at(28), std=40.0)
-        drop("ALT", "WEEK 8")
-        rec(u, T["ALT"], 5, "WEEK 8", at(56), std=128.0)
-    elif subjid == "0002":
-        for t in LAB_TESTS:
-            drop(t[0], "WEEK 4")
-        rec(u, T["ALT"], 4.1, "UNSCHEDULED 4.1", at(27), std=33.0)
-        for t in LAB_TESTS:
-            rec(u, t, 4, "WEEK 4", at(32), std=t[7])
-    elif subjid == "0005":
-        for t in LAB_TESTS:
-            drop(t[0], "DAY 1")
-            rec(u, t, 2, "DAY 1", at(0) + "T08:00", std=t[7])
-    elif subjid == "0009":
-        drop("HGB", "DAY 1")
-        rec(u, T["HGB"], 2, "DAY 1", at(0), std=140.0)
-        drop("HGB", "WEEK 4")
-        rec(u, T["HGB"], 4, "WEEK 4", at(28), std=95.0)
-
-
-def _num(x, digits):
-    """A number as SDTM's character results write it: fixed digits, no trailing zeros, no '-0'."""
-    s = f"{x:.{digits}f}"
-    if "." in s:
-        s = s.rstrip("0").rstrip(".")
-    return "0" if s in ("-0", "") else s
 
 
 def ex_first_dtc(ex_rows, usubjid):
@@ -663,8 +627,7 @@ def read_sdtm(indir: Path) -> dict[str, pd.DataFrame]:
     numeric SDTM variables (--SEQ, AGE, EXDOSE, VSSTRESN, VISITNUM) as numbers."""
     indir = Path(indir)
     manifest = json.loads((indir / "manifest.json").read_text())
-    numeric = {"AGE", "EXDOSE", "VSSTRESN", "VISITNUM", "EXSEQ", "DSSEQ", "AESEQ", "VSSEQ", "LBSEQ", "LBSTRESN", "LBSTNRLO",
-               "LBSTNRHI"}
+    numeric = {"AGE", "EXDOSE", "VSSTRESN", "VISITNUM", "EXSEQ", "DSSEQ", "AESEQ", "VSSEQ", "LBSEQ", "LBSTRESN", "LBSTNRLO", "LBSTNRHI"}
     out = {}
     for name, meta in manifest["files"].items():
         df = pd.read_csv(indir / meta["file"], dtype=str, keep_default_na=False, na_values=[])

@@ -92,14 +92,13 @@ def menu() -> list[dict]:
                    {"kind": "pipeline", "label": "ADSL: every screened subject", "id": "ZEAL_ADSL_SCREENED"},
                    {"kind": "pipeline", "label": "ADAE: adverse events", "id": "ZEAL_ADAE"},
                    {"kind": "pipeline", "label": "ADAE: treatment-emergent on treatment only", "id": "ZEAL_ADAE_ONTRT"},
-                   {"kind": "pipeline", "label": "ADLB: laboratory results", "id": "ZEAL_ADLB"},
-                   {"kind": "pipeline", "label": "Safety study with labs: ADSL, ADAE and ADLB", "id": "ZEAL_STUDY_LAB"}]},
+                   {"kind": "pipeline", "label": "Laboratory data: ADSL and ADLB", "id": "ZEAL_ADLB"}]},
         {"id": "flows", "label": "From SDTM to Outputs", "icon": "arrow", "sub": "A pipeline, then a table: the whole flow",
          "items": [{"kind": "pipeline", "label": label, "id": tid} for tid, label in (
              ("ZEAL_SDTM_DMT01", "Demographics (DMT01) from SDTM"), ("ZEAL_SDTM_DST01", "Disposition (DST01) from SDTM"),
              ("ZEAL_SDTM_AET01", "Safety summary (AET01) from SDTM"), ("ZEAL_SDTM_AET02", "AEs by SOC and term (AET02) from SDTM"),
              ("ZEAL_SDTM_AET02_ARD", "AET02 as an ARD (cards) from SDTM"), ("ZEAL_SDTM_AEL02", "Listing of AEs (AEL02) from SDTM"),
-             ("ZEAL_SDTM_LBT01", "Laboratory summary (LBT01) from SDTM"))]},
+             ("ZEAL_SDTM_LBT01", "Lab values by visit (LBT01) from SDTM"))]},
         {"id": "exploratory", "label": "Exploratory", "icon": "search", "sub": "Any variable, any dataset",
          "items": [_m("Data Table", "Every dataset, row by row"), _m("Variable Browser", "Each variable: its distribution"),
                    _m("File viewer", "The datasets as files"), _m("Missing Data", "The share of missing values"),
@@ -211,7 +210,8 @@ def modules_menu(mode="host", key=None, titles: dict | None = None) -> str:
             f'<div class="zl-mm-panels">{"".join(panels)}</div></div></div>')
 
 
-def header(mode: str = "host", key: str | None = None, tools: str = "", titles: dict | None = None, board: bool = True) -> str:
+def header(mode: str = "host", key: str | None = None, tools: str = "", titles: dict | None = None, board: bool = True,
+           tracker: bool = False) -> str:
     """The header of every page (see the module's docstring). mode: host or offline."""
     L = lambda r: esc(link(r, mode, key))  # noqa: E731
     nav = [modules_menu(mode, key, titles)]
@@ -240,16 +240,15 @@ def header(mode: str = "host", key: str | None = None, tools: str = "", titles: 
     study = ('<button type="button" class="zl-study" id="zl-study" title="The study the pages run on: click to change the data"></button>'
              '<button type="button" class="zl-btn zl-data-btn" id="zl-data-btn" title="The data: a sample study, the bundled or a fresh synthetic study, your study\'s ADaM files">Data</button>')
     brand_href = esc(link("board" if board else "canvas", mode, key))
-    team = (
-        # offline: the copy of the tracker the page carries, its dashboard, and how its changes go back to the host
-        '<div class="zl-menu zl-menu-team" data-menu="team" data-offline="1"><button type="button" class="zl-btn zl-team-btn" aria-haspopup="true" aria-expanded="false" '
-        f'title="The team\'s tracker: a copy, kept in this page" aria-label="Team">{icon("users", 15)}<span class="zl-team-label">Team</span></button>'
-        '<div class="zl-drop zl-drop-right" role="menu" aria-label="Team" hidden><div class="zl-team-who"><span><b>An offline copy</b>'
-        '<small>The tracker as the host had it when this page was built; your changes stay in this browser until the host takes them</small></span></div>'
-        f'<a role="menuitem" href="{L("tracker")}" data-nav="tracker"><b>Tracker</b><small>Edit the copy: your changes are kept in this browser</small></a>'
-        f'<a role="menuitem" href="{L("dashboard")}" data-nav="dashboard"><b>Dashboard</b><small>The copy in charts, your changes included</small></a>'
-        f'<a role="menuitem" href="{L("tracker")}" data-nav="tracker" data-sync="1"><b>Sync with the host</b><small>Save your changes as a file; load the host\'s newer copy: a card per change, A or B</small></a>'
-        '</div></div>') if mode == "offline" else (
+    offline_team = ('<div class="zl-menu zl-menu-team" data-menu="tracker-offline"><button type="button" class="zl-btn zl-team-btn" aria-haspopup="true" aria-expanded="false" '
+                    f'title="The team\'s tracker, a copy in this page: work on it offline, sync with the host" aria-label="Tracker">{icon("grid", 15)}<span class="zl-team-label">Tracker</span></button>'
+                    '<div class="zl-drop zl-drop-right" role="menu" aria-label="Tracker" hidden><div class="zl-team-who"><span><b>An offline copy</b>'
+                    '<small>Of the host\'s tracker: changes stay in this browser until you sync</small></span></div>'
+                    f'<a role="menuitem" href="{L("tracker")}" data-nav="tracker"><b>Tracker</b><small>Tasks, risks, QC: who does what (FL, SL)</small></a>'
+                    f'<a role="menuitem" href="{L("dashboard")}" data-nav="dashboard"><b>Dashboard</b><small>Progress, status, everyone\'s load</small></a>'
+                    '<button type="button" role="menuitem" data-act="tracker-sync"><b>Sync with the host\u2026</b><small>Your changes out, its newer tracker in: card by card</small></button>'
+                    '</div></div>') if mode == "offline" and tracker else ""
+    team = offline_team if mode == "offline" else (
         '<div class="zl-menu zl-menu-team" data-menu="team"><button type="button" class="zl-btn zl-team-btn" aria-haspopup="true" aria-expanded="false" '
         f'title="The team: the tracker, the dashboard, your account" aria-label="Team">{icon("users", 15)}<span class="zl-team-label">Team</span></button>'
         '<div class="zl-drop zl-drop-right" role="menu" aria-label="Team" hidden><div class="zl-team-who" data-team="who"></div>'

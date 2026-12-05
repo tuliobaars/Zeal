@@ -631,8 +631,7 @@ table.za-listing { font-size: 12px; }
 .za-table th, .za-table td { padding: .35rem .6rem; border-bottom: 1px solid var(--zl-line); text-align: left; }
 .za-table th { color: var(--zl-ink-3); font-weight: 600; background: var(--zl-panel-2); }
 .za-table td.tn-num, .za-table th.tn-num { text-align: right; }
-.tn-zebra tbody tr:nth-child(even) > td { background: var(--zl-zebra); }
-.tn-zebra tbody tr:hover > td { background: var(--zl-row-hover); }
+.tn-zebra tbody tr:nth-child(even) > td { background: color-mix(in srgb, var(--zl-panel-2) 70%, transparent); }
 .za-pills { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 12px; padding: 0; list-style: none; }
 .za-pill { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--zl-line); background: var(--zl-panel); color: var(--zl-ink-2); font: 500 12.5px var(--zl-mono); cursor: pointer; }
 .za-pill.active { background: var(--zl-accent); border-color: var(--zl-accent-line); color: var(--zl-on-accent); }

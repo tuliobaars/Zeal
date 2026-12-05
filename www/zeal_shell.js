@@ -39,17 +39,15 @@
     if (!dataKey) return path;
     return path + (path.indexOf("?") >= 0 ? "&" : "?") + "data=" + encodeURIComponent(dataKey);
   }
-  // the offline page: the tracker's copy answers the team's requests (zeal_offline_team.js)
-  function offlineTeam(path) { return OFFLINE && window.ZealOfflineTeam && window.ZealOfflineTeam.handles(path) ? window.ZealOfflineTeam : null; }
+  // the offline page: what the tracker and the dashboard ask the host, answered in the page (zeal_local.js)
+  function local(path) { return OFFLINE && window.ZealLocal && window.ZealLocal.handles(path); }
   function post(path, body) {
-    var ot = offlineTeam(path);
-    if (ot) return ot.call("POST", path, body);
+    if (local(path)) return window.ZealLocal.request("POST", path, body || {});
     return fetch(url(path), { method: "POST", headers: { "Content-Type": "application/json", "X-Zeal": "1" }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) { var e = new Error(j.error || r.statusText); e.status = r.status; e.data = j; throw e; } return j; }); });
   }
   function get(path) {
-    var ot = offlineTeam(path);
-    if (ot) return ot.call("GET", path);
+    if (local(path)) return window.ZealLocal.request("GET", path, null);
     return fetch(url(path), { headers: { "X-Zeal": "1" } })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) { var e = new Error(j.error || r.statusText); e.status = r.status; throw e; } return j; }); });
   }
@@ -378,10 +376,9 @@
   var APPEARANCE = [
     { id: "mode", label: "Mode", options: [["light", "Light"], ["dark", "Dark"], ["auto", "System"]] },
     { id: "text", label: "Text size of the pages", attr: "data-zl-text", def: "m", options: [["s", "S"], ["m", "M"], ["l", "L"], ["xl", "XL"]] },
-    { id: "font", label: "Typeface", attr: "data-zl-font", def: "lexend", options: [["lexend", "Lexend"], ["helvetica", "Helvetica Neue"], ["system", "System"], ["serif", "Serif"]],
-      faces: { lexend: "'Lexend', sans-serif", helvetica: "'Helvetica Neue LT Std', 'Helvetica Neue', Helvetica, Arial, sans-serif", system: "system-ui, sans-serif", serif: "'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif" } },
-    { id: "weights", label: "Headings", attr: "data-zl-weights", def: "classic", options: [["classic", "Bold"], ["contrast", "By weight"]],
-      help: "By weight: thin large titles, light sections, medium sub-sections: the hierarchy in the weights, not only the size" },
+    { id: "font", label: "Font", attr: "data-zl-font", def: "lexend", options: [["lexend", "Lexend"], ["helvetica", "Helvetica Neue"], ["system", "System"]] },
+    { id: "weights", label: "Headings", attr: "data-zl-weights", def: "auto", options: [["auto", "Auto"], ["bold", "Bold"], ["graded", "By weight"]],
+      help: "By weight: titles light, sections regular, subsections medium, small capitals below (Auto: by weight with Helvetica Neue)" },
     { id: "canvas", label: "Canvas", attr: "data-tn-canvas", def: "dots", options: [["dots", "Dot grid"], ["plain", "Plain"]] },
     { id: "motion", label: "Motion", def: "on", options: [["on", "On"], ["off", "Off"]] },
     { id: "tips", label: "\u201cWhat is this?\u201d tips", attr: "data-tn-tips", def: "on", options: [["on", "Show"], ["off", "Hide"]] }
@@ -414,9 +411,9 @@
     p.setAttribute("role", "dialog");
     p.setAttribute("aria-label", "Appearance");
     p.innerHTML = '<div class="zl-appear-head"><b>Appearance</b><span>kept in this browser</span></div>' + APPEARANCE.map(function (a) {
-      return '<div class="zl-appear-row"' + (a.help ? ' title="' + esc(a.help) + '"' : "") + '><span>' + esc(a.label) + '</span><div class="zl-seg' + (a.options.length > 3 ? " zl-seg-wrap" : "") + '" role="radiogroup" aria-label="' + esc(a.label) + '">' + a.options.map(function (o) {
-        var face = a.faces && a.faces[o[0]] ? ' style="font-family: ' + esc(a.faces[o[0]]) + '"' : "";
-        return '<button type="button" role="radio" data-set="' + a.id + '" data-value="' + o[0] + '" aria-checked="false"' + face + ">" + esc(o[1]) + "</button>";
+      return '<div class="zl-appear-row"' + (a.help ? ' title="' + esc(a.help) + '"' : "") + '><span>' + esc(a.label) + '</span><div class="zl-seg" role="radiogroup" aria-label="' + esc(a.label) + '">' + a.options.map(function (o) {
+        var face = a.id === "font" ? { lexend: "Lexend, sans-serif", helvetica: "'Helvetica Neue', Helvetica, Arial, sans-serif", system: "system-ui, sans-serif" }[o[0]] : "";
+        return '<button type="button" role="radio" data-set="' + a.id + '" data-value="' + o[0] + '" aria-checked="false"' + (face ? ' style="font-family: ' + esc(face) + '"' : "") + ">" + esc(o[1]) + "</button>";
       }).join("") + "</div></div>";
     }).join("") + '<div class="zl-appear-foot"><button type="button" class="zl-btn zl-btn-sm" data-set="reset">Reset</button></div>';
     var paint = function () {
@@ -545,12 +542,14 @@
     var n = String(u.name || u.username || "?").trim().split(/\s+/);
     return ((n[0] || "?").charAt(0) + (n.length > 1 ? n[n.length - 1].charAt(0) : "")).toUpperCase();
   }
-  function teamMenu(cfg) {
+  function teamMenu(cfg, again) {
     var m = doc.querySelector('.zl-menu[data-menu="team"]');
-    if (cfg && cfg.login && window.Zeal.boot.page !== "login") { location.href = "/login?next=" + encodeURIComponent(location.pathname + location.search + location.hash).replace(/%2F/g, "/"); return; }
+    if (cfg && cfg.login && window.Zeal.boot.page !== "login") { location.href = "/login?next=" + encodeURIComponent(location.pathname + location.search + location.hash); return; }
+    // who is online changes: the menu asks again each time it opens
+    if (m && !again) m.querySelector(".zl-team-btn").addEventListener("click", function () { teamMenu(null, true); });
     get("/api/session").then(function (ses) {
       window.Zeal.session = ses;
-      doc.dispatchEvent(new CustomEvent("zeal:session", { detail: ses }));
+      if (!again) doc.dispatchEvent(new CustomEvent("zeal:session", { detail: ses }));
       if (!m) return;
       var u = ses.user;
       var who = m.querySelector('[data-team="who"]');
@@ -560,8 +559,10 @@
       show("account", !!u);
       show("logout", !!u);
       show("login", !u && !ses.setup);
+      var on = (ses.online || []).filter(function (o) { return !u || o.user !== u.username; });
+      var onTxt = on.length ? '<small class="zl-team-online"><i></i>' + esc(on.length === 1 ? on[0].name + " is online" : on.length + " others online: " + on.map(function (o) { return o.name.split(/\s+/)[0]; }).join(", ")) + "</small>" : "";
       if (u) {
-        who.innerHTML = '<span class="zl-avatar">' + esc(initials(u)) + "</span><span><b>" + esc(u.name) + "</b><small>" + esc(u.username) + " \u00b7 " + esc(u.role_label) + "</small></span>";
+        who.innerHTML = '<span class="zl-avatar">' + esc(initials(u)) + "</span><span><b>" + esc(u.name) + "</b><small>" + esc(u.username) + " \u00b7 " + esc(u.role_label) + "</small>" + onTxt + "</span>";
         btn.innerHTML = '<span class="zl-avatar zl-avatar-sm">' + esc(initials(u)) + '</span><span class="zl-team-label">' + esc(String(u.name).split(/\s+/)[0]) + "</span>";
         btn.title = u.name + " (" + u.role_label + "): the tracker, the dashboard, your account";
       } else if (ses.setup) {

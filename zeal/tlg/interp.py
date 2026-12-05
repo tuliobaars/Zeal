@@ -163,11 +163,6 @@ class Mask(Env):
             return Pronoun(self.parent, "env")
         return _NOT_FOUND
 
-    def subdf(self) -> DF:
-        if self.idx is None:
-            return self.df
-        return self.df.take(self.idx)
-
 
 class Pronoun:
     def __init__(self, src, kind):
@@ -249,8 +244,6 @@ class Interp:
             out = self.eval(st.expr, env)
         return out
 
-    def eval_str(self, code: str, env: Env | None = None):
-        return self.run(code, env)
 
     # -- evaluation ---------------------------------------------------------------
     def eval(self, e, env: Env):

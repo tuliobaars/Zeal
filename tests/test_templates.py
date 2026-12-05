@@ -48,7 +48,6 @@ def test_a_flow_from_sdtm_gives_the_outputs_own_result(tid, sdtm):
     assert all(s["state"] == "ok" for s in st.values()), {k: v for k, v in st.items() if v["state"] != "ok"}
     built = {next(a["value"].strip('"') for a in n["args"] if a["name"] == "dataset"): flow.values[n["id"]]
              for n in t["graph"]["nodes"] if n.get("fn") == "adam.finalize"}
-    built.update({ds: flow.values[i] for ds, i in t.get("provides", {}).items()})  # ADLB's analysis records (LBT01)
     ref = graph.run(templates.graph_of(t["output"]), dict(sdtm, **built))
     a, b = flow.values[t["graph"]["result"]], ref.values[ref.status["result"]]
     assert tlgrun.to_text(a) == tlgrun.to_text(b)

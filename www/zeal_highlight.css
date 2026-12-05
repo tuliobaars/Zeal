@@ -159,10 +159,10 @@ html[data-zl-theme="dark"] .tn-ard-ready, html[data-theme="dark"] .tn-ard-ready 
 .tn-zebra tbody tr:nth-child(even) > td,
 .tn-tlg-rtable table tbody tr:nth-child(even) > td,
 .tn-tlg-gt .gt_table tbody tr:nth-child(even) > td,
-table.dataTable.tn-zebra tbody tr:nth-child(even) > td { background-color: var(--zl-zebra, rgba(20, 29, 24, .028)); }
+table.dataTable.tn-zebra tbody tr:nth-child(even) > td { background-color: rgba(20, 29, 24, .028); }
 html[data-zl-theme="dark"] .tn-zebra tbody tr:nth-child(even) > td,
 html[data-zl-theme="dark"] .tn-tlg-rtable table tbody tr:nth-child(even) > td,
-html[data-theme="dark"] .tn-zebra tbody tr:nth-child(even) > td { background-color: var(--zl-zebra, rgba(255, 255, 255, .035)); }
+html[data-theme="dark"] .tn-zebra tbody tr:nth-child(even) > td { background-color: rgba(255, 255, 255, .035); }
 /* DT with scrollX repeats the header inside the body (height 0): drop its borders */
 .dataTables_scrollBody > table > thead > tr > th,
 .dataTables_scrollBody > table > thead > tr > td { border-top: 0 !important; border-bottom: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; }

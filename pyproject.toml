@@ -27,3 +27,12 @@ packages = ["zeal"]
 
 [tool.setuptools.package-data]
 zeal = ["specs/*.json", "library/*.json", "library/templates_py/*"]
+
+[tool.coverage.run]
+# npm run coverage:py; the commands the tests run in a terminal (python -m zeal ...) are measured too
+source = ["zeal"]
+patch = ["subprocess"]
+omit = ["zeal/library/templates_py/*"]  # generated scripts (python -m zeal templates-py), checked by tests/test_tlg_python.py
+
+[tool.coverage.report]
+exclude_also = ["if __name__ == .__main__.:", "raise NotImplementedError"]

@@ -1,296 +1,566 @@
 # SPDX-License-Identifier: MIT
-"""The ADaM layer in one file: ``pytest tests/test_adam.py`` runs every
-derivation, contract and QC-compare test of ADSL, ADAE and ADLB.
+"""ADaM, in one file: every derivation, contract and QC diff of ADSL, ADAE
+and ADLB, and whether the synthetic data they are built from (and the
+analysis study the TLG Catalog runs on) make sense.
 
-It gathers the tests that live next to their subject (their files run on
-their own too; in a whole run each test runs once: tests/conftest.py drops
-the copies gathered here when their own file is collected):
+    pytest tests/test_adam.py            # about a minute
+    pytest tests/test_adam.py -k adlb    # one dataset
 
-  derivations  test_adsl_golden (ADSL's golden subjects), test_adae (ADAE's
-               golden records), test_units (dates, study days, rounding,
-               age groups), test_graph (every block on the canvas: errors on
-               the block, the generated Python), test_fixtures (the
-               synthetic SDTM), test_study_data (the study's datasets)
-  contract     test_contract (blocks, specs and code agree), test_r_contract
-               (what Gen 4's apps read), test_adam_code (the R and SAS cards)
-  QC           test_qc (the independent ADSL, the compare catches)
-
-and adds ADLB's own (golden results, the rules on every record, sensible
-values, QC), the QC of padded or lower-case SDTM (the regular expression of
-zeal/qc.py against the pipeline's trimming) and the sanity of the study's
-drawn ADLB.
+1. SDTM in          the fixtures' LB domain, as SDTM is delivered (padded,
+                    lower case) and what the pipeline and the QC do with it
+2. Derivations      golden records worked out by hand from the SDTM rows
+                    (ADSL, ADAE: tests/test_adsl_golden.py, tests/test_adae.py;
+                    ADLB: below), the rules one by one, the blocks' arguments
+3. Contract         the specs (zeal/specs/*.json) and the pipelines agree in
+                    both directions; the datasets are their spec; the code
+                    deck (Python, R, SAS) writes the same rules
+4. QC diff          an independent second program (zeal/qc.py: the standard
+                    library only) equals production value by value for the
+                    three datasets, on the fixtures, on padded lower-case
+                    SDTM and on another seed; the compare catches mutations
+5. Sensible data    plausibility of the synthetic ADaM: ranges, units,
+                    consistency between variables, the arms' signals
 """
 import csv
+import json
 import math
-import shutil
+import random
+import re
 
+import numpy as np
 import pandas as pd
 import pytest
 
-from zeal import adam, adlb, fixtures, graph, pipelines, qc
+from zeal import adam, adlb as L, fixtures, graph, pipelines, qc
+from zeal.codegen import adam_code
 from zeal.paths import FIXTURES
+from zeal.r import parse
+from zeal.registry import zeal_blocks
 
-GATHERED = ("test_adae", "test_adam_code", "test_adsl_golden", "test_contract", "test_fixtures", "test_graph", "test_qc",
-            "test_r_contract", "test_study_data", "test_units")
+from test_adae import EXPECTED as ADAE_EXPECTED  # noqa: E402 (the golden data, not the tests)
+from test_adsl_golden import EXPECTED as ADSL_EXPECTED  # noqa: E402
 
-
-def _gather():
-    """The tests (and fixtures) of GATHERED, here under their names (a name two files share gets its file's)."""
-    import importlib
-    for m in GATHERED:
-        mod = importlib.import_module(m)
-        for k, v in vars(mod).items():
-            if k.startswith("test_") and callable(v) and getattr(v, "__module__", None) == m:
-                globals()[k if k not in globals() else f"{k}__{m[5:]}"] = v
-            elif "Fixture" in type(v).__name__ and k not in globals():
-                globals()[k] = v
-
-
-_gather()
-U = "ZEAL-001-101-"
 T = pd.Timestamp
+U = "ZEAL-001-101-"
+SDTM_SPEC = json.loads((adam.SPECS / "sdtm.json").read_text())["domains"]
+KEYS = {"ADSL": ("USUBJID",), "ADAE": ("USUBJID", "AESEQ"), "ADLB": ("USUBJID", "PARAMCD", "LBSEQ")}
 
 
-# ---- ADLB: the pipeline on the fixtures --------------------------------------------------------------------
+def same(a, b):
+    if b is None or (isinstance(b, float) and math.isnan(b)):
+        return a is None or pd.isna(a)
+    if isinstance(b, pd.Timestamp):
+        return a is not None and not pd.isna(a) and pd.Timestamp(a) == b
+    if isinstance(b, float):
+        return a is not None and not pd.isna(a) and math.isclose(float(a), b, abs_tol=1e-9)
+    return a == b
+
+
+def names(spec):
+    return [v["name"] for v in spec["variables"]]
+
 
 @pytest.fixture(scope="module")
-def run_lab(sdtm):
-    return graph.run(pipelines.lab_study_graph(), sdtm)
+def qc_adsl_rows():
+    return qc.qc_adsl(FIXTURES)
 
 
-@pytest.fixture(scope="module")
-def lab(run_lab):
-    assert run_lab.result is not None, {k: v for k, v in run_lab.status["nodes"].items() if v["state"] != "ok"}
-    return run_lab.result
+# ======================================================================================================
+# 1. SDTM in
+# ======================================================================================================
+
+def test_lb_is_sdtm_as_its_spec_says(sdtm):
+    lb, spec = sdtm["LB"], SDTM_SPEC["LB"]
+    assert list(lb.columns) == spec["vars"]
+    assert not lb.duplicated(spec["keys"]).any()
+    for var, terms in spec["ct"].items():
+        assert set(lb[var].fillna("").astype(str)) <= set(terms), var
+    # the standard result is the original one in SI units (the lab's factor), and the lab's indicator agrees with it
+    factor = {"ALT": 1.0, "CREAT": 88.4, "HGB": 10.0}
+    num = lb[lb["LBSTRESN"].notna()]
+    conv = num["LBORRES"].astype(float) * num["LBTESTCD"].map(factor)
+    assert np.allclose(conv.round(1), num["LBSTRESN"], atol=0.051)
+    ind = np.select([num["LBSTRESN"] < num["LBSTNRLO"], num["LBSTRESN"] > num["LBSTNRHI"]], ["LOW", "HIGH"], "NORMAL")
+    assert (num["LBNRIND"] == ind).all()
+    # every subject of LB is in DM, and no screen failure has labs after screening
+    assert set(lb["USUBJID"]) <= set(sdtm["DM"]["USUBJID"])
+    sf = set(sdtm["DM"].loc[sdtm["DM"]["ARMCD"] == "SCRNFAIL", "USUBJID"])
+    assert not set(lb["USUBJID"]) & sf
 
 
-@pytest.fixture(scope="module")
-def lab_spec():
-    return adam.spec_of("ADLB")
+def test_lb_carries_its_golden_cases():
+    manifest = json.loads((FIXTURES / "manifest.json").read_text())
+    assert manifest["golden_lb"] == {U + k: v for k, v in fixtures.GOLDEN_LB.items()}
 
 
-def rec(lab, subj, param, visit=None, day=None):
-    r = lab[(lab["USUBJID"] == U + subj) & (lab["PARAMCD"] == param)]
-    if visit is not None:
-        r = r[r["VISIT"] == visit]
-    if day is not None:
-        r = r[r["ADY"] == day]
-    assert len(r) == 1, (subj, param, visit, day, len(r))
-    return r.iloc[0]
+def test_tidy_sdtm_trims_and_upper_cases_the_controlled_terms_only():
+    dm = pd.DataFrame({"USUBJID": [" S1 ", "S2"], "SEX": [" f", "M"], "ARM": [" A: Drug X ", "B: Placebo"],
+                       "ARMCD": ["arm a ", "ARM B"], "AGE": [40, 50]})
+    token, sink = adam.collecting()
+    try:
+        out = adam.tidy_sdtm(dm, "DM")
+    finally:
+        adam.stop_collecting(token)
+    assert out["USUBJID"].tolist() == ["S1", "S2"] and out["SEX"].tolist() == ["F", "M"]
+    assert out["ARM"].tolist() == ["A: Drug X", "B: Placebo"]  # text, not a controlled term: trimmed, case kept
+    assert out["ARMCD"].tolist() == ["ARM A", "ARM B"] and out["AGE"].tolist() == [40, 50]
+    assert sink == ["DM: 4 values trimmed or put in upper case (ARM, ARMCD, SEX, USUBJID)"]
+    assert adam.tidy_sdtm(out, "DM") is out  # clean data: untouched, no copy
 
 
-def test_adlb_is_one_record_per_lb_record_with_the_spec_in_order(lab, lab_spec, sdtm):
-    assert len(lab) == len(sdtm["LB"]) and list(lab.columns) == [v["name"] for v in lab_spec["variables"]]
-    assert not lab.duplicated(["STUDYID", "USUBJID", "LBSEQ"]).any()
-    assert lab.attrs["labels"]["AVAL"] == "Analysis Value"
-    assert set(lab["USUBJID"]) <= set(sdtm["DM"]["USUBJID"])
-    assert set(lab["PARAMCD"]) == {"ALT", "AST", "BILI", "CREAT", "HGB"}
-    assert dict(zip(lab["PARAMCD"], lab["PARAMN"])) == {"ALT": 1, "AST": 2, "BILI": 3, "CREAT": 4, "HGB": 5}
-    assert lab.groupby("PARAMCD")["PARAM"].nunique().eq(1).all()  # one PARAM per PARAMCD (its unit)
-    assert set(lab["PARAM"]) >= {"Alanine Aminotransferase (U/L)", "Hemoglobin (g/L)", "Bilirubin (umol/L)"}
+def test_the_qc_pattern_and_the_spec_name_the_same_coded_variables():
+    """The QC program finds the controlled terms by a regular expression on the names (as grep would); the
+    pipeline reads them from the spec. They must agree on every variable of every domain."""
+    every = {v for d in SDTM_SPEC.values() for v in d["vars"]}
+    coded = {v for d in SDTM_SPEC.values() for v in d.get("coded", [])}
+    assert {v for v in every if qc.CODED.match(v)} == coded
+    assert qc._clean("SEX", "  f ") == "F" and qc._clean("ARM", " A: Drug X ") == "A: Drug X"
+    assert qc._clean("ARMCD", "\tscrnfail ") == "SCRNFAIL"
 
 
-def test_adlb_golden_results(lab):
-    """zeal/fixtures.py GOLDEN_LB, by hand: 0001 TRTSDT 2024-05-28; 0002 2024-05-17; 0005 2023-06-12T09:30; 0009 2023-02-27."""
-    # 0001: ALT not done at DAY 1, so the screening value (21) is the baseline
-    nd = rec(lab, "0001", "ALT", "DAY 1")
-    assert pd.isna(nd["AVAL"]) and nd["LBSTAT"] == "NOT DONE" and nd["ABLFL"] is None and nd["ANL01FL"] is None
-    scr = rec(lab, "0001", "ALT", "SCREENING")
-    assert (scr["ABLFL"], scr["ANL01FL"], scr["AVISIT"], scr["ADY"], scr["BASE"]) == ("Y", "Y", "BASELINE", -21, 21.0)
-    assert math.isnan(scr["CHG"]) and scr["SHIFT1"] is None and scr["ONTRTFL"] is None
-    w4 = rec(lab, "0001", "ALT", "WEEK 4")  # exactly at the upper limit: NORMAL, grade 0
-    assert (w4["AVAL"], w4["ANRHI"], w4["ANRIND"], w4["ATOXGR"], w4["CHG"], w4["ADY"], w4["AVISIT"]) == (40.0, 40.0, "NORMAL", "0", 19.0, 29, "WEEK 4")
-    w8 = rec(lab, "0001", "ALT", "WEEK 8")  # 3.2 x ULN: HIGH, grade 2 (above 3 x, not above 5 x)
-    assert (w8["ANRIND"], w8["ATOXGR"], w8["SHIFT1"], w8["ONTRTFL"]) == ("HIGH", "2", "NORMAL to HIGH", "Y")
-    assert w8["PCHG"] == pytest.approx(107 / 21 * 100)
-    # 0002: an unscheduled visit on day 28 is nearer the WEEK 4 target (29) than WEEK 4 itself (day 33)
-    un = rec(lab, "0002", "ALT", "UNSCHEDULED 4.1")
-    sch = rec(lab, "0002", "ALT", "WEEK 4")
-    assert (un["ADY"], un["AVISIT"], un["ANL01FL"]) == (28, "WEEK 4", "Y")
-    assert (sch["ADY"], sch["AVISIT"], sch["ANL01FL"]) == (33, "WEEK 4", None)
-    # 0005: DAY 1 at 08:00, the first dose at 09:30: compared as dates, the baseline; day 1
-    d1 = rec(lab, "0005", "HGB", "DAY 1")
-    assert (d1["LBDTC"], d1["ADT"], d1["ADY"], d1["ABLFL"], d1["ONTRTFL"]) == ("2023-06-12T08:00", T("2023-06-12"), 1, "Y", None)
-    # 0009: HGB 140 at baseline, 95 at WEEK 4: LOW, grade -2 (below 100 g/L), NORMAL to LOW
-    h = rec(lab, "0009", "HGB", "WEEK 4")
-    assert (h["BASE"], h["ANRIND"], h["BNRIND"], h["ATOXGR"], h["BTOXGR"], h["SHIFT1"], h["CHG"]) == \
-        (140.0, "LOW", "NORMAL", "-2", "0", "NORMAL to LOW", -45.0)
-    # 0003, randomised, never dosed: screening labs only, no study day, no baseline
-    nd3 = lab[lab["USUBJID"] == U + "0003"]
-    assert set(nd3["VISIT"]) == {"SCREENING"} and nd3["ADY"].isna().all() and nd3["ABLFL"].isna().all() and nd3["TRTSDT"].isna().all()
+# ======================================================================================================
+# 2. Derivations
+# ======================================================================================================
+
+@pytest.mark.parametrize("subj", sorted(ADSL_EXPECTED))
+def test_adsl_golden_subject(by_subject, subj):
+    row = by_subject.loc[subj]
+    wrong = {k: (row[k], v) for k, v in ADSL_EXPECTED[subj].items() if not same(row[k], v)}
+    assert wrong == {}
 
 
-def test_adlb_rules_hold_on_every_record(lab):
-    treated = lab[lab["TRTSDT"].notna()]
-    # one baseline per treated subject and parameter, the latest non-missing value on or before the first dose day
-    nb = treated.groupby(["USUBJID", "PARAMCD"])["ABLFL"].apply(lambda x: (x == "Y").sum())
-    assert nb.eq(1).all()
-    b = lab[lab["ABLFL"] == "Y"]
-    assert (b["ADT"] <= b["TRTSDT"]).all() and b["AVAL"].notna().all() and (b["ANL01FL"] == "Y").all()
-    later = lab.merge(b[["USUBJID", "PARAMCD", "ADT"]], on=["USUBJID", "PARAMCD"], suffixes=("", "_b"))
-    pre = later[(later["ADT"] <= later["TRTSDT"]) & later["AVAL"].notna()]
-    assert (pre["ADT"] <= pre["ADT_b"]).all()
-    # BASE is the baseline's value on every record of the subject-parameter
-    assert lab.groupby(["USUBJID", "PARAMCD"])["BASE"].nunique(dropna=True).le(1).all()
-    # CHG, PCHG after the first dose day only
-    post = lab["ADT"] > lab["TRTSDT"]
-    ok = post & lab["AVAL"].notna() & lab["BASE"].notna()
-    assert ((lab.loc[ok, "CHG"] - (lab.loc[ok, "AVAL"] - lab.loc[ok, "BASE"])).abs() < 1e-9).all()
-    assert lab.loc[~post, "CHG"].isna().all() and lab.loc[~post, "SHIFT1"].isna().all()
-    assert ((lab.loc[ok, "PCHG"] - lab.loc[ok, "CHG"] / lab.loc[ok, "BASE"] * 100).abs() < 1e-9).all()
-    # ANRIND from the value and its range
-    k = lab["AVAL"].notna()
-    want = pd.Series("NORMAL", index=lab.index).where(lab["AVAL"] >= lab["ANRLO"], "LOW").where(lab["AVAL"] <= lab["ANRHI"], "HIGH")
-    assert (lab.loc[k, "ANRIND"] == want[k]).all() and lab.loc[~k, "ANRIND"].isna().all()
-    # the study day has no day 0; AVISIT from the windows of ADY
-    assert not (lab["ADY"] == 0).any()
-    for _, r in lab[lab["ADY"].notna()].sample(400, random_state=1).iterrows():
-        assert adlb.window_of(int(r["ADY"]))[0] == r["AVISIT"]
-    # ANL01FL: one record per subject, parameter and analysis visit
-    anl = lab[lab["ANL01FL"] == "Y"]
-    assert not anl.duplicated(["USUBJID", "PARAMCD", "AVISIT"]).any() and anl["AVAL"].notna().all()
-    # ONTRTFL: after the first dose day, up to 30 days after the last
-    on = lab["ONTRTFL"] == "Y"
-    assert (lab.loc[on, "ADT"] > lab.loc[on, "TRTSDT"]).all()
-    assert (lab.loc[on, "ADT"] <= lab.loc[on, "TRTEDT"] + pd.Timedelta(days=30)).all()
-    # SDTM's baseline flag (relative to the first exposure, RFXSTDTC) and ADaM's (relative to the first valid dose,
-    # TRTSDT) agree, but for 0004, whose first dose was held (EXDOSE 0): its baseline moves to before the first valid dose
-    apart = lab[(lab["LBBLFL"] == "Y") != (lab["ABLFL"] == "Y")]
-    assert set(apart["USUBJID"]) == {U + "0004"}
-    w2 = rec(lab, "0004", "ALT", "WEEK 2")
-    assert w2["ABLFL"] == "Y" and w2["ADT"] < w2["TRTSDT"] and w2["AVISIT"] == "BASELINE"
+@pytest.mark.parametrize("key", sorted(ADAE_EXPECTED))
+def test_adae_golden_record(adae, key):
+    subj, seq = key
+    row = adae[(adae["USUBJID"] == U + subj) & (adae["AESEQ"] == seq)]
+    assert len(row) == 1
+    wrong = {k: (row.iloc[0][k], v) for k, v in ADAE_EXPECTED[key].items() if not same(row.iloc[0][k], v)}
+    assert wrong == {}
 
 
-def test_adlb_values_are_sensible(lab):
-    """What a reviewer of synthetic labs looks for: units and ranges per parameter, values mostly normal, some high
-    and some low, about 1.5% not done, the drug's effect where it was drawn (ALT up on the active arms, HGB down on
-    the combination), no negative value."""
-    v = lab["AVAL"].dropna()
-    assert (v > 0).all()
-    assert 0.005 < lab["AVAL"].isna().mean() < 0.03
-    share = lab["ANRIND"].value_counts(normalize=True)
-    assert share["NORMAL"] > 0.9 and share["HIGH"] > 0.005 and share["LOW"] > 0.003
-    anl = lab[(lab["ANL01FL"] == "Y") & (lab["AVISIT"] != "BASELINE")]
-    chg = anl.groupby(["PARAMCD", "ARMCD"])["CHG"].mean()
-    assert chg["ALT", "ARM C"] > chg["ALT", "ARM B"] and chg["ALT", "ARM A"] > chg["ALT", "ARM B"]
-    assert chg["HGB", "ARM C"] < -1 < chg["HGB", "ARM B"]
-    base = lab[lab["ABLFL"] == "Y"].groupby("PARAMCD")["AVAL"].mean()
-    assert 18 < base["ALT"] < 30 and 120 < base["HGB"] < 150 and 60 < base["CREAT"] < 100
-    assert lab.groupby("PARAMCD")["ANRLO"].nunique().eq(1).all() and (lab["ANRLO"] < lab["ANRHI"]).all()
-    # the visits of a subject come in order, one record per test and scheduled visit
-    assert not lab[lab["VISIT"].str.match(r"^(DAY|WEEK)")].duplicated(["USUBJID", "PARAMCD", "VISIT"]).any()
-
-
-def test_adlb_qc_by_an_independent_program(lab, lab_spec):
-    q_adsl = qc.qc_adsl(FIXTURES)
-    r = qc.compare(qc.normalize_prod(lab, lab_spec, key=("USUBJID", "LBSEQ")), qc.qc_adlb(FIXTURES, q_adsl),
-                   [v["name"] for v in lab_spec["variables"]])
-    assert r["verdict"] == "PASS", qc.compare_report(r)
-    assert r["values_compared"] == len(lab) * 58
-
-
-LAB_MUTATIONS = {
-    "a baseline tie broken the other way": lambda d: d.assign(BASE=d["BASE"].where(d["USUBJID"] != U + "0001", d["BASE"] + 1)),
-    "WEEK 2 window one day shorter": lambda d: d.assign(AVISIT=d["AVISIT"].where(d["ADY"] != 21, "WEEK 4")),
-    "PCHG rounded": lambda d: d.assign(PCHG=d["PCHG"].round(1)),
-    "grade 2 read as 1": lambda d: d.assign(ATOXGR=d["ATOXGR"].replace({"2": "1"})),
-    "on treatment without the 30 days": lambda d: d.assign(ONTRTFL=d["ONTRTFL"].where(d["ADT"] <= d["TRTEDT"], None)),
+# ADLB, worked out by hand from fixtures/sdtm/lb.csv and the golden subjects' ADSL (TRTSDT, TRTEDT)
+ADLB_EXPECTED = {
+    # 0002 (TRTSDT 2024-05-17): ALT at week 4 below the limit of quantification
+    ("0002", "ALT", 4): dict(ABLFL="Y", AVISIT="BASELINE", AVISITN=0.0, ADY=1, BASE=35.0, ANL01FL="Y", CHG=None),
+    ("0002", "ALT", 7): dict(AVAL=None, AVALC="<5", ANRIND="LOW", ATOXGR=None, ADY=27, AVISIT="WEEK 4", AWTARGET=29,
+                             ANL01FL=None, CHG=None, BASE=35.0, ONTRTFL="Y"),
+    ("0002", "ALT", 16): dict(AVAL=53.0, ANRIND="HIGH", ATOXGR="1", BNRIND="NORMAL", CHG=18.0, AVISIT="WEEK 24"),
+    # 0003: never dosed, a screening sample only
+    ("0003", "CREAT", 2): dict(AVAL=102.5, AVALC="102.5", AVALU="umol/L", PARAM="Creatinine (umol/L)", PARCAT1="CHEMISTRY",
+                               ADY=None, AVISIT=None, ABLFL=None, ONTRTFL=None, ANL01FL=None, BASE=None, SAFFL="N"),
+    # 0005: week 4 on its target day (29) and an unscheduled sample on day 32: the visit is the analysis record
+    ("0005", "ALT", 7): dict(ADY=29, AVISIT="WEEK 4", AWTARGET=29, ANL01FL="Y", CHG=0.0),
+    ("0005", "ALT", 10): dict(VISIT="UNSCHEDULED 3.1", ADY=32, AVISIT="WEEK 4", ANL01FL=None, CHG=1.0, PCHG=5.0),
+    ("0005", "ALT", 1): dict(AVISIT="SCREENING", AVISITN=-1.0, AWTARGET=None, ABLFL=None, ADY=-17),
+    # 0006: ALT 4 x ULN (180 U/L; 7-45) at week 8
+    ("0006", "ALT", 10): dict(AVAL=180.0, ANRIND="HIGH", ATOXGR="2", BNRIND="NORMAL", BTOXGR="0", BASE=18.0, CHG=162.0,
+                              PCHG=900.0, AVISIT="WEEK 8", ANL01FL="Y"),
+    # 0008 (TRTEDT 2025-02-06): a follow-up sample 35 days after the last dose
+    ("0008", "ALT", 22): dict(ADT=T("2025-03-13"), ONTRTFL=None, ANL01FL=None, AVISIT="WEEK 48", ANRHI=35.0),
+    # 0009: day 1 hemoglobin not done: the screening value is the baseline
+    ("0009", "HGB", 3): dict(ABLFL="Y", AVISIT="BASELINE", AVAL=159.0, ANL01FL="Y"),
+    ("0009", "HGB", 6): dict(LBSTAT="NOT DONE", AVAL=None, ABLFL=None, AVISIT="SCREENING", ANL01FL=None, BASE=159.0),
+    ("0009", "HGB", 9): dict(BASE=159.0, CHG=5.0, AVISIT="WEEK 4", ANL01FL="Y"),
 }
 
 
-@pytest.mark.parametrize("name", list(LAB_MUTATIONS))
-def test_adlb_compare_catches(lab, lab_spec, name):
-    q = qc.qc_adlb(FIXTURES, qc.qc_adsl(FIXTURES))
-    bad = LAB_MUTATIONS[name](lab.copy())
-    r = qc.compare(qc.normalize_prod(bad, lab_spec, key=("USUBJID", "LBSEQ")), q, [v["name"] for v in lab_spec["variables"]])
-    assert r["verdict"] == "FAIL", name
+@pytest.mark.parametrize("key", sorted(ADLB_EXPECTED))
+def test_adlb_golden_record(adlb, key):
+    subj, param, seq = key
+    row = adlb[(adlb["USUBJID"] == U + subj) & (adlb["PARAMCD"] == param) & (adlb["LBSEQ"] == seq)]
+    assert len(row) == 1
+    wrong = {k: (row.iloc[0][k], v) for k, v in ADLB_EXPECTED[key].items() if not same(row.iloc[0][k], v)}
+    assert wrong == {}
 
 
-def test_adlb_on_treatment_window_follows_its_argument(sdtm, adsl):
-    a = graph.run(pipelines.adlb_graph(window=30), dict(sdtm, ADSL=adsl)).result
-    b = graph.run(pipelines.adlb_graph(window=0), dict(sdtm, ADSL=adsl)).result
-    fu = a["VISIT"] == "FOLLOW-UP"  # 28 days after the last dose
-    assert (a.loc[fu & a["AVAL"].notna(), "ONTRTFL"] == "Y").all()
-    assert b.loc[fu, "ONTRTFL"].isna().all()
-    assert (b["ONTRTFL"] == "Y").sum() < (a["ONTRTFL"] == "Y").sum()
+def test_adlb_shape_and_keys(adlb, sdtm):
+    assert len(adlb) == len(sdtm["LB"])
+    assert not adlb.duplicated(["USUBJID", "PARAMCD", "LBSEQ"]).any()
+    bl = adlb[adlb["ABLFL"] == "Y"]
+    assert not bl.duplicated(["USUBJID", "PARAMCD"]).any()
+    # every treated subject has a baseline of every parameter; the never-dosed one has none
+    treated = set(adlb.loc[adlb["TRTSDT"].notna(), "USUBJID"])
+    assert set(zip(bl["USUBJID"], bl["PARAMCD"])) == {(u, p) for u in treated for p in ("ALT", "CREAT", "HGB")}
+    # one analysis record per subject, parameter and post-baseline visit
+    post = adlb[(adlb["ANL01FL"] == "Y") & (adlb["AVISITN"] > 0)]
+    assert not post.duplicated(["USUBJID", "PARAMCD", "AVISITN"]).any()
 
 
-def test_adlb_blocks_say_what_is_wrong(sdtm, adsl):
-    lb = sdtm["LB"].copy()
-    lb.loc[lb.index[:3], "LBSTRESU"] = "mmol/L"  # ALT in two units
-    res = graph.run(pipelines.adlb_graph(), dict(sdtm, LB=lb, ADSL=adsl))
-    st = [s for s in res.status["nodes"].values() if s["state"] == "error"]
-    assert st and "more than one standard unit" in st[0]["error"]
-    res = graph.run(pipelines.adlb_graph(), dict(sdtm, LB=sdtm["LB"].drop(columns=["LBDTC"]), ADSL=adsl))
-    assert any("LBDTC" in (s.get("error") or "") for s in res.status["nodes"].values())
+@pytest.mark.parametrize("targets,day,want", [
+    ({"WEEK 4": 29, "WEEK 8": 57}, 2, "WEEK 4"), ({"WEEK 4": 29, "WEEK 8": 57}, 43, "WEEK 4"),
+    ({"WEEK 4": 29, "WEEK 8": 57}, 44, "WEEK 8"), ({"WEEK 4": 29, "WEEK 8": 57}, 71, "WEEK 8"),
+    ({"WEEK 4": 29, "WEEK 8": 57}, 72, None), ({"W1": 8}, 11, "W1"), ({"W1": 8}, 12, None),
+])
+def test_the_analysis_windows(targets, day, want):
+    df = pd.DataFrame({"ADY": pd.array([day], dtype="Int64"), "ABLFL": [None]})
+    token, _ = adam.collecting()
+    try:
+        out = L.derive_avisit(df, targets=targets)
+    finally:
+        adam.stop_collecting(token)
+    assert same(out["AVISIT"].iloc[0], want)
+    assert qc._visit_of(day, False, tuple(targets.items()))[0] == want  # the QC's own arithmetic agrees
 
 
-def test_the_generated_python_gives_the_same_adlb(sdtm, run_lab, lab):
+@pytest.mark.parametrize("param,aval,lo,hi,grade", [
+    ("ALT", 45, 7, 45, "0"), ("ALT", 46, 7, 45, "1"), ("ALT", 135, 7, 45, "1"), ("ALT", 136, 7, 45, "2"),
+    ("ALT", 226, 7, 45, "3"), ("ALT", 901, 7, 45, "4"), ("CREAT", 100, 62, 115, "0"), ("CREAT", 173, 62, 115, "2"),
+    ("HGB", 120, 120, 155, "0"), ("HGB", 119, 120, 155, "1"), ("HGB", 99, 120, 155, "2"), ("HGB", 79, 120, 155, "3"),
+    ("XYZ", 5, 1, 9, None), ("ALT", None, 7, 45, None),
+])
+def test_toxicity_grades_by_ctcae(param, aval, lo, hi, grade):
+    assert L.toxicity_grade(param, aval, lo, hi) == grade
+    assert qc._ctcae(param, aval, lo, hi) == grade
+
+
+def test_the_baseline_is_the_last_value_on_or_before_the_first_dose():
+    d = pd.DataFrame({"USUBJID": ["S"] * 4, "PARAMCD": ["ALT"] * 4, "AVAL": [10.0, 12.0, None, 15.0],
+                      "ADT": pd.to_datetime(["2024-01-01", "2024-01-05", "2024-01-10", "2024-01-11"]),
+                      "TRTSDT": pd.to_datetime(["2024-01-10"] * 4), "VISITNUM": [1.0, 1.5, 2.0, 3.0],
+                      "LBSEQ": pd.array([1, 2, 3, 4], dtype="Int64")})
+    out = L.derive_ablfl(d)
+    assert out["ABLFL"].tolist() == [None, "Y", None, None]  # day 1's value missing: the one before it
+
+
+def test_the_analysis_record_of_a_visit_is_the_nearest_the_later_on_a_tie():
+    d = pd.DataFrame({"USUBJID": ["S"] * 3, "PARAMCD": ["ALT"] * 3, "AVISIT": ["WEEK 4"] * 3, "AVISITN": [1.0] * 3,
+                      "AWTARGET": pd.array([29] * 3, dtype="Int64"), "ADY": pd.array([27, 31, 35], dtype="Int64"),
+                      "AVAL": [1.0, 2.0, 3.0], "ABLFL": [None] * 3, "ONTRTFL": ["Y"] * 3,
+                      "LBSEQ": pd.array([1, 2, 3], dtype="Int64")})
+    assert L.derive_bds_anl01fl(d)["ANL01FL"].tolist() == [None, "Y", None]
+    d.loc[1, "ONTRTFL"] = None  # not on treatment: not analysed
+    assert L.derive_bds_anl01fl(d)["ANL01FL"].tolist() == ["Y", None, None]
+
+
+def test_the_blocks_arguments(sdtm, adsl):
+    base = graph.run(pipelines.adlb_graph(), dict(sdtm, ADSL=adsl)).result
+    strict = graph.run(pipelines.adlb_graph(window=0), dict(sdtm, ADSL=adsl)).result
+    wide = graph.run(pipelines.adlb_graph(window=40), dict(sdtm, ADSL=adsl)).result
+    # window 0: nothing after the last dose is on treatment; 40 days: the follow-up samples (35 days after) are
+    assert strict.loc[strict["ADT"] > strict["TRTEDT"], "ONTRTFL"].isna().all()
+    fu = wide["VISIT"] == "FOLLOW-UP"
+    assert (wide.loc[fu, "ONTRTFL"] == "Y").all() and base.loc[fu, "ONTRTFL"].isna().all()
+    g = pipelines.adlb_graph()
+    for n in g["nodes"]:
+        if n.get("fn") == "adam.derive_avisit":
+            n["args"] = [{"name": "targets", "value": 'c("MONTH 1" = 31, "MONTH 3" = 91)'}]
+    custom = graph.run(g, dict(sdtm, ADSL=adsl)).result
+    assert set(custom["AVISIT"].dropna()) == {"SCREENING", "BASELINE", "MONTH 1", "MONTH 3"}
+
+
+def test_adlb_alone_equals_adlb_in_the_lab_study(sdtm, adsl, adlb):
+    res = graph.run(pipelines.adlb_graph(), dict(sdtm, ADSL=adsl))
+    pd.testing.assert_frame_equal(res.result, adlb)
+
+
+# ======================================================================================================
+# 3. Contract
+# ======================================================================================================
+
+GRAPHS = {"ADSL": pipelines.adsl_graph, "ADAE": pipelines.adae_graph, "ADLB": pipelines.adlb_graph}
+
+
+@pytest.mark.parametrize("ds", ["ADSL", "ADAE", "ADLB"])
+def test_every_variable_of_the_spec_is_derived_by_exactly_the_block_it_names(ds):
+    blocks = zeal_blocks()
+    who = {}
+    for n in GRAPHS[ds]()["nodes"]:
+        if n.get("type") == "call":
+            for v in graph._derives(blocks[n["fn"]].spec, {a["name"]: _arg(a) for a in n["args"]}):
+                who.setdefault(v, []).append(n["fn"])
+    spec = adam.spec_of(ds)
+    for v in spec["variables"]:
+        assert who.get(v["name"]) == [v["derived_by"]], v["name"]
+    assert set(who) <= set(names(spec))
+
+
+def _arg(a):
+    from zeal import rlit
+    return rlit.to_python(rlit.read(a["value"])) if "value" in a else None
+
+
+@pytest.mark.parametrize("ds,fixture", [("ADSL", "adsl"), ("ADAE", "adae"), ("ADLB", "adlb")])
+def test_each_dataset_is_its_spec(request, ds, fixture):
+    df, spec = request.getfixturevalue(fixture), adam.spec_of(ds)
+    assert list(df.columns) == names(spec)
+    assert df.attrs["labels"] == {v["name"]: v["label"] for v in spec["variables"]}
+    kinds = {"text": "object", "integer": "Int64", "float": "float64", "date": "datetime64[ns]", "datetime": "datetime64[ns]"}
+    for v in spec["variables"]:
+        assert str(df[v["name"]].dtype) == kinds[v["type"]], v["name"]
+        if v.get("codelist"):
+            assert set(df[v["name"]].dropna()) <= set(v["codelist"]), v["name"]
+        if v["core"] == "Req":
+            assert df[v["name"]].notna().all(), v["name"]
+    assert not df.duplicated(spec["keys"]).any()
+
+
+def test_the_finish_block_refuses_what_is_not_the_spec(adlb):
+    bad = adlb.copy()
+    bad.loc[0, "ANRIND"] = "ABNORMAL"
+    with pytest.raises(adam.BlockError, match="ANRIND has values outside its codelist"):
+        adam.finalize(bad, "ADLB")
+    with pytest.raises(adam.BlockError, match="not derived yet: ATOXGR"):
+        adam.finalize(adlb.drop(columns=["ATOXGR"]), "ADLB")
+    with pytest.raises(adam.BlockError, match="more than one record"):
+        adam.finalize(pd.concat([adlb.head(2), adlb.head(1)]), "ADLB")
+
+
+def test_the_python_the_canvas_shows_gives_the_same_adlb(sdtm, run_lab, adlb):
     code = run_lab.status["code_python"]
+    assert "adam.derive_avisit(" in code and "needs R" not in code
     env = dict(sdtm)
-    exec(compile(code, "<zeal>", "exec"), env)
-    pd.testing.assert_frame_equal(env["adlb"], lab)
+    exec(compile(code, "<zeal>", "exec"), env)  # noqa: S102 - Zeal's own generated code
+    pd.testing.assert_frame_equal(env["adlb"], adlb)
 
 
-# ---- QC on SDTM as it is sometimes delivered: padded, lower case -------------------------------------------
+def test_the_r_and_sas_of_the_lab_pipeline():
+    g = pipelines.lab_study_graph()
+    r = adam_code.r_code(g)
+    parse(r)
+    assert 'LB <- zeal_tidy(LB, c("LBTESTCD", "LBCAT", "LBNRIND", "LBSTAT", "LBBLFL"))' in r
+    assert 'ADY >= 44 & ADY <= 71 ~ "WEEK 8"' in r  # the windows, written out
+    s = adam_code.sas_code(g)
+    assert len(re.findall(r"\bdata [\w.]+(\(|;)", s)) == s.count("\nrun;") + s.count(" run;") - s.count("proc sort") - s.count("proc transpose")
+    assert 'LBTESTCD = upcase(LBTESTCD);' in s and 'else if 44 <= ADY <= 71 then do; AVISIT = "WEEK 8"' in s
+
+
+# ======================================================================================================
+# 4. QC diff
+# ======================================================================================================
+
+def _compare(ds, prod_df, qc_rows, spec=None):
+    spec = spec or adam.spec_of(ds)
+    return qc.compare(qc.normalize_prod(prod_df, spec, key=KEYS[ds]), qc_rows, names(spec))
+
+
+def test_qc_adsl_equals_production(adsl, qc_adsl_rows):
+    r = _compare("ADSL", adsl, qc_adsl_rows)
+    assert r["verdict"] == "PASS", qc.compare_report(r)
+    assert r["values_compared"] == 400 * 54
+
+
+def test_qc_adae_equals_production(adae, qc_adsl_rows):
+    r = _compare("ADAE", adae, qc.qc_adae(FIXTURES, qc_adsl_rows))
+    assert r["verdict"] == "PASS", qc.compare_report(r)
+    assert r["values_compared"] == len(adae) * 68
+
+
+def test_qc_adlb_equals_production(adlb, qc_adsl_rows):
+    r = _compare("ADLB", adlb, qc.qc_adlb(FIXTURES, qc_adsl_rows))
+    assert r["verdict"] == "PASS", qc.compare_report(r)
+    assert r["values_compared"] == len(adlb) * 61
+
+
+def test_the_qc_program_shares_no_code_with_production():
+    import ast
+    import inspect
+    tree = ast.parse(inspect.getsource(qc))
+    imported = {a.name.split(".")[0] for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names}
+    imported |= {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module}
+    assert not imported & {"zeal", "adam", "adae", "adlb", "graph", "numpy"}, imported
+    for f in (qc.qc_adsl, qc.qc_adae, qc.qc_adlb, qc._read, qc._visit_of, qc._ctcae):
+        src = inspect.getsource(f)
+        assert "pandas" not in src and "pd." not in src and "adam." not in src
+
+
+ADLB_MUTATIONS = {
+    "the baseline one day later": (lambda d: d.assign(ABLFL=d.groupby(["USUBJID", "PARAMCD"])["ABLFL"].shift(1)), "ABLFL"),
+    "HIGH from the upper limit inclusive": (lambda d: d.assign(ANRIND=d["ANRIND"].where(d["AVAL"] != d["ANRHI"], "HIGH")), "ANRIND"),
+    "change at baseline 0 instead of missing": (lambda d: d.assign(CHG=d["CHG"].where(d["ABLFL"] != "Y", 0.0)), "CHG"),
+    "the unscheduled sample analysed instead of the visit": (lambda d: d.assign(ANL01FL=d["ANL01FL"].where(
+        ~((d["USUBJID"] == U + "0005") & (d["PARAMCD"] == "ALT") & d["LBSEQ"].isin([7, 10])),
+        d["LBSEQ"].map({7: None, 10: "Y"}))), "ANL01FL"),
+    "visits by the collected visit, not the window": (lambda d: d.assign(AVISIT=d["AVISIT"].where(
+        ~d["VISIT"].str.startswith("UNSCHEDULED"), None)), "AVISIT"),
+    "on treatment only after the day of the first dose": (lambda d: d.assign(ONTRTFL=d["ONTRTFL"].where(
+        d["ADT"] != d["TRTSDT"], None)), "ONTRTFL"),
+    "SI units lost for creatinine": (lambda d: d.assign(AVAL=d["AVAL"].where(d["PARAMCD"] != "CREAT", d["AVAL"] / 88.4)), "AVAL"),
+}
+
+
+@pytest.mark.parametrize("name", list(ADLB_MUTATIONS))
+def test_the_compare_catches_an_adlb_mistake(adlb, qc_adsl_rows, name):
+    mutate, var = ADLB_MUTATIONS[name]
+    bad = mutate(adlb.copy())
+    if bad.equals(adlb):
+        pytest.skip("the fixtures have no record this mistake would change")
+    r = _compare("ADLB", bad, qc.qc_adlb(FIXTURES, qc_adsl_rows))
+    assert r["verdict"] == "FAIL"
+    if var:
+        assert r["by_variable"][var]["status"] == "different"
+
+
+def _pad_copy(src, dst, seed=7):
+    """The fixtures as a careless delivery: coded values in lower case, values padded with blanks."""
+    rng = random.Random(seed)
+    dst.mkdir(parents=True, exist_ok=True)
+    for dom, m in SDTM_SPEC.items():
+        f = dom.lower() + ".csv"
+        with open(src / f, newline="", encoding="utf-8") as fh:
+            rows = list(csv.DictReader(fh))
+        coded = set(m.get("coded", []))
+        for r in rows:
+            for k, v in r.items():
+                if v and k in coded and rng.random() < 0.5:
+                    v = v.lower()
+                if v and rng.random() < 0.3 and not k.endswith("SEQ"):
+                    v = " " * rng.randint(1, 2) + v + " " * rng.randint(0, 2)
+                r[k] = v
+        with open(dst / f, "w", newline="", encoding="utf-8") as fh:
+            w = csv.DictWriter(fh, fieldnames=list(rows[0]))
+            w.writeheader()
+            w.writerows(rows)
+    (dst / "manifest.json").write_text((src / "manifest.json").read_text())
+    return dst
+
 
 @pytest.fixture(scope="module")
-def messy_sdtm(tmp_path_factory):
-    """The fixtures, DM's codes padded and in lower case ('  arm a ', 'f', 'ARM B\\t', a non-breaking space)."""
-    d = tmp_path_factory.mktemp("messy") / "sdtm"
-    shutil.copytree(FIXTURES, d)
-    with open(d / "dm.csv", newline="", encoding="utf-8") as f:
-        rows = list(csv.DictReader(f))
-    fields = list(rows[0])
-    for i, r in enumerate(rows):
-        if i % 3 == 0:
-            r["ARMCD"] = "  " + r["ARMCD"].lower() + " "
-            r["SEX"] = r["SEX"].lower()
-        if i % 4 == 1:
-            r["ACTARMCD"] = r["ACTARMCD"] + "\t"
-            r["SEX"] = "\u00a0" + r["SEX"] + " "
-        if i % 5 == 2:
-            r["COUNTRY"] = " " + r["COUNTRY"]
-    with open(d / "dm.csv", "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=fields, lineterminator="\n")
-        w.writeheader()
-        w.writerows(rows)
+def padded(tmp_path_factory):
+    return _pad_copy(FIXTURES, tmp_path_factory.mktemp("padded"))
+
+
+def test_padded_lower_case_sdtm_gives_the_pipeline_the_same_datasets(padded, adae, adlb):
+    dirty = fixtures.read_sdtm(padded)
+    assert (dirty["DM"]["SEX"].str.strip() != dirty["DM"]["SEX"]).any() and dirty["DM"]["ARMCD"].str.islower().any()
+    study = graph.run(pipelines.study_graph(), dirty)
+    lab = graph.run(pipelines.lab_study_graph(), dirty)
+    pd.testing.assert_frame_equal(study.result, adae)
+    pd.testing.assert_frame_equal(lab.result, adlb)
+    # ... and says so on the blocks that read the padded domains
+    warned = [w for s in study.status["nodes"].values() for w in s.get("warnings", [])]
+    assert any(w.startswith("DM: ") and "trimmed or put in upper case" in w for w in warned)
+
+
+def test_padded_lower_case_sdtm_gives_the_qc_program_the_same_datasets(padded, adsl, adae, adlb):
+    """The QC program used to read ARMCD and SEX exactly as written: on padded or lower-case SDTM it kept the
+    screen failures ('scrnfail ') and disagreed with the pipeline. Its pattern now tidies them."""
+    q = qc.qc_adsl(padded)
+    assert len(q) == 400
+    for ds, prod, rows in (("ADSL", adsl, q), ("ADAE", adae, qc.qc_adae(padded, q)), ("ADLB", adlb, qc.qc_adlb(padded, q))):
+        r = _compare(ds, prod, rows)
+        assert r["verdict"] == "PASS", (ds, qc.compare_report(r))
+
+
+@pytest.fixture(scope="module")
+def another_study(tmp_path_factory):
+    """Another seed and size: 90 subjects drawn with seed 11 (the golden ones included)."""
+    d = tmp_path_factory.mktemp("seed11")
+    data = fixtures.make_sdtm(11, n=90)
+    for name, df in data.items():
+        (d / f"{name.lower()}.csv").write_bytes(fixtures.to_csv_bytes(df))
+    (d / "manifest.json").write_text(json.dumps({"files": {k: {"file": f"{k.lower()}.csv"} for k in data}}))
     return d
 
 
-def test_padded_or_lower_case_sdtm_gives_the_same_adam_on_both_sides(messy_sdtm, adsl, spec, adae, adae_spec, lab, lab_spec):
-    sd = fixtures.read_sdtm(messy_sdtm)
-    assert (sd["DM"]["ARMCD"].str.strip() != sd["DM"]["ARMCD"]).sum() > 100  # the mess is there
-    res = graph.run(pipelines.lab_study_graph(), sd)
-    names = {n["name"]: n["id"] for n in pipelines.lab_study_graph()["nodes"] if n.get("name")}
-    p_adsl, p_adae, p_adlb = (res.values[names[k]] for k in ("adsl", "adae", "adlb"))
-    # production: the same datasets as from the clean SDTM
-    pd.testing.assert_frame_equal(p_adsl, adsl)
-    pd.testing.assert_frame_equal(p_adae, adae)
-    pd.testing.assert_frame_equal(p_adlb, lab)
-    # QC, reading the messy files with its regular expression: PASS on all three
-    q = qc.qc_adsl(messy_sdtm)
-    for prod, sp, key, qrows in ((p_adsl, spec, ("USUBJID",), q), (p_adae, adae_spec, ("USUBJID", "AESEQ"), qc.qc_adae(messy_sdtm, q)),
-                                 (p_adlb, lab_spec, ("USUBJID", "LBSEQ"), qc.qc_adlb(messy_sdtm, q))):
-        r = qc.compare(qc.normalize_prod(prod, sp, key=key), qrows, [v["name"] for v in sp["variables"]])
-        assert r["verdict"] == "PASS", qc.compare_report(r)
+def test_qc_agrees_on_another_seed(another_study):
+    sd = fixtures.read_sdtm(another_study)
+    study = graph.run(pipelines.study_graph(), sd)
+    lab = graph.run(pipelines.lab_study_graph(), sd)
+    assert study.result is not None and lab.result is not None
+    ids = {n["name"]: n["id"] for n in pipelines.study_graph()["nodes"] if n.get("name")}
+    q = qc.qc_adsl(another_study)
+    for ds, prod, rows in (("ADSL", study.values[ids["adsl"]], q), ("ADAE", study.result, qc.qc_adae(another_study, q)),
+                           ("ADLB", lab.result, qc.qc_adlb(another_study, q))):
+        r = _compare(ds, prod, rows)
+        assert r["verdict"] == "PASS", (ds, qc.compare_report(r))
+        assert r["subjects"]["both"] > 0
 
 
-def test_qc_reads_codes_with_a_regular_expression():
-    assert qc._EDGE.pattern.startswith("^[") and qc._code("  arm a\t") == "ARM A" and qc._code("\u00a0f ") == "F"
-    assert qc._clean("   ") is None and qc._clean(" A: Drug X ") == "A: Drug X" and qc._code(None) is None
+# ======================================================================================================
+# 5. Sensible data
+# ======================================================================================================
+
+def test_adsl_makes_sense(adsl):
+    assert adsl["AGE"].between(18, 90).all()
+    n = adsl["ARM"].value_counts()
+    assert n.max() - n.min() <= 2  # randomised in blocks of three
+    assert (adsl["SAFFL"] == "Y").equals(adsl["TRTSDT"].notna())
+    assert adsl["BMIBL"].dropna().between(14, 50).all()
+    assert ((adsl["DTHFL"] == "Y") == adsl["DTHDT"].notna()).all()
+    assert (adsl["TRTEDT"].dropna() >= adsl.loc[adsl["TRTEDT"].notna(), "TRTSDT"]).all()
+    assert (adsl["SEX"].value_counts(normalize=True) > 0.35).all()
 
 
-# ---- the study's drawn ADLB (the TLG Catalog's): sensible too ----------------------------------------------
+def test_adae_makes_sense(adae, adsl):
+    te = adae[adae["TRTEMFL"] == "Y"]
+    assert (te["ASTDT"] >= te["TRTSDT"]).all()
+    assert (te["ASTDT"] <= te["TRTEDT"] + pd.Timedelta(days=30)).all()
+    assert (adae["AENDT"].dropna() >= adae.loc[adae["AENDT"].notna(), "ASTDT"]).all()
+    rate = te.groupby("ARM")["USUBJID"].nunique() / adsl[adsl["SAFFL"] == "Y"].groupby("ARM")["USUBJID"].nunique()
+    assert rate.between(0.3, 0.95).all(), rate
+    # a preferred term sits in one body system
+    assert (adae.groupby("AEDECOD")["AEBODSYS"].nunique() == 1).all()
+    assert set(adae.loc[adae["AESDTH"] == "Y", "USUBJID"]) <= set(adsl.loc[adsl["DTHFL"] == "Y", "USUBJID"])
 
-def test_the_studys_adlb_is_sensible():
+
+RANGES = {"ALT": (1, 1000), "CREAT": (20, 600), "HGB": (50, 220)}
+
+
+def _lab_sense(lb, params):
+    for p in params:
+        x = lb[lb["PARAMCD"] == p]
+        v = x["AVAL"].dropna()
+        lo, hi = RANGES.get(p, (-math.inf, math.inf))
+        assert v.between(lo, hi).all(), (p, v.min(), v.max())
+        assert x["AVALU"].nunique() <= 1 if "AVALU" in x else True
+        assert (x["ANRLO"] < x["ANRHI"]).all(), p
+    num = lb[lb["AVAL"].notna()]
+    ind = np.select([num["AVAL"] < num["ANRLO"], num["AVAL"] > num["ANRHI"]], ["LOW", "HIGH"], "NORMAL")
+    assert (num["ANRIND"].astype(str) == ind).all()
+    post = lb[(lb["AVISITN"] > 0) & lb["AVAL"].notna() & lb["BASE"].notna()]
+    assert np.allclose(post["CHG"], post["AVAL"] - post["BASE"])
+    bl = lb[lb["ABLFL"] == "Y"]
+    assert not bl.duplicated(["USUBJID", "PARAMCD"]).any()
+    assert (bl["ADY"] <= 1).all()  # a baseline is never after the first dose
+    assert np.allclose(bl["BASE"], bl["AVAL"])
+
+
+def test_adlb_makes_sense(adlb, adsl):
+    _lab_sense(adlb, ["ALT", "CREAT", "HGB"])
+    assert set(adlb["USUBJID"]) <= set(adsl["USUBJID"])
+    # hemoglobin: men higher than women at baseline; ALT rises on Drug X and on the combination, not on placebo
+    bl = adlb[adlb["ABLFL"] == "Y"]
+    hgb = bl[bl["PARAMCD"] == "HGB"].groupby("SEX")["AVAL"].mean()
+    assert hgb["M"] - hgb["F"] > 10
+    w12 = adlb[(adlb["PARAMCD"] == "ALT") & (adlb["AVISIT"] == "WEEK 12") & (adlb["ANL01FL"] == "Y")]
+    chg = w12.groupby("ARMCD")["CHG"].mean()
+    assert chg["ARM C"] > chg["ARM A"] > chg["ARM B"] and abs(chg["ARM B"]) < 2
+    # the share of abnormal values stays clinical: a few percent low or high, not a third
+    share = adlb.groupby("PARAMCD")["ANRIND"].value_counts(normalize=True).unstack().fillna(0)
+    assert (share["NORMAL"] > 0.8).all(), share
+    # study days follow the dates; visits follow the days
+    d = adlb.dropna(subset=["ADT", "TRTSDT"])
+    delta = (d["ADT"] - d["TRTSDT"]).dt.days
+    assert ((delta >= 0) & (d["ADY"] == delta + 1) | (delta < 0) & (d["ADY"] == delta)).all()
+    vis = adlb[adlb["AVISITN"] > 0].groupby("AVISITN")["ADY"].agg(["min", "max"])
+    assert (vis["min"].shift(-1).dropna() > vis["max"].iloc[:-1].values).all()
+
+
+@pytest.fixture(scope="module")
+def tlg_study():
     from zeal.tlg import data
-    lb = data.study()["ADLB"]
-    assert ((lb["CHG"] - (lb["AVAL"] - lb["BASE"])).abs().fillna(0) < 1e-9).all()
-    assert lb.groupby(["USUBJID", "PARAMCD"])["ABLFL"].apply(lambda x: (x == "Y").sum()).eq(1).all()
-    b = lb[lb["ABLFL"] == "Y"].set_index(["USUBJID", "PARAMCD"])
-    m = lb.join(b[["AVAL", "ANRIND"]].rename(columns={"AVAL": "_b", "ANRIND": "_bnr"}), on=["USUBJID", "PARAMCD"])
-    assert (m["BASE"] == m["_b"]).all() and (m["BNRIND"].astype(str) == m["_bnr"].astype(str)).all()
-    hi, lo = lb["AVAL"] > lb["ANRHI"], lb["AVAL"] < lb["ANRLO"]
-    assert (lb.loc[hi, "ANRIND"] == "HIGH").all() and (lb.loc[lo, "ANRIND"] == "LOW").all()
-    assert (lb["AVAL"] > 0).all() and set(lb["USUBJID"]) <= set(data.study()["ADSL"]["USUBJID"])
+    return data.study()
+
+
+def test_the_tlg_studys_adam_makes_sense(tlg_study):
+    """The analysis study the TLG Catalog runs on (zeal.tlg.data: ADSL and ADAE from the pipelines, the other
+    datasets drawn for the same subjects, shaped as Gen 4's)."""
+    adsl, adae, lb = tlg_study["ADSL"], tlg_study["ADAE"], tlg_study["ADLB"]
+    assert set(adae["USUBJID"]) <= set(adsl["USUBJID"]) and set(lb["USUBJID"]) <= set(adsl["USUBJID"])
+    ranges = {"ALT": (1, 1000), "CRP": (0.05, 300), "IGA": (0.01, 20)}
+    for p, (lo, hi) in ranges.items():
+        assert lb.loc[lb["PARAMCD"] == p, "AVAL"].between(lo, hi).all(), p
+    _lab_sense(lb.assign(ANRIND=lb["ANRIND"].astype(object)), [])
+
+
+def test_a_changed_rule_is_changed_data(monkeypatch):
+    """The cache of built data (zeal/pipeline.py) is keyed by the code that makes the data: the derivations too.
+    It left them out: a changed rule could serve yesterday's cached ADaM."""
+    import inspect
+    from zeal import adae as zadae, adlb as zadlb, pipeline
+    base = pipeline.code_fingerprint()
+    real = inspect.getsource
+    for mod in (adam, zadae, zadlb):
+        monkeypatch.setattr(inspect, "getsource", lambda m, _mod=mod: real(m) + ("\n# a rule changed" if m is _mod else ""))
+        assert pipeline.code_fingerprint() != base, mod.__name__
+        monkeypatch.setattr(inspect, "getsource", real)

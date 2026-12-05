@@ -1,12 +1,11 @@
 # SPDX-License-Identifier: MIT
 """The runtime: runs graphs as run() does, enforces each block's
 contract, and writes Python code that gives the same values."""
-import copy
 
 import pandas as pd
 import pytest
 
-from zeal import adam, graph, pipelines, registry, rlit, r_build
+from zeal import adam, graph, pipelines, registry, r_build
 
 
 def node(g, fn):

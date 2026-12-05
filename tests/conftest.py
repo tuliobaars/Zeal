@@ -58,13 +58,17 @@ def adae_spec():
     return adam.spec_of("ADAE")
 
 
-def pytest_collection_modifyitems(config, items):
-    """tests/test_adam.py gathers the ADaM tests of other files (one command for the ADaM layer); when their own
-    file is collected too (a whole run), the gathered copies go: each test runs once."""
-    files = {it.path.name for it in items}
-    drop = [it for it in items if it.path.name == "test_adam.py" and getattr(getattr(it, "function", None), "__module__", "test_adam")
-            not in ("test_adam",) and f"{it.function.__module__}.py" in files]
-    if drop:
-        ids = {id(x) for x in drop}
-        config.hook.pytest_deselected(items=drop)
-        items[:] = [it for it in items if id(it) not in ids]
+@pytest.fixture(scope="session")
+def run_lab(sdtm):
+    return graph.run(pipelines.lab_study_graph(), sdtm)
+
+
+@pytest.fixture(scope="session")
+def adlb(run_lab):
+    assert run_lab.result is not None, json.dumps(run_lab.status["nodes"], indent=1, default=str)
+    return run_lab.result
+
+
+@pytest.fixture(scope="session")
+def adlb_spec():
+    return adam.spec_of("ADLB")

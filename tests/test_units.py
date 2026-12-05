@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: MIT
 """The small rules every derivation leans on."""
 import datetime as dt
-import math
 
 import pandas as pd
 import pytest

@@ -24,10 +24,12 @@
     "ZEAL-001-101-0009": "the same preferred term twice and a second term of the same SOC: occurrence flags only on the first"
   },
   "golden_lb": {
-    "ZEAL-001-101-0001": "ALT not done at DAY 1: the baseline is the screening value; ALT exactly at the upper limit at WEEK 4 (NORMAL); 3.2 times the upper limit at WEEK 8 (HIGH, grade 2)",
-    "ZEAL-001-101-0002": "WEEK 4 done on day 33 and an unscheduled visit on day 28 (nearer the target day 29): ANL01FL on the unscheduled one",
-    "ZEAL-001-101-0005": "DAY 1 labs with a time (08:00, before the first dose at 09:30): the baseline (dates compared as dates)",
-    "ZEAL-001-101-0009": "HGB normal at baseline, 95 g/L at WEEK 4: ANRIND LOW, grade -2, SHIFT1 'NORMAL to LOW'"
+    "ZEAL-001-101-0002": "ALT at week 4 below the limit of quantification: LBORRES and LBSTRESC '<5', LBSTRESN missing (AVAL missing, AVALC '<5', ANRIND from the lab's LBNRIND: LOW)",
+    "ZEAL-001-101-0003": "randomised, never dosed: a screening sample only (no baseline: TRTSDT missing)",
+    "ZEAL-001-101-0005": "an unscheduled ALT on study day 32, in the window of week 4 with the week 4 visit (day 29): the visit is the analysis record (nearer the target day)",
+    "ZEAL-001-101-0006": "ALT 4 x ULN at week 8: ANRIND HIGH, ATOXGR 2; shift NORMAL to HIGH",
+    "ZEAL-001-101-0009": "the day-1 hemoglobin was not done (LBSTAT NOT DONE): the screening value is the baseline",
+    "ZEAL-001-101-0008": "a follow-up sample 35 days after the last dose: not on treatment (ONTRTFL missing), not analysed"
   },
   "files": {
     "DM": {
@@ -68,9 +70,9 @@
     },
     "LB": {
       "file": "lb.csv",
-      "rows": 14099,
+      "rows": 7375,
       "cols": 23,
-      "sha256": "eeab177fce5c900f181a4d664e226c94eb6d07a4e8847a512b8fafde6f5e18df"
+      "sha256": "1cc0520760db585e37633df86bb9dba4aa0ce68004aad818135fa79a84b2d8fd"
     }
   }
 }

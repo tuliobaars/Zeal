@@ -1,0 +1,22 @@
+{
+ "taken": "2026-12-04T17:16:07.943Z",
+ "shots": [
+  "canvas-flow",
+  "canvas-adlb",
+  "canvas-code",
+  "gallery",
+  "catalog",
+  "learn-ard",
+  "board",
+  "login",
+  "tracker-presence",
+  "tracker-import",
+  "dashboard",
+  "admin",
+  "sync-cards",
+  "appearance",
+  "dark",
+  "offline-tracker",
+  "offline-canvas"
+ ]
+}

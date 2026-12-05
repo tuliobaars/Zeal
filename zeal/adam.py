@@ -128,6 +128,47 @@ def _blank_to_none(s: pd.Series) -> pd.Series:
     return s.where(~(s.isna() | (s.astype(str).str.strip() == "")), None).astype(object)
 
 
+_EDGES = re.compile(r"^\s+|\s+$")  # leading and trailing blanks (spaces, tabs, non-breaking spaces)
+_SDTM_CODED: dict[str, list] = {}
+
+
+def sdtm_coded(domain: str) -> list[str]:
+    """The variables of an SDTM domain that hold controlled terms (zeal/specs/sdtm.json, "coded")."""
+    if not _SDTM_CODED:
+        spec = json.loads((SPECS / "sdtm.json").read_text())["domains"]
+        _SDTM_CODED.update({k: list(v.get("coded", [])) for k, v in spec.items()})
+    return _SDTM_CODED.get(str(domain).upper(), [])
+
+
+def tidy_sdtm(df: pd.DataFrame, domain: str) -> pd.DataFrame:
+    """SDTM as delivered is sometimes padded (' M', 'ARM A ') or in lower case ('scrnfail'): every text value
+    trimmed, and the controlled terms (sdtm_coded()) in upper case, before a block compares them. What it changed
+    is said on the block (a warning), never silently: the data are not what the spec says they should be."""
+    if df is None or not isinstance(df, pd.DataFrame):
+        return df
+    coded = set(sdtm_coded(domain))
+    out, changed = None, {}
+    for c in df.columns:
+        s = df[c]
+        if s.dtype != object:
+            continue
+        is_text = s.map(lambda v: isinstance(v, str))
+        if not is_text.any():
+            continue
+        txt = s[is_text].str.replace(_EDGES, "", regex=True)
+        if c in coded:
+            txt = txt.str.upper()
+        diff = txt != s[is_text]
+        if diff.any():
+            if out is None:
+                out = df.copy()
+            out.loc[txt.index[diff], c] = txt[diff]
+            changed[c] = int(diff.sum())
+    if changed:
+        warn(f"{domain}: {sum(changed.values())} values trimmed or put in upper case ({', '.join(sorted(changed))})")
+    return df if out is None else out
+
+
 def _merge(data: pd.DataFrame, right: pd.DataFrame, cols: list[str]) -> pd.DataFrame:
     """Left join per subject: `right` has USUBJID and `cols`, one row per subject.
     Replaces the columns if the input already has them (a block run twice)."""
@@ -140,14 +181,6 @@ def adsl_spec() -> dict:
     return json.loads((SPECS / "adsl.json").read_text())
 
 
-_EDGE = re.compile(r"^[\s\u00a0]+|[\s\u00a0]+$")  # what surrounds a value: spaces, tabs, non-breaking spaces
-CODED_DM = ("ARMCD", "ACTARMCD", "SEX")  # compared as codes: upper case
-
-
-def _trim(s: pd.Series) -> pd.Series:
-    return s.map(lambda v: _EDGE.sub("", v) if isinstance(v, str) else v)
-
-
 DM_KEEP = ["STUDYID", "USUBJID", "SUBJID", "SITEID", "INVID", "AGE", "AGEU", "SEX", "RACE", "ETHNIC", "COUNTRY",
            "ARM", "ARMCD", "ACTARM", "ACTARMCD", "RFSTDTC", "RFENDTC", "RFICDTC", "DTHDTC", "DTHFL"]
 
@@ -157,8 +190,7 @@ DM_KEEP = ["STUDYID", "USUBJID", "SUBJID", "SITEID", "INVID", "AGE", "AGEU", "SE
 @block(
     "adam.adsl_from_dm", "ADSL from DM", "adam",
     "Starts ADSL from the demographics (DM): one row per subject, with its identifiers, age, sex, race, country and arms. "
-    "Values are trimmed (ARMCD, ACTARMCD and SEX also upper-cased: ' arm a' is 'ARM A'). Screen failures are left out "
-    "unless you keep them.",
+    "Screen failures are left out unless you keep them.",
     summary="Subjects of DM{screen_failures?, with screen failures}",
     args=[arg("screen_failures", "Keep screen failures", "bool", main=True)],
     insert=insert(screen_failures=False),
@@ -167,17 +199,15 @@ DM_KEEP = ["STUDYID", "USUBJID", "SUBJID", "SITEID", "INVID", "AGE", "AGEU", "SE
 )
 def adsl_from_dm(data, screen_failures=False):
     _need(data, DM_KEEP, "DM")
-    out = data[DM_KEEP].copy()
-    # values as delivered may be padded or in lower case: trimmed, and the coded ones upper-cased
-    for c in DM_KEEP:
-        if c != "AGE":
-            out[c] = _blank_to_none(_trim(out[c]))
-    for c in CODED_DM:
-        out[c] = out[c].map(lambda v: v.upper() if isinstance(v, str) else v)
-    _one_per_subject(out, "DM")
+    data = tidy_sdtm(data, "DM")
+    _one_per_subject(data, "DM")
+    out = data.copy()
     if not screen_failures:
         out = out[out["ARMCD"] != "SCRNFAIL"]
-    out = out.reset_index(drop=True)
+    out = out[DM_KEEP].reset_index(drop=True)
+    for c in DM_KEEP:
+        if c != "AGE":
+            out[c] = _blank_to_none(out[c])
     out["AGE"] = pd.to_numeric(out["AGE"]).astype("Int64")
     return out
 
@@ -197,6 +227,7 @@ def merge_supp(data, supp, qnams=("STRATA1", "STRATA2", "BMRKR1", "BMRKR2"), num
     qnams = [qnams] if isinstance(qnams, str) else list(qnams)
     numeric = [numeric] if isinstance(numeric, str) else list(numeric or [])
     _need(supp, ["USUBJID", "QNAM", "QVAL"], "The SUPP-- dataset")
+    supp = tidy_sdtm(supp, "SUPPDM")
     s = supp[supp["QNAM"].isin(qnams)]
     if "RDOMAIN" in s.columns and len(s):
         doms = set(s["RDOMAIN"])
@@ -253,6 +284,7 @@ EX_VARS = ["USUBJID", "EXTRT", "EXDOSE", "EXSTDTC", "EXENDTC"]
 )
 def derive_trt_dates(data, ex):
     _need(ex, EX_VARS, "EX")
+    ex = tidy_sdtm(ex, "EX")
     dose = pd.to_numeric(ex["EXDOSE"], errors="coerce")
     valid = (dose > 0) | ((dose == 0) & ex["EXTRT"].astype(str).str.upper().str.contains("PLACEBO"))
     e = ex[valid]
@@ -311,6 +343,7 @@ def _date_first(x):
 )
 def derive_pop_flags(data, ds):
     _need(ds, ["USUBJID", "DSDECOD", "DSCAT", "DSSTDTC", "DSSEQ"], "DS")
+    ds = tidy_sdtm(ds, "DS")
     r = _ds_last(ds, (ds["DSDECOD"] == "RANDOMIZED") & (ds["DSCAT"] == "PROTOCOL MILESTONE"), "RANDOMIZED")
     r = r.assign(RANDDT=pd.to_datetime([_date_first(x) for x in r["DSSTDTC"]]))
     out = _merge(data, r, ["RANDDT"])
@@ -333,6 +366,7 @@ def derive_pop_flags(data, ds):
 )
 def derive_disposition(data, ds):
     _need(ds, DS_VARS, "DS")
+    ds = tidy_sdtm(ds, "DS")
     ev = ds["DSCAT"] == "DISPOSITION EVENT"
     eot = _ds_last(ds, ev & (ds["DSSCAT"] == "STUDY TREATMENT"), "end-of-treatment")
     eos = _ds_last(ds, ev & (ds["DSSCAT"] == "STUDY PARTICIPATION"), "end-of-study")
@@ -371,6 +405,7 @@ def derive_disposition(data, ds):
 def derive_death(data, ae, ds, days=30):
     _need(ae, ["USUBJID", "AEDECOD", "AESDTH", "AESTDTC"], "AE")
     _need(ds, ["USUBJID", "DSDECOD", "DSTERM", "DSSCAT", "DSSEQ"], "DS")
+    ae, ds = tidy_sdtm(ae, "AE"), tidy_sdtm(ds, "DS")
     days = int(days)
     out = data.copy()
     parsed = [parse_dtc(x, date_imputation="first") for x in out["DTHDTC"]]
@@ -416,6 +451,7 @@ def derive_death(data, ae, ds, days=30):
 )
 def derive_baseline_vitals(data, vs):
     _need(vs, ["USUBJID", "VSTESTCD", "VSSTRESN", "VSBLFL"], "VS")
+    vs = tidy_sdtm(vs, "VS")
     b = vs[(vs["VSBLFL"] == "Y") & vs["VSTESTCD"].isin(["HEIGHT", "WEIGHT"])]
     dup = b.duplicated(["USUBJID", "VSTESTCD"])
     if dup.any():
@@ -549,11 +585,13 @@ def spec_of(dataset: str) -> dict:
 
 # Every ADaM block is reachable as adam.<name>, as the canvas names it
 # (fn "adam.merge_adsl"): the generated code only imports this module.
-# The ADAE and ADLB blocks live in zeal/adae.py and zeal/adlb.py (which import this module): looked up lazily.
+# The ADAE blocks live in zeal/adae.py (which imports this module): looked up lazily.
 _ADAE_BLOCKS = {"adae_from_ae", "merge_adsl", "derive_trt_period", "derive_ae_dates", "derive_trtemfl",
                 "derive_anl01fl", "derive_occurrence", "derive_smq", "derive_cq"}
-_ADLB_BLOCKS = {"adlb_from_lb", "derive_param", "derive_lb_dates", "derive_ontrtfl", "derive_lb_anl01fl", "derive_anrind",
-                "derive_lb_toxgr", "derive_lb_baseline", "derive_chg", "derive_shift"}
+
+
+_ADLB_BLOCKS = {"adlb_from_lb", "derive_param", "derive_lb_dates", "derive_avisit", "derive_ablfl", "derive_ontrtfl",
+                "derive_anrind", "derive_atoxgr", "derive_bds_anl01fl", "derive_base"}
 
 
 def __getattr__(name):

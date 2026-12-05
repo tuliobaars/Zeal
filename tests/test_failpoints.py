@@ -232,39 +232,3 @@ def test_the_tracker_after_all_that_is_whole(base):
     assert call(base, "/api/tracker/export?format=csv")[0] == 200
     assert call(base, "/api/tracker/export?format=xlsx")[0] == 200
     T.read_xlsx(call(base, "/api/tracker/export?format=xlsx")[1])  # what it exports, it reads back
-
-
-# ---- round 7: sync, presence, HTTPS ---------------------------------------------------------------------------
-
-def test_sync_of_what_is_not_changes(base):
-    for body, want in (({"payload": "x"}, 400), ({"payload": {"changes": "x"}}, 400), ({"payload": {"changes": [1]}}, 400),
-                       ({"dry": True, "payload": {"changes": [{"id": "c"}] * 20001}}, 400)):
-        assert call(base, "/api/tracker/sync", body)[0] == want, str(body)[:60]
-    plan = json.loads(call(base, "/api/tracker/sync", {"dry": True, "payload": {"changes": [
-        {"id": "a", "kind": "explode"}, {"id": "b", "kind": "cell", "row": "abc", "col": "title", "value": "x"},
-        {"id": "c", "kind": "cell", "row": 10 ** 9, "col": "title", "value": "x"},
-        {"id": "d", "kind": "cell", "row": 1, "col": "no_such_column", "value": "x"},
-        {"id": "e", "kind": "delete", "row": None}, {"id": "f", "kind": "row", "data": "not a dict"}]}})[1])
-    assert [c["status"] for c in plan["cards"]] == ["refused", "gone", "gone", "gone", "gone", "new"]
-    res = json.loads(call(base, "/api/tracker/sync", {"payload": {"changes": [{"id": "f", "kind": "row", "data": "x"}]}, "choices": "junk"})[1])
-    assert res["rows"] == 1  # a row of nothing: added empty, said
-    alive(base)
-
-
-def test_presence_takes_what_it_is_given(base):
-    for body in ({}, {"tab": "x" * 5000, "page": ["no"], "cell": "A1"}, {"tab": 7, "cell": {"row": {"x": 1}, "col": 5}, "editing": "yes"}):
-        st, out = call(base, "/api/presence", body)
-        assert st == 200 and "here" in json.loads(out)
-    assert call(base, "/api/presence")[0] == 200
-    alive(base)
-
-
-def test_https_with_a_certificate_that_is_not_one(tmp_path):
-    import subprocess
-    import sys
-    bad = tmp_path / "cert.pem"
-    bad.write_text("not a certificate")
-    for args, want in ((["--cert", str(bad), "--key", str(bad)], "could not start"), (["--cert", str(tmp_path / "none.pem")], "could not start"),
-                       (["--key", str(bad)], "needs --cert")):
-        r = subprocess.run([sys.executable, "-m", "zeal", "serve", "--port", "0", *args], capture_output=True, text=True, timeout=120)
-        assert r.returncode != 0 and want in (r.stdout + r.stderr), (args, r.stderr[-300:])

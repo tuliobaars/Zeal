@@ -370,47 +370,5 @@ def conditional_impute(f: MMRMFit, meta, beta=None, plan=None):
     return out
 
 
-def _conditional_impute_slow(f: MMRMFit, meta, beta=None):
-    """(reference implementation, kept for the tests)"""
-    beta = f.beta if beta is None else beta
-    d = f.design
-    T = d.n_visits
-    sigma = f.sigma
-    # every subject's full design rows: rebuild from the observed rows (arm and covariates are per subject)
-    rows = {}
-    for i in range(len(d.y)):
-        rows.setdefault(int(d.subj[i]), {})[int(d.visit[i])] = i
-    imputed = {}
-    visits = meta["visits"]
-    names = d.names
-    for s, obs in rows.items():
-        if len(obs) == T:
-            continue
-        any_i = next(iter(obs.values()))
-        base = d.X[any_i].copy()
-        # strip visit and arm:visit columns, rebuild per visit
-        full_X = []
-        for t in range(T):
-            x = base.copy()
-            for k, nm in enumerate(names):
-                if nm.startswith(meta["visit"]) and ":" not in nm:
-                    x[k] = 1.0 if nm == f"{meta['visit']}{visits[t]}" else 0.0
-                if ":" in nm:
-                    arm_part, vis_part = nm.split(":")
-                    armflag = base[names.index(arm_part)] if arm_part in names else 0.0
-                    x[k] = armflag if vis_part == f"{meta['visit']}{visits[t]}" else 0.0
-            full_X.append(x)
-        full_X = np.array(full_X)
-        mu = full_X @ beta
-        o = sorted(obs)
-        m = [t for t in range(T) if t not in obs]
-        yo = np.array([d.y[obs[t]] for t in o])
-        S_oo = sigma[np.ix_(o, o)]
-        S_mo = sigma[np.ix_(m, o)]
-        cond = mu[m] + S_mo @ np.linalg.solve(S_oo, yo - mu[o]) if o else mu[m]
-        for t, val in zip(m, cond):
-            imputed[(s, t)] = float(val)
-    return imputed
-
 
 __all__ = ["Design", "MMRMFit", "fit", "make_design", "lsmeans", "conditional_impute"]

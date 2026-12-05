@@ -2,7 +2,7 @@
 // Zeal's offline page (python -m zeal offline: index.html): one HTML file, no
 // server; the same header and pages as the host's, the canvas answered by its
 // stand-in from what the Python runtime computed when the page was built.
-const { test, expect } = require("@playwright/test");
+const { test, expect } = require("./fixtures");  // Playwright's, with the scripts' coverage when asked
 const { execFileSync } = require("child_process");
 const fs = require("fs");
 const path = require("path");
@@ -10,10 +10,16 @@ const { ZEAL } = require("./harness");
 
 const page_ = path.join(ZEAL, "build", "zeal-offline-test.html");
 
+const STATE = path.join(ZEAL, "build", "offline-test-state");
+
 test.beforeAll(() => {
   fs.mkdirSync(path.dirname(page_), { recursive: true });
-  execFileSync("python3", ["-m", "zeal", "offline", page_, "--templates", "ZEAL_STUDY,AET02,KMG01,AEL01,DMT01_ARD,ZEAL_SDTM_AET02", "--studies", "oncology", "--no-learn"], { cwd: ZEAL, stdio: "ignore" });
-}, 180000);
+  // a team's database to carry: the demo team's tracker (python -m zeal demo)
+  fs.rmSync(STATE, { recursive: true, force: true });
+  execFileSync("python3", ["-m", "zeal", "demo"], { cwd: ZEAL, stdio: "ignore", env: Object.assign({}, process.env, { ZEAL_STATE_DIR: STATE, ZEAL_PBKDF2_ITER: "2000" }) });
+  execFileSync("python3", ["-m", "zeal", "offline", page_, "--templates", "ZEAL_STUDY,AET02,KMG01,AEL01,DMT01_ARD,ZEAL_SDTM_AET02", "--studies", "oncology", "--no-learn",
+    "--tracker", path.join(STATE, "zeal.db")], { cwd: ZEAL, stdio: "ignore" });
+}, 240000);
 
 test("the offline page opens from a file and shows a TLG template's blocks, result and code", async ({ page }) => {
   const errors = [];
@@ -83,14 +89,12 @@ test("the offline page is the app: its header, the Modules menu, Learn ARD, the 
   expect(errors).toEqual([]);
 });
 
-test("offline, the canvas lays blocks out as a flow too; a flow from SDTM to AET02 runs; the Team menu of a copy", async ({ page }) => {
+test("offline, the canvas lays blocks out as a flow too; a flow from SDTM to AET02 runs; no Team menu", async ({ page }) => {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("file://" + page_);
   await page.waitForFunction(() => window.zealCanvas && window.zealCanvas.apps["canvas-main-"], null, { timeout: 30000 });
-  // the team's menu: the offline copy of the tracker (round 7), no accounts: no administration, no login
-  await expect(page.locator('.zl-menu[data-menu="team"][data-offline="1"]')).toHaveCount(1);
-  await expect(page.locator('.zl-menu[data-menu="team"] [data-team="admin"]')).toHaveCount(0);
+  await expect(page.locator('.zl-menu[data-menu="team"]')).toHaveCount(0); // the accounts live on a host (the tracker's copy: its own menu)
   await page.evaluate(() => window.zealCanvas.apps["canvas-main-"].loadTemplate("AET02"));
   await expect(page.locator("#canvas-main-app .bk-lane-col-flow").first()).toBeVisible({ timeout: 30000 });
   const cols = await page.locator("#canvas-main-app .bk-lane-col").evaluateAll((els) => els.map((e) => e.getAttribute("data-stage")));
@@ -105,110 +109,80 @@ test("offline, the canvas lays blocks out as a flow too; a flow from SDTM to AET
   expect(errors).toEqual([]);
 });
 
-// ---- the tracker offline: a copy of the team host's (tests/js/team.spec.js made its team), changes back by a file --
-
-const TEAM = "http://127.0.0.1:8792";
-const tpage = path.join(ZEAL, "build", "zeal-offline-team.html");
-
-async function teamReady(request) {
-  const ses = await (await request.get(TEAM + "/api/session")).json();
-  if (ses.setup) {  // this file alone: make the team team.spec.js would have made
-    await request.post(TEAM + "/api/setup", { headers: { "X-Zeal": "1" }, data: { username: "ada", password: "a long password" } });
-    await request.post(TEAM + "/api/admin/users", { headers: { "X-Zeal": "1" }, data: { username: "lee", role: "lead", password: "a long password" } });
-  }
-  const r = await request.post(TEAM + "/api/login", { headers: { "X-Zeal": "1" }, data: { username: "lee", password: "a long password" } });
-  expect(r.status()).toBe(200);
-  const snap = await (await request.get(TEAM + "/api/tracker")).json();
-  if (snap.rows.length < 3) await request.post(TEAM + "/api/tracker/rows", { headers: { "X-Zeal": "1" }, data: { action: "add", rows: [{ title: "T1" }, { title: "T2" }, { title: "T3" }] } });
-}
-
-test("the tracker in the offline page: the host's copy, edited offline, its changes brought back card by card", async ({ page, browser }) => {
-  test.setTimeout(240000);
+test("offline, the team's tracker: the copy read from its database, edited here, kept, sent out as a file", async ({ page }) => {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  const host = await browser.newContext({ acceptDownloads: true });
-  await teamReady(host.request);
-  // the page carries a copy of the team host's tracker (its database, read by python -m zeal offline --state)
-  execFileSync("python3", ["-m", "zeal", "offline", tpage, "--templates", "AET02", "--studies", "none", "--no-learn", "--state", "build/state-team"], { cwd: ZEAL, stdio: "ignore" });
-  const hostRows = (await (await host.request.get(TEAM + "/api/tracker")).json()).rows;
-  await page.goto("file://" + tpage + "#/tracker");
+  await page.goto("file://" + page_ + "#/tracker");
+  await page.evaluate(() => localStorage.removeItem("zeal:tracker:offline"));
+  await page.reload();
   await expect(page.locator("#zt-tracker .zt-grid")).toBeVisible({ timeout: 30000 });
-  await page.evaluate(() => localStorage.clear());
-  await page.reload();
-  await expect(page.locator("#zt-tracker .zt-offline-bar")).toContainText("A copy of the tracker");
-  expect(await page.evaluate(() => window.zealTracker.state.rows.length)).toBe(hostRows.length);
-  // offline: a title changed, a row added; the dashboard counts them
-  const first = hostRows[0];
+  await expect(page.locator("#zt-tracker .zt-sync")).toHaveText("Offline copy");
+  expect(await page.evaluate(() => window.zealTracker.state.rows.length)).toBe(20);
+  await expect(page.locator('[data-act="import"], [data-act="export"], [data-act="add-col"]')).toHaveCount(0);
+  // a cell edited (at the end of its text), a row added: two changes, counted, kept in this browser
+  const i = await page.evaluate(() => window.zealTracker.state.view.findIndex((r) => r.data.title.startsWith("ADTTE")));
   const j = await page.evaluate(() => window.zealTracker.state.cols.findIndex((c) => c.key === "title"));
-  await page.locator(`#zt-tracker td[data-r="0"][data-c="${j}"]`).click();
-  await page.keyboard.type("Edited offline");
+  await page.locator(`#zt-tracker td[data-r="${i}"][data-c="${j}"]`).click();
   await page.keyboard.press("Enter");
+  await page.keyboard.press("End");
+  await page.keyboard.type(" (SAP v2)");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(`#zt-tracker td[data-r="${i}"][data-c="${j}"]`)).toHaveText("ADTTE: time to event (SAP v2)");
   await page.locator('[data-act="add-row"]').click();
-  await expect(page.locator("#zt-tracker tbody tr[data-id] td.zt-cur")).toHaveCount(1);
-  await page.keyboard.press("ArrowRight");
-  await page.keyboard.type("Added offline");
-  await page.keyboard.press("Enter");
-  await expect(page.locator(".zt-offline-n")).toHaveText("2");
-  // kept in this browser: a reload keeps them
+  await expect(page.locator(".zt-offline-note .zt-offline-n")).toHaveText("2");
   await page.reload();
-  await expect(page.locator(".zt-offline-n")).toHaveText("2", { timeout: 30000 });
-  await page.goto("file://" + tpage + "#/dashboard");
-  await expect(page.locator(".zd-kpi").first().locator("b")).toHaveText(String(hostRows.length + 1), { timeout: 30000 });
-  // the changes leave as a file
-  await page.goto("file://" + tpage + "#/tracker");
-  await expect(page.locator(".zt-offline-n")).toHaveText("2", { timeout: 30000 });
-  const [dl] = await Promise.all([page.waitForEvent("download"), page.locator('[data-off="save"]').click()]);
-  const file = path.join(ZEAL, "build", "zeal-tracker-changes.json");
-  await dl.saveAs(file);
-  const changes = JSON.parse(fs.readFileSync(file, "utf8"));
-  expect(changes.kind).toBe("zeal-tracker-changes");
-  expect(changes.changes.map((c) => c.kind)).toEqual(["cell", "row"]);
-  // meanwhile on the host: the same title changed: a conflict
-  await host.request.post(TEAM + "/api/tracker/cells", { headers: { "X-Zeal": "1" }, data: { cells: [{ row: first.id, col: "title", value: "Edited on the host" }] } });
-  // on the host: Sync > the file; a card per change; the conflict: keep A (the copy's)
-  const hp = await host.newPage();
-  hp.on("pageerror", (e) => errors.push("host: " + e.message));
-  await hp.goto(TEAM + "/tracker");
-  await expect(hp.locator("#zt-tracker .zt-grid")).toBeVisible();
-  await hp.locator('[data-act="sync"]').click();
-  const [fc] = await Promise.all([hp.waitForEvent("filechooser"), hp.locator(".zt-menu button", { hasText: "Bring in" }).click()]);
-  await fc.setFiles(file);
-  const dlg = hp.locator("dialog.zt-sync-dialog[open]");
-  await expect(dlg.locator(".zs-card")).toHaveCount(2);
-  await expect(dlg.locator(".zs-card.zs-conflict")).toContainText("Edited offline");
-  await expect(dlg.locator(".zs-card.zs-conflict")).toContainText("Edited on the host");
-  await expect(dlg.locator(".zs-card.zs-new")).toContainText("Added offline");
-  await dlg.locator("[data-apply]").click();
-  await expect(hp.locator(".za-toast").last()).toContainText("cards to choose");  // the conflict first
-  await dlg.locator(".zs-card.zs-conflict .zs-a").click();
-  await hp.screenshot({ path: path.join(ZEAL, "build", "screens", "sync-cards.png") });
-  await dlg.locator("[data-apply]").click();
-  await expect(hp.locator(".za-toast").last()).toContainText("Synced: 1 cells, 1 new rows");
-  const after = (await (await host.request.get(TEAM + "/api/tracker")).json()).rows;
-  expect(after.find((r) => r.id === first.id).data.title).toBe("Edited offline");
-  expect(after.some((r) => r.data.title === "Added offline")).toBe(true);
-  // both edits are in the row's history (the host's and the copy's)
-  const hist = (await (await host.request.get(TEAM + "/api/tracker/history?row=" + first.id)).json()).history.map((h) => h.new);
-  expect(hist).toContain("Edited on the host");
-  expect(hist).toContain("Edited offline");
-  // the offline page takes the host's newer copy: a change of its own the host changed too is a card (A or B)
-  await page.locator(`#zt-tracker td[data-r="1"][data-c="${j}"]`).click();
-  await page.keyboard.type("Second offline edit");
-  await page.keyboard.press("Enter");
-  const second = (await page.evaluate(() => window.zealTracker.state.view[1].id));
-  await host.request.post(TEAM + "/api/tracker/cells", { headers: { "X-Zeal": "1" }, data: { cells: [{ row: second, col: "title", value: "Second host edit" }] } });
-  const snapFile = path.join(ZEAL, "build", "zeal-tracker-copy.json");
-  fs.writeFileSync(snapFile, await (await host.request.get(TEAM + "/api/tracker/snapshot")).text());
-  const [fc2] = await Promise.all([page.waitForEvent("filechooser"), page.locator('[data-off="load"]').click()]);
-  await fc2.setFiles(snapFile);
-  const rb = page.locator("dialog.zt-sync-dialog[open]");
-  await expect(rb.locator(".zs-card.zs-conflict")).toContainText("Second offline edit");
-  await expect(rb.locator(".zs-card.zs-conflict")).toContainText("Second host edit");
-  await rb.locator(".zs-card.zs-conflict .zs-b").click();  // keep the host's
-  await rb.locator("[data-apply]").click();
-  await expect(page.locator(".za-toast").last()).toContainText("The host's copy");
-  expect(await page.evaluate((id) => window.zealTracker.state.byId[id].data.title, second)).toBe("Second host edit");
-  expect(await page.evaluate(() => window.zealTracker.state.rows.some((r) => r.data.title === "Added offline"))).toBe(true);
-  await host.close();
+  await expect(page.locator("#zt-tracker .zt-grid")).toBeVisible({ timeout: 30000 });
+  expect(await page.evaluate(() => window.ZealLocal.changes().length)).toBe(2);
+  // the dashboard counts them: 21 rows
+  await page.evaluate(() => window.Zeal.go("dashboard"));
+  await expect(page.locator(".zd-kpi").first().locator("b")).toHaveText("21", { timeout: 15000 });
+  // Sync: the changes out, a file for the host
+  await page.evaluate(() => window.Zeal.go("tracker"));
+  await page.locator('[data-act="sync"]').click();
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.locator('.zt-sync-dialog [data-act="out"]').click()]);
+  expect(dl.suggestedFilename()).toMatch(/^zeal-tracker-changes-\d{4}-\d\d-\d\d\.json$/);
+  const cs = JSON.parse(fs.readFileSync(await dl.path(), "utf8"));
+  expect(cs.format).toBe("zeal-tracker-changes/1");
+  expect(cs.changes.map((c) => c.kind)).toEqual(["cell", "row"]);
+  expect(cs.changes[0]).toMatchObject({ col: "title", old: "ADTTE: time to event", value: "ADTTE: time to event (SAP v2)" });
+  await page.keyboard.press("Escape");
   expect(errors).toEqual([]);
+});
+
+test("offline, a newer copy of the host's tracker comes in card by card", async ({ page }) => {
+  await page.goto("file://" + page_ + "#/tracker");
+  await expect(page.locator("#zt-tracker .zt-grid")).toBeVisible({ timeout: 30000 });
+  await page.evaluate(() => window.ZealLocal.reset());
+  await page.reload();
+  await expect(page.locator("#zt-tracker .zt-grid")).toBeVisible({ timeout: 30000 });
+  // two changes here: ADCM's notes and KMG01's due date
+  const edit = async (title, key, text) => {
+    const [i, j] = await page.evaluate(([t, k]) => [window.zealTracker.state.view.findIndex((r) => r.data.title.startsWith(t)), window.zealTracker.state.cols.findIndex((c) => c.key === k)], [title, key]);
+    await page.locator(`#zt-tracker td[data-r="${i}"][data-c="${j}"]`).click();
+    await page.keyboard.type(text);
+    await page.keyboard.press("Enter");
+  };
+  await edit("ADCM", "notes", "mine offline");
+  await edit("Kaplan-Meier", "due", "2031-01-31");
+  expect(await page.evaluate(() => window.ZealLocal.changes().length)).toBe(2);
+  // the host's newer tracker: ADCM's notes changed there too (a conflict); KMG01 untouched there
+  const newer = await page.evaluate(() => {
+    const s = JSON.parse(JSON.stringify(window.ZealLocal.snapshot()));
+    s.rev += 5;
+    s.exported = new Date().toISOString();
+    s.rows.find((r) => r.data.title.startsWith("ADCM")).data.notes = "the host's note";
+    return s;
+  });
+  await page.locator('[data-act="sync"]').click();
+  await page.locator('.zt-sync-dialog input[data-act="in"]').setInputFiles({ name: "zeal-tracker.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(newer)) });
+  const dlg = page.locator(".zt-cards-dialog[open]");
+  await expect(dlg.locator(".zt-card2")).toHaveCount(2);
+  await expect(dlg.locator(".zt-card2.zt-card-conflict")).toHaveCount(1);
+  await dlg.locator('.zt-card2.zt-card-conflict [data-pick="B"]').click();  // the host's note wins
+  await page.locator(".zt-cards-dialog[open] [data-ok]").click();
+  await expect.poll(() => page.evaluate(() => window.ZealLocal.changes().length)).toBe(1);
+  const data = await page.evaluate(() => window.zealTracker.state.rows.map((r) => r.data));
+  expect(data.find((d) => d.title.startsWith("ADCM")).notes).toBe("the host's note");
+  expect(data.find((d) => d.title.startsWith("Kaplan-Meier")).due).toBe("2031-01-31");
+  expect(await page.evaluate(() => window.ZealLocal.snapshot().rev)).toBe(newer.rev);
 });

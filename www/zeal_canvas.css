@@ -172,23 +172,3 @@ html[data-zl-theme="dark"] .bk-pal-sec > .bk-pal-item:nth-child(odd) { backgroun
 .bk-gal-arrow { color: var(--zl-ink-4); }
 .bk-gal-chip-out { color: var(--zl-panel); background: var(--zl-data); }
 html[data-zl-theme="dark"] .bk-gal-chip-out { color: var(--zl-bg); }
-
-/* ---- round 7: buttons coloured by what they do, tables with alternate rows ---------------------------- */
-.bk-app .bk-btn:not(.bk-btn-primary) { background: var(--zl-btn); border-color: var(--zl-btn-line); color: var(--zl-ink-2); }
-.bk-app .bk-btn:not(.bk-btn-primary):hover { background: var(--zl-row-hover); border-color: var(--zl-accent-line); color: var(--zl-ink); }
-/* templates and views (what to open): teal */
-.bk-app .bk-btn.bk-btn-gallery, .bk-app .bk-btn.bk-btn-templates { background: var(--zl-data-soft); border-color: color-mix(in srgb, var(--zl-data) 35%, transparent); color: var(--zl-data-ink); }
-.bk-app .bk-btn.bk-btn-gallery:hover, .bk-app .bk-btn.bk-btn-templates:hover { background: color-mix(in srgb, var(--zl-data) 20%, var(--zl-panel)); color: var(--zl-data-ink); }
-/* exports of a result: violet; the code as a file: teal; "Export all" stays the primary */
-.bk-result-tools .bk-btn[data-export]:not(.bk-btn-primary) { background: var(--zl-derive-soft); border-color: color-mix(in srgb, var(--zl-derive) 30%, transparent); color: var(--zl-derive-ink); }
-.bk-result-tools .bk-btn[data-export="py"]:not(.bk-btn-primary), .bk-result-tools .bk-btn[data-export="R"]:not(.bk-btn-primary),
-.bk-result-tools .bk-btn[data-export="sas"]:not(.bk-btn-primary) {
-  background: var(--zl-data-soft); border-color: color-mix(in srgb, var(--zl-data) 30%, transparent); color: var(--zl-data-ink); }
-.bk-result-tools .bk-btn[data-export]:not(.bk-btn-primary):hover { filter: brightness(.97); }
-/* removing something: crimson */
-.bk-app .bk-btn.bk-danger { background: var(--zl-danger-soft); border-color: color-mix(in srgb, var(--zl-danger) 30%, transparent); color: var(--zl-danger-ink); }
-/* the result's tables: a tinted header, alternate rows */
-.zeal-rtable thead th, .zeal-gt thead th, .zeal-listing thead th, .zeal-df thead th { background: var(--zl-head); color: var(--zl-head-ink); }
-.zeal-rtable tbody tr:nth-child(even) td, .zeal-gt tbody tr:nth-child(even) td, .zeal-listing tbody tr:nth-child(even) td,
-.zeal-df tbody tr:nth-child(even) td { background: var(--zl-zebra); }
-.zeal-rtable tbody tr:hover td, .zeal-gt tbody tr:hover td, .zeal-listing tbody tr:hover td, .zeal-df tbody tr:hover td { background: var(--zl-row-hover); }

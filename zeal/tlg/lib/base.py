@@ -9,9 +9,9 @@ import numpy as np
 from scipy import stats as sps
 
 from .. import vec as rv
-from ..frame import DF, as_df
-from ..interp import Closure, Formula, PyFunction, dollar, lambda_of
-from ..rfun import MISSING_ARG, Named, Q, dots_split, r
+from ..frame import DF
+from ..interp import Closure, Formula, PyFunction, lambda_of
+from ..rfun import MISSING_ARG, Q, dots_split, r
 from ..vec import NULL, RError, RList, V, as_character, as_numeric, as_v, is_null
 
 

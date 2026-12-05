@@ -94,7 +94,7 @@
   function paint(root, d, t) {
     var mine = d.mine || [];
     root.innerHTML = '<div class="zd-head"><h1>Dashboard</h1><span class="zd-muted">From the tracker: ' + d.total + " rows \u00b7 " + esc(new Date().toLocaleTimeString()) +
-      '</span><span class="zt-grow"></span><a class="zl-btn zl-btn-teal" href="' + esc(trackerHref()) + '">Open the tracker</a></div>' +
+      '</span><span class="zt-grow"></span><a class="zl-btn" href="' + esc(trackerHref()) + '">Open the tracker</a></div>' +
       '<div class="zd-top"><div class="zd-ringbox">' + ring(d.percent) + "<span>done</span></div>" +
       '<div class="zd-kpis">' + kpi(d.total, "Rows", "tasks, risks, QC, ...") + kpi(d.done, "Done", d.percent + "%", "zd-good") + kpi(d.open, "Open") +
       kpi(d.late.length, "Late", "past their due date", d.late.length ? "zd-bad" : "") + kpi(d.week.length, "Due in 7 days") + kpi(d.waiting_qc.length, "Waiting for QC", "ready for / in QC", "zd-qc") +
@@ -108,14 +108,32 @@
   function start() {
     var root = doc.getElementById("zt-dashboard");
     if (!root) return;
+    var ping = null;
     var refresh = function () {
-      return Promise.all([Z().get("/api/dashboard"), Z().get("/api/tracker")]).then(function (x) { S.last = x; paint(root, x[0], x[1]); })
+      return Promise.all([Z().get("/api/dashboard"), Z().get("/api/tracker")]).then(function (x) { S.last = x; paint(root, x[0], x[1]); if (ping) ping(); })
         .catch(function (err) { root.innerHTML = '<div class="zt-card"><h1>Dashboard</h1><p class="zt-bad">' + esc(err.message) + "</p></div>"; });
     };
     root.addEventListener("change", function (e) { var k = e.target.getAttribute("data-custom"); if (k) { S[k] = e.target.value || null; paint(root, S.last[0], S.last[1]); } });
     root.addEventListener("click", function (e) { var b = e.target.closest("[data-load]"); if (b) { S.fl = b.getAttribute("data-load"); paint(root, S.last[0], S.last[1]); } });
     refresh();
     setInterval(function () { if (!doc.hidden) refresh(); }, 15000);
+    // who else looks at the dashboard (presence: the host forgets a page 15 s after its last word)
+    var client = (function () { var k = "zeal:client", v = null; try { v = sessionStorage.getItem(k); } catch (e) { v = null; }
+      if (!v) { v = Math.random().toString(36).slice(2, 10); try { sessionStorage.setItem(k, v); } catch (e) { /* ignore */ } } return v; })();
+    ping = function () {
+      if (doc.hidden) return;
+      Z().get("/api/tracker/presence?page=dashboard&client=" + encodeURIComponent(client)).then(function (d) {
+        var head = root.querySelector(".zd-head"), el = root.querySelector(".zd-peers");
+        if (!head) return;
+        if (!el) { el = doc.createElement("span"); el.className = "zd-peers zt-peers"; head.insertBefore(el, head.querySelector(".zt-grow")); }
+        var seen = {}, ppl = (d.presence || []).filter(function (p) { if (seen[p.user]) return false; seen[p.user] = 1; return true; });
+        el.hidden = !ppl.length;
+        el.innerHTML = ppl.map(function (p) { return '<span class="zl-avatar zl-avatar-sm" title="' + esc(p.name) + '">' + esc(p.name.split(/\s+/).map(function (w) { return w.charAt(0); }).join("").slice(0, 2).toUpperCase()) + "</span>"; }).join("") +
+          (ppl.length ? '<span class="zt-peers-n">' + (ppl.length === 1 ? esc(ppl[0].name.split(/\s+/)[0]) + " is looking too" : ppl.length + " others here") + "</span>" : "");
+      }).catch(function () { /* ignore */ });
+    };
+    ping();
+    setInterval(ping, 10000);
   }
   if (window.Zeal && window.Zeal.ready) window.Zeal.ready.then(start); else doc.addEventListener("DOMContentLoaded", start);
 })();

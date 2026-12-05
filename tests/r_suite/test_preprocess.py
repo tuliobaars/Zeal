@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: MIT
 """test-preprocess.R: properties the pre-processing (zeal.preprocess) must
 satisfy for any valid input data, on every data scenario."""
-import re
 import warnings
 
 import pandas as pd

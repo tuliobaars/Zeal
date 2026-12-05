@@ -17,22 +17,14 @@
  *   views     search, "mine", filters by value, sorting; CSV / Excel out,
  *             a CSV or Excel file in
  *   together  the page asks the host for the changes every few seconds;
- *             who else has the tracker open is shown (their initials on top,
- *             an outline in their colour on the cell they are on, a pencil
- *             when they are editing it); a cell someone changed since you
- *             read it is not overwritten: a card shows yours (A) and theirs
- *             (B), keep either (both are in the row's history)
- *   offline   the offline page (index.html) carries a copy of the tracker
- *             (python -m zeal offline reads the host's database): edit it
- *             there, save your changes as a file, bring them in on the host
- *             (Sync): a card per change, A (the copy's) or B (the host's);
- *             a newer copy of the host's loaded into the offline page asks
- *             the same of your changes
+ *             a cell someone changed since you read it is not overwritten:
+ *             you see theirs
  */
 (function () {
   "use strict";
   var doc = document;
   var Z = function () { return window.Zeal; };
+  var OFFLINE = function () { return !!(Z() && Z().mode === "offline"); };
   function $(s, c) { return (c || doc).querySelector(s); }
   function $$(s, c) { return Array.prototype.slice.call((c || doc).querySelectorAll(s)); }
   function esc(s) { return String(s === null || s === undefined ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -54,11 +46,7 @@
   var COLORS = ["teal", "mint", "violet", "crimson", "grey"];
 
   var S = { cols: [], rows: [], byId: {}, users: [], me: null, can: {}, rev: 0, problems: {}, view: [], sort: null, q: "", mine: false,
-    filters: {}, sel: null, edit: null, undo: [], busy: false, poll: 0, root: null,
-    tab: Math.random().toString(36).slice(2, 10), peers: [], online: [], offline: null };
-  var PEER_COLORS = ["var(--zl-teal-600)", "var(--zl-violet-600)", "var(--zl-crimson-600)", "var(--zl-mint-700)", "var(--zl-teal-800)",
-    "var(--zl-violet-800)", "var(--zl-crimson-800)", "var(--zl-mint-900)"];
-  function peerColor(name) { var hsh = 0; for (var i = 0; i < name.length; i++) hsh = (hsh * 31 + name.charCodeAt(i)) >>> 0; return PEER_COLORS[hsh % PEER_COLORS.length]; }
+    filters: {}, sel: null, edit: null, undo: [], busy: false, poll: 0, root: null, peers: [], client: "" };
 
   /* ---- data ---------------------------------------------------------------------------------- */
   function load() {
@@ -80,9 +68,67 @@
     S.rows.sort(function (a, b) { return a.position - b.position || a.id - b.id; });
     index();
   }
+  /* ---- who else is here: presence (the host keeps it for 15 s after a page's last word) ------------- */
+  function clientId() {
+    var k = "zeal:client", v = null;
+    try { v = sessionStorage.getItem(k); } catch (e) { v = null; }
+    if (!v) { v = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); try { sessionStorage.setItem(k, v); } catch (e) { /* ignore */ } }
+    return v;
+  }
+  function myCell() {
+    if (!S.sel) return "";
+    var r = S.view[S.sel.r2], c = S.cols[S.sel.c2];
+    return r && c ? r.id + ":" + c.key : "";
+  }
+  function presenceQuery() {
+    return "client=" + encodeURIComponent(S.client) + "&page=tracker&cell=" + encodeURIComponent(myCell()) + (S.edit ? "&editing=1" : "");
+  }
+  var pingTimer = 0;
+  function ping() {
+    clearTimeout(pingTimer);
+    pingTimer = setTimeout(function () {
+      Z().get("/api/tracker/presence?" + presenceQuery()).then(function (d) { S.peers = d.presence || []; paintPeers(); }).catch(function () { /* the next sync says it */ });
+    }, 300);
+  }
+  var PEER_COLORS = 6;
+  function peerColor(u) { var h = 0; for (var i = 0; i < u.length; i++) h = (h * 31 + u.charCodeAt(i)) >>> 0; return h % PEER_COLORS; }
+  function peerAt(cell) { var self = S.me && S.me.username; return (S.peers || []).filter(function (p) { return p.cell === cell && (!self || p.user !== self); }); }
+  function paintPeers() {
+    var box = $(".zt-peers", S.root);
+    // the others: not yourself in another tab (logged in: by your user name)
+    var self = S.me && S.me.username;
+    var peers = (S.peers || []).filter(function (p) { return !self || p.user !== self; });
+    var seen = {};
+    var people = peers.filter(function (p) { if (seen[p.user]) return false; seen[p.user] = 1; return true; });
+    if (box) {
+      box.innerHTML = people.length ? people.slice(0, 6).map(function (p) {
+        var where = p.cell ? where_(p.cell) : "";
+        return '<span class="zl-avatar zl-avatar-sm zt-peer-' + peerColor(p.user) + '" title="' + esc(p.name + (where ? " \u00b7 " + (p.editing ? "editing " : "on ") + where : " \u00b7 on the tracker")) + '">' + esc(initials(p.name)) + "</span>";
+      }).join("") + '<span class="zt-peers-n">' + (people.length === 1 ? esc(people[0].name.split(/\s+/)[0]) + " is here too" : people.length + " others here") + "</span>" : "";
+      box.hidden = !people.length;
+    }
+    $$("td.zt-peered", S.grid).forEach(function (td) { td.classList.remove("zt-peered", "zt-peer-editing"); td.removeAttribute("data-peer"); td.className = td.className.replace(/\bzt-peer-\d\b/g, "").trim(); });
+    peers.forEach(function (p) {
+      if (!p.cell) return;
+      var parts = p.cell.split(":"), rid = +parts[0], key = parts.slice(1).join(":");
+      var i = S.view.findIndex(function (r) { return r.id === rid; }), j = S.cols.findIndex(function (c) { return c.key === key; });
+      var td = i >= 0 && j >= 0 ? $('td[data-r="' + i + '"][data-c="' + j + '"]', S.grid) : null;
+      if (!td) return;
+      td.classList.add("zt-peered", "zt-peer-" + peerColor(p.user));
+      if (p.editing) td.classList.add("zt-peer-editing");
+      td.setAttribute("data-peer", p.name.split(/\s+/)[0] + (p.editing ? " \u270e" : ""));
+    });
+  }
+  function where_(cell) {
+    var parts = String(cell).split(":"), c = col(parts.slice(1).join(":"));
+    return "row " + parts[0] + (c ? " \u00b7 " + c.label : "");
+  }
+
   function sync() {
     if (S.busy || doc.hidden) return;
-    Z().get("/api/tracker/changes?since=" + S.rev).then(function (d) {
+    Z().get("/api/tracker/changes?since=" + S.rev + "&" + presenceQuery()).then(function (d) {
+      S.peers = d.presence || [];
+      paintPeers();
       if (d.rev === S.rev) { paintSync(true); return; }
       var editing = S.edit;
       if (d.columns) S.cols = d.columns;
@@ -96,6 +142,7 @@
     var el = $(".zt-sync", S.root);
     if (!el) return;
     el.className = "zt-sync" + (ok ? "" : " zt-sync-off");
+    if (OFFLINE()) { el.className = "zt-sync zt-sync-copy"; el.innerHTML = "<i></i>Offline copy"; return; }
     el.innerHTML = '<i></i>' + (ok ? "Live" + (n ? " \u00b7 " + n + " change" + (n > 1 ? "s" : "") + " from the team" : "") : "Offline: changes wait");
   }
   function post(path, body) {
@@ -139,23 +186,27 @@
     root.innerHTML = "";
     var canCols = S.can.columns, canRows = S.can.rows;
     root.appendChild(h("div", { class: "zt-tbar" }, [
-      h("div", { class: "zt-title" }, [h("h1", { text: "Tracker" }), S.offline ? h("span", { class: "zt-sync zt-sync-off", html: "<i></i>Offline copy" }) : h("span", { class: "zt-sync", html: "<i></i>Live" }),
-        h("span", { class: "zt-here", "aria-live": "polite" })]),
+      h("div", { class: "zt-title" }, [h("h1", { text: "Tracker" }), h("span", { class: OFFLINE() ? "zt-sync zt-sync-copy" : "zt-sync", html: OFFLINE() ? "<i></i>Offline copy" : "<i></i>Live" })]),
+      h("span", { class: "zt-peers", hidden: true, "aria-live": "polite", title: "Who else has the tracker open" }),
       h("input", { type: "search", class: "zl-input zt-search", placeholder: "Search every cell", "aria-label": "Search the tracker", oninput: function (e) { S.q = e.target.value; render(); } }),
       h("label", { class: "zt-mine" }, [h("input", { type: "checkbox", onchange: function (e) { S.mine = e.target.checked; render(); } }), " Mine"]),
       h("span", { class: "zt-filters" }),
       h("span", { class: "zt-grow" }),
       canRows ? h("button", { type: "button", class: "zl-btn zl-btn-primary", "data-act": "add-row", html: icon("plus") + "<span>Row</span>", title: "Add a row at the end (or Insert below, on a row's menu)" }) : null,
-      canCols ? h("button", { type: "button", class: "zl-btn zl-btn-teal", "data-act": "add-col", html: icon("plus") + "<span>Column</span>", title: "Add a column: any name, any type" }) : null,
-      canRows && !S.offline ? h("button", { type: "button", class: "zl-btn zl-btn-teal", "data-act": "deliverables", html: icon("template") + "<span>Deliverables</span>", title: "Add the study's usual deliverables (ADSL, ADAE and the analyses of the Modules menu) the tracker does not have yet" }) : null,
-      S.can.cells && !S.offline ? h("button", { type: "button", class: "zl-btn zl-btn-teal", "data-act": "import", html: icon("download") + "<span>Import</span>", title: "Paste a spreadsheet's cells, or open a CSV or Excel file" }) : null,
-      !S.offline ? h("div", { class: "zl-menu zt-export" }, [
-        h("button", { type: "button", class: "zl-btn zl-btn-violet", "data-act": "export", html: icon("file") + "<span>Export</span>", title: "Export: CSV, or Excel with the history" })
-      ]) : null,
-      !S.offline ? h("button", { type: "button", class: "zl-btn zl-btn-teal", "data-act": "sync", html: icon("redo") + "<span>Sync</span>", title: "A copy for the offline page; bring an offline copy's changes in, change by change" }) : null,
-      h("a", { class: "zl-btn zl-btn-violet", href: Z().href ? Z().href("dashboard") : "/dashboard", html: icon("dashboard") + "<span>Dashboard</span>", title: "The dashboard: the tracker in charts" })
+      canCols ? h("button", { type: "button", class: "zl-btn", "data-act": "add-col", html: icon("plus") + "<span>Column</span>", title: "Add a column: any name, any type" }) : null,
+      canRows && !OFFLINE() ? h("button", { type: "button", class: "zl-btn", "data-act": "deliverables", html: icon("template") + "<span>Deliverables</span>", title: "Add the study's usual deliverables (ADSL, ADAE and the analyses of the Modules menu) the tracker does not have yet" }) : null,
+      S.can.cells && !OFFLINE() ? h("button", { type: "button", class: "zl-btn", "data-act": "import", html: icon("download") + "<span>Import</span>", title: "Paste a spreadsheet's cells, or open a CSV or Excel file" }) : null,
+      S.can.cells || OFFLINE() ? h("button", { type: "button", class: "zl-btn zt-sync-btn", "data-act": "sync", html: icon("redo") + "<span>Sync</span>",
+        title: OFFLINE() ? "Your changes to the host, or the host's newer tracker into this page: card by card" : "The changes made on the offline page: a card each, theirs or the host's" }) : null,
+      OFFLINE() ? null : h("div", { class: "zl-menu zt-export" }, [
+        h("button", { type: "button", class: "zl-btn", "data-act": "export", html: icon("file") + "<span>Export</span>" })
+      ]),
+      h("a", { class: "zl-btn", href: Z().href ? Z().href("dashboard") : "/dashboard", html: icon("dashboard") + "<span>Dashboard</span>" })
     ]));
-    if (S.offline) root.appendChild(offlineBar());
+    if (OFFLINE() && S.offline) {
+      root.appendChild(h("p", { class: "zt-offline-note", html: icon("info") + "<span>An offline copy of the host's tracker (" + esc(String(S.offline.exported || "").slice(0, 16).replace("T", " ")) +
+        " UTC). Your changes stay in this browser: <b class=\"zt-offline-n\">" + S.offline.changes + "</b> so far. <b>Sync</b> sends them to the host, or takes in its newer tracker.</span>" }));
+    }
     var wrap = h("div", { class: "zt-grid-wrap", tabindex: "0", role: "grid", "aria-label": "The tracker: arrows to move, Enter to edit, Ctrl+V to paste from a spreadsheet" });
     root.appendChild(wrap);
     root.appendChild(h("div", { class: "zt-foot" }, [h("span", { class: "zt-count" }), h("span", { class: "zt-grow" }),
@@ -201,8 +252,7 @@
         (S.can.columns ? '<span class="zt-resize" data-resize="' + j + '"></span>' : "") + "</th>";
     }).join("") + "</tr></thead>";
     var body = "<tbody>" + rows.map(function (r, i) {
-      return '<tr data-r="' + i + '" data-id="' + r.id + '"' + (isDone(r) ? ' class="zt-done"' : "") + '><th class="zt-rn' + (r.offline ? " zt-rn-offline" : "") + '" scope="row" data-rowmenu="' + i + '"' +
-        (r.offline ? ' title="Changed in this offline copy"' : "") + ">" + (r.id < 0 ? "new" : r.id) + "</th>" + cols.map(function (c, j) {
+      return '<tr data-r="' + i + '" data-id="' + r.id + '"' + (isDone(r) ? ' class="zt-done"' : "") + '><th class="zt-rn" scope="row" data-rowmenu="' + i + '">' + r.id + "</th>" + cols.map(function (c, j) {
         var prob = S.problems[r.id] && S.problems[r.id][c.key];
         return '<td data-r="' + i + '" data-c="' + j + '" class="zt-t-' + c.type + (prob ? " zt-problem" : "") + '"' + (prob ? ' title="' + esc(prob) + '"' : "") + ">" + cellHtml(c, r) + "</td>";
       }).join("") + "</tr>";
@@ -215,10 +265,8 @@
     if (cnt) cnt.textContent = rows.length + (rows.length !== S.rows.length ? " of " + S.rows.length : "") + " rows \u00b7 " + S.cols.length + " columns \u00b7 revision " + S.rev;
     paintFilters();
     paintPeers();
-    if (S.offline) Z().get("/api/offline/changes").then(function (j) {
-      var n = j.changes.length, el = $(".zt-offline-n", S.root);
-      if (el) { el.textContent = n; el.nextSibling.textContent = " change" + (n === 1 ? "" : "s") + " of yours, kept in this browser"; }
-    });
+    var nb = $(".zt-offline-n", S.root);
+    if (nb && window.ZealLocal) nb.textContent = String(window.ZealLocal.changes().length);
   }
   function paintFilters() {
     var box = $(".zt-filters", S.root);
@@ -244,7 +292,7 @@
     r = Math.max(0, Math.min(nr - 1, r)); c = Math.max(0, Math.min(nc - 1, c));
     if (extend && S.sel) { S.sel.r2 = r; S.sel.c2 = c; } else S.sel = { r: r, c: c, r2: r, c2: c };
     paintSel();
-    beatSoon();
+    ping();
     var td = $('td[data-r="' + S.sel.r2 + '"][data-c="' + S.sel.c2 + '"]', S.grid);
     if (td && td.scrollIntoView) td.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
@@ -271,12 +319,11 @@
     var r = S.view[S.sel.r2], c = S.cols[S.sel.c2];
     if (!r || !c) return;
     if (!canEdit(r, c)) { toast(S.can.cells ? "Not yours to change (rows assigned to you, not the assignments)" : "Read only: your role cannot change the tracker"); return; }
-    var busy = S.peers.filter(function (p) { return p.editing && p.cell && String(p.cell.row) === String(r.id) && p.cell.col === c.key; })[0];
-    if (busy) toast((busy.name || busy.username) + " is editing this cell too: the first to save wins, the other chooses (A or B)");
-    setTimeout(beatSoon, 0);
     if (c.type === "check" && initial === undefined) { change([{ row: r.id, col: c.key, value: r.data[c.key] === true ? false : true, old: r.data[c.key] }]); return; }
     var td = $('td[data-r="' + S.sel.r2 + '"][data-c="' + S.sel.c2 + '"]', S.grid);
     if (!td) return;
+    var busy = peerAt(r.id + ":" + c.key).filter(function (p) { return p.editing; });
+    if (busy.length) toast(busy[0].name + " is editing this cell too: the first to save wins, the other sees it");
     var v = r.data[c.key];
     var ed;
     if (c.type === "select" || c.type === "user") {
@@ -294,6 +341,7 @@
     ed.style.height = box.height + "px";
     S.grid.appendChild(ed);
     S.edit = { el: ed, row: r.id, col: c.key, old: v };
+    ping();
     ed.focus();
     if (ed.tagName === "INPUT" && initial === undefined && ed.select) ed.select();
     else if (ed.tagName === "INPUT" && ed.setSelectionRange) ed.setSelectionRange(ed.value.length, ed.value.length); // the key typed, then the next ones
@@ -328,10 +376,7 @@
         var done = cells.filter(function (c) { return !(res.conflicts || []).some(function (x) { return x.row === c.row && x.col === c.col; }) && !(res.refused || []).some(function (x) { return x.row === c.row && x.col === c.col; }); });
         if (done.length) S.undo.push(done.map(function (c) { var r = S.byId[c.row]; return { row: c.row, col: c.col, value: c.old === undefined ? null : c.old, old: r ? r.data[c.col] : undefined }; }));
       }
-      if (res.conflicts && res.conflicts.length) {
-        toast(res.conflicts.length + " cell" + (res.conflicts.length > 1 ? "s" : "") + " changed by " + (res.conflicts[0].by || "someone") + " meanwhile: theirs is kept, shown now");
-        conflictCards(res.conflicts);
-      }
+      if (res.conflicts && res.conflicts.length) toast(res.conflicts.length + " cell" + (res.conflicts.length > 1 ? "s" : "") + " changed by " + (res.conflicts[0].by || "someone") + " meanwhile: theirs is kept, shown now");
       if (res.refused && res.refused.length) toast(res.refused.length + " cell" + (res.refused.length > 1 ? "s" : "") + " not changed: " + res.refused[0].why);
       if (res.problems && res.problems.length) toast(res.problems[0].problem + (res.problems.length > 1 ? " (and " + (res.problems.length - 1) + " more)" : "") + ": kept, marked");
       if (res.conflicts && res.conflicts.length) return sync();
@@ -664,178 +709,98 @@
     });
   }
 
-  /* ---- together: who else is here, two edits of one cell ---------------------------------------- */
-  var beatTimer = 0;
-  function beatSoon() { clearTimeout(beatTimer); beatTimer = setTimeout(beat, 300); }
-  function beat() {
-    if (doc.hidden) return;
-    var cell = null;
-    if (S.sel && S.view[S.sel.r2] && S.cols[S.sel.c2]) cell = { row: S.view[S.sel.r2].id, col: S.cols[S.sel.c2].key };
-    Z().post("/api/presence", { tab: S.tab, page: "tracker", cell: cell, editing: !!S.edit }).then(function (j) {
-      // the others (another tab of yours is not another person; guests, with no account, are each someone)
-      var mine = function (p) { return S.me && p.username === S.me.username && p.username !== "guest"; };
-      S.peers = (j.here || []).filter(function (p) { return !mine(p); });
-      S.online = (j.online || []).filter(function (p) { return !mine(p); });
-      paintPeers();
-    }).catch(function () { /* the next beat */ });
+  /* ---- sync with the offline page: a card per change, A (the offline value) or B (the host's) ---------- */
+  function fmtVal(v) {
+    if (v === null || v === undefined || v === "") return '<i class="zt-muted">(empty)</i>';
+    if (typeof v === "object") return esc(Object.keys(v).map(function (k) { var c = col(k); return (c ? c.label : k) + ": " + text(v[k]); }).join(" \u00b7 "));
+    return esc(text(v));
   }
-  function paintPeers() {
-    var box = S.root && $(".zt-here", S.root);
-    if (box) {
-      var seen = {};
-      var people = S.peers.filter(function (p) { var k = p.username + (p.username === "guest" ? p.tab : ""); if (seen[k]) return false; seen[k] = 1; return true; });
-      box.innerHTML = people.length ? '<span class="zt-here-label">Here now</span>' + people.slice(0, 6).map(function (p) {
-        var nm = p.name || p.username;
-        return '<span class="zl-avatar zl-avatar-sm zt-peer-av" style="--peer:' + peerColor(nm) + '" title="' + esc(nm + (p.cell ? (p.editing ? " \u00b7 editing a cell" : " \u00b7 on a cell") : "")) + '">' + esc(initials(nm)) + "</span>";
-      }).join("") + (people.length > 6 ? '<span class="zt-muted">+' + (people.length - 6) + "</span>" : "") : "";
-    }
-    if (!S.grid) return;
-    $$(".zt-peer", S.grid).forEach(function (td) { td.classList.remove("zt-peer", "zt-peer-edit"); td.removeAttribute("data-peer"); td.style.removeProperty("--peer"); });
-    S.peers.forEach(function (p) {
-      if (!p.cell) return;
-      var i = S.view.findIndex(function (r) { return String(r.id) === String(p.cell.row); });
-      var j = S.cols.findIndex(function (c) { return c.key === p.cell.col; });
-      if (i < 0 || j < 0) return;
-      var td = $('td[data-r="' + i + '"][data-c="' + j + '"]', S.grid);
-      if (!td) return;
-      var nm = p.name || p.username;
-      td.classList.add("zt-peer");
-      if (p.editing) td.classList.add("zt-peer-edit");
-      td.setAttribute("data-peer", (p.editing ? "\u270e " : "") + nm.split(/\s+/)[0]);
-      td.style.setProperty("--peer", peerColor(nm));
-    });
+  function fmtWho(x) {
+    if (!x || (!x.by && !x.at)) return "";
+    var when = x.at && !isNaN(new Date(x.at)) ? new Date(x.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "";
+    return '<small class="zt-card-who">' + esc([x.by, when].filter(Boolean).join(" \u00b7 ")) + "</small>";
   }
-  // a change refused because someone changed the cell first: A yours, B theirs, keep either
-  function conflictCards(conflicts) {
-    if (!window.zealCards) return;
-    var old = $(".zt-conflicts");
-    if (old) old.remove();
-    var panel = h("aside", { class: "zt-conflicts", role: "dialog", "aria-label": "Two edits of one cell" });
-    panel.innerHTML = '<header><b>Two edits of one cell</b><span>Someone changed ' + (conflicts.length > 1 ? "these cells" : "this cell") + ' while you edited it. Both edits are in the row\'s history; keep one.</span><button type="button" class="zl-iconbtn" data-x aria-label="Close">\u00d7</button></header><div class="zt-cards-box"></div>' +
-      '<footer><button type="button" class="zl-btn zl-btn-sm" data-all="B">Keep all of theirs (B)</button><button type="button" class="zl-btn zl-btn-sm zl-btn-primary" data-apply>Done</button></footer>';
-    doc.body.appendChild(panel);
-    var cards = conflicts.map(function (c, k) {
-      var r = S.byId[c.row], cl = col(c.col);
-      return { id: "k" + k, kind: "cell", row: c.row, col: c.col, title: r ? (r.data.title || "Row " + r.id) : "Row " + c.row, column: cl ? cl.label : c.col,
-        status: "conflict", a: c.mine, b: c.value, b_by: c.by, b_at: c.at };
-    });
-    var ctl = window.zealCards.render($(".zt-cards-box", panel), cards, { aLabel: "A \u00b7 yours", bLabel: "B \u00b7 theirs", defaultConflict: "B" });
-    var close = function () { panel.remove(); };
-    panel.addEventListener("click", function (e) {
-      if (e.target.closest("[data-x]")) { close(); return; }
-      var all = e.target.closest("[data-all]");
-      if (all) { ctl.setAll(all.getAttribute("data-all")); return; }
-      if (e.target.closest("[data-apply]")) {
-        var ch = ctl.choices();
-        var mine = cards.filter(function (c) { return ch[c.id] === "A"; }).map(function (c) { return { row: c.row, col: c.col, value: c.a, old: c.b }; });
-        close();
-        if (mine.length) change(mine).then(function () { toast("Kept yours (A) in " + mine.length + " cell" + (mine.length > 1 ? "s" : "")); });
-      }
-    });
-  }
-  // the host: an offline copy's changes (the file the offline page saves), a card per change
-  function syncDialog(payload) {
-    if (!payload) {
-      var fi = h("input", { type: "file", accept: ".json,application/json" });
-      fi.addEventListener("change", function () {
-        var f = fi.files && fi.files[0];
-        if (!f) return;
-        var rd = new FileReader();
-        rd.onload = function () { var j; try { j = JSON.parse(String(rd.result)); } catch (e) { toast("Not a file of changes (JSON)"); return; } syncDialog(j); };
-        rd.readAsText(f);
-      });
-      fi.click();
-      return;
-    }
-    post("/api/tracker/sync", { dry: true, payload: payload }).then(function (plan) {
-      var dlg = h("dialog", { class: "zl-dialog zt-dialog zt-sync-dialog" });
-      var c = plan.count;
-      dlg.innerHTML = '<div class="zl-dialog-head"><b>Bring in an offline copy\'s changes</b><span>' + esc((plan.by && (plan.by.name || plan.by.username)) || "") + " \u00b7 made from revision " + esc(plan.base_rev) + ", the tracker is at " + esc(plan.rev) + '</span><button type="button" class="zl-iconbtn" data-x aria-label="Close">\u00d7</button></div>' +
-        '<div class="zt-dialog-body">' + (plan.same_tracker ? "" : '<p class="zt-warn">This copy was made from another tracker (another host or database): check each card.</p>') +
-        '<p class="zt-sync-sum">' + [["conflict", "both changed: choose"], ["clean", "only the copy changed"], ["new", "new row", "new rows"], ["same", "already the same"], ["gone", "of a row gone", "of rows gone"], ["refused", "not yours"]]
-          .filter(function (x) { return c[x[0]]; }).map(function (x) { return '<span class="zs-chip zs-chip-' + x[0] + '">' + c[x[0]] + " " + (c[x[0]] > 1 && x[2] ? x[2] : x[1]) + "</span>"; }).join(" ") + "</p>" +
-        '<div class="zt-cards-box"></div></div><div class="zt-dialog-foot"><button type="button" class="zl-btn" data-all="A">All A (the copy)</button><button type="button" class="zl-btn" data-all="B">All B (the tracker)</button>' +
-        '<span class="zt-grow"></span><span class="zt-muted zt-sync-left"></span><button type="button" class="zl-btn zl-btn-primary" data-apply>Apply</button><button type="button" class="zl-btn" data-x>Cancel</button></div>';
-      doc.body.appendChild(dlg);
-      var left = $(".zt-sync-left", dlg);
-      var ctl = window.zealCards.render($(".zt-cards-box", dlg), plan.cards, { aLabel: "A \u00b7 the copy", bLabel: "B \u00b7 the tracker",
-        onChange: function (k) { var n = k.open(); left.textContent = n ? n + " to choose" : ""; } });
+  function syncCards(cards, opts) {
+    opts = opts || {};
+    var choice = {};
+    cards.forEach(function (c) { choice[c.id] = c.choice; });
+    return new Promise(function (resolve) {
+      var dlg = h("dialog", { class: "zl-dialog zt-dialog zt-cards-dialog" });
+      var paint = function () {
+        var open = cards.filter(function (c) { return c.conflict && !choice[c.id] && c.may !== false; }).length;
+        var pa = cards.filter(function (c) { return choice[c.id] === "A" && !c.same && c.may !== false; }).length;
+        var nConf = cards.filter(function (c) { return c.conflict; }).length;
+        dlg.innerHTML = '<div class="zl-dialog-head"><b>' + esc(opts.title || "Sync") + "</b><span>" + cards.length + " change" + (cards.length === 1 ? "" : "s") + " \u00b7 " +
+          nConf + " conflict" + (nConf === 1 ? "" : "s") + "</span>" + '<button type="button" class="zl-iconbtn" data-x aria-label="Close">\u00d7</button></div>' +
+          '<div class="zt-dialog-body"><p class="zt-muted">A card per change. <b>A</b>: ' + esc(opts.a || "the offline value") + ". <b>B</b>: " + esc(opts.b || "the host's now") +
+          ". A conflict is a cell the host changed since the offline copy: nobody chooses for you.</p>" +
+          '<div class="zt-cards">' + cards.map(function (c) {
+            var cls = "zt-card2" + (c.conflict ? " zt-card-conflict" : "") + (c.same ? " zt-card-same" : "") + (c.may === false ? " zt-card-off" : "");
+            var head = c.kind === "row" ? "New row \u00b7 " + esc(c.title) : "Row " + esc(c.row) + (c.title ? " \u00b7 " + esc(c.title) : "") + " \u00b7 <b>" + esc(c.label) + "</b>";
+            var badge = c.may === false ? '<span class="zt-chip zt-chip-bad">' + esc(c.why || "not yours to change") + "</span>" :
+              c.same ? '<span class="zt-chip">the same on both</span>' : c.conflict ? '<span class="zt-chip zt-chip-bad">conflict: changed on the host meanwhile</span>' :
+              '<span class="zt-chip zt-chip-ok">' + (c.kind === "row" ? "added offline" : "unchanged on the host") + "</span>";
+            var opt = function (k, x, lab) {
+              var on = choice[c.id] === k;
+              return '<button type="button" class="zt-opt2' + (on ? " zt-opt-on" : "") + '" data-card="' + esc(c.id) + '" data-pick="' + k + '" aria-pressed="' + on + '"' +
+                (c.may === false || (k === "B" && !x && c.kind !== "row") ? " disabled" : "") + '><span class="zt-opt-k">' + k + '</span><span class="zt-opt-v"><small>' + esc(lab) + "</small>" +
+                (c.kind === "row" && k === "B" ? '<i class="zt-muted">not added</i>' : fmtVal(x ? x.value : null)) + fmtWho(x) + "</span></button>";
+            };
+            return '<div class="' + cls + '" data-card-id="' + esc(c.id) + '"><div class="zt-card-head">' + head + badge + '</div><div class="zt-card-opts">' +
+              opt("A", c.a, opts.a || "Offline") + opt("B", c.b, opts.b || "Host") + "</div></div>";
+          }).join("") + "</div>" +
+          '<div class="zt-dialog-foot"><span class="zt-grow zt-muted">' + pa + " to write" + (open ? " \u00b7 <b>" + open + " conflict" + (open > 1 ? "s" : "") + " without a choice</b> (they keep B)" : "") + "</span>" +
+          '<button type="button" class="zl-btn" data-all="A">All A</button><button type="button" class="zl-btn" data-all="B">All B</button>' +
+          '<button type="button" class="zl-btn zl-btn-primary" data-ok>' + esc(opts.apply || "Apply") + '</button><button type="button" class="zl-btn" data-x>Cancel</button></div></div>';
+      };
+      paint();
+      var done = false;
       dlg.addEventListener("click", function (e) {
         if (e.target.closest("[data-x]") || e.target === dlg) { dlg.close(); return; }
+        var p = e.target.closest("[data-pick]");
+        if (p && !p.disabled) { choice[p.getAttribute("data-card")] = p.getAttribute("data-pick"); paint(); return; }
         var all = e.target.closest("[data-all]");
-        if (all) { ctl.setAll(all.getAttribute("data-all")); return; }
-        if (e.target.closest("[data-apply]")) {
-          if (ctl.open()) { toast(ctl.open() + " cards to choose (A or B) first"); return; }
-          post("/api/tracker/sync", { payload: payload, choices: ctl.choices() }).then(function (res) {
-            dlg.close();
-            merge(res.changed);
-            render();
-            toast("Synced: " + res.cells + " cells, " + res.rows + " new rows, " + res.deleted + " deleted; " + res.kept_theirs + " kept as the tracker had them");
-          });
-        }
+        if (all) { cards.forEach(function (c) { if (c.may !== false) choice[c.id] = all.getAttribute("data-all"); }); paint(); return; }
+        if (e.target.closest("[data-ok]")) { done = true; dlg.close(); resolve(choice); }
       });
-      dlg.addEventListener("close", function () { dlg.remove(); });
+      dlg.addEventListener("close", function () { dlg.remove(); if (!done) resolve(null); });
+      doc.body.appendChild(dlg);
       dlg.showModal();
     });
   }
-  // the offline page: who you are, your changes saved as a file, the host's newer copy brought in
-  function offlineBar() {
-    var o = S.offline;
-    var bar = h("div", { class: "zt-offline-bar" });
-    var users = S.users.filter(function (u) { return u.active !== false; });
-    bar.innerHTML = '<span class="zt-offline-what">' + icon("info") + " A copy of the tracker" + (o.instance ? " <code>" + esc(o.instance) + "</code>" : "") + ", revision " + esc(o.base_rev) +
-      (o.exported ? ", " + esc(window.zealCards ? window.zealCards.when(o.exported) : o.exported) : "") + ' \u00b7 <b class="zt-offline-n">' + o.changes + "</b> change" + (o.changes === 1 ? "" : "s") + " of yours, kept in this browser</span>" +
-      '<label class="zt-offline-me">You are <select class="zl-select">' + '<option value="">(choose)</option>' + users.map(function (u) { return '<option value="' + esc(u.username) + '"' + (o.me === u.username ? " selected" : "") + ">" + esc(u.name || u.username) + "</option>"; }).join("") + "</select></label>" +
-      '<button type="button" class="zl-btn zl-btn-sm zl-btn-primary" data-off="save">Save my changes (file)</button>' +
-      '<button type="button" class="zl-btn zl-btn-sm zl-btn-teal" data-off="load">Load the host\'s copy\u2026</button>' +
-      '<button type="button" class="zl-btn zl-btn-sm zl-btn-crimson" data-off="discard">Discard my changes</button>';
-    bar.addEventListener("change", function (e) { if (e.target.tagName === "SELECT") Z().post("/api/offline/me", { username: e.target.value }).then(function () { return load(); }).then(function () { build(); render(); }); });
-    bar.addEventListener("click", function (e) {
-      var b = e.target.closest("[data-off]");
-      if (!b) return;
-      var a = b.getAttribute("data-off");
-      if (a === "save") Z().get("/api/offline/changes").then(function (j) {
-        var blob = new Blob([JSON.stringify(j, null, 1)], { type: "application/json" });
-        var link = h("a", { href: URL.createObjectURL(blob), download: "zeal-tracker-changes-" + (j.by && j.by.username || "me") + "-" + new Date().toISOString().slice(0, 10) + ".json" });
-        doc.body.appendChild(link); link.click(); link.remove();
-        toast(j.changes.length + " changes saved: bring them in on the host (Tracker \u203a Sync)");
-      });
-      if (a === "discard") { if (window.confirm("Discard your " + o.changes + " changes of this copy?")) Z().post("/api/offline/discard", {}).then(function () { return load(); }).then(function () { build(); render(); }); }
-      if (a === "load") {
-        var fi = h("input", { type: "file", accept: ".json,application/json" });
-        fi.addEventListener("change", function () {
-          var f = fi.files && fi.files[0];
-          if (!f) return;
-          var rd = new FileReader();
-          rd.onload = function () {
-            var snap; try { snap = JSON.parse(String(rd.result)); } catch (err) { toast("Not a copy of the tracker (JSON)"); return; }
-            Z().post("/api/offline/rebase", { snapshot: snap, dry: true }).then(function (plan) { rebaseDialog(snap, plan); }).catch(function (err) { toast(err.message); });
-          };
-          rd.readAsText(f);
-        });
-        fi.click();
-      }
-    });
-    return bar;
-  }
-  function rebaseDialog(snap, plan) {
-    var dlg = h("dialog", { class: "zl-dialog zt-dialog zt-sync-dialog" });
-    dlg.innerHTML = '<div class="zl-dialog-head"><b>The host\'s newer copy</b><span>revision ' + esc(snap.rev) + ": your changes against it, a card each</span></div>" +
-      '<div class="zt-dialog-body"><div class="zt-cards-box"></div></div><div class="zt-dialog-foot"><button type="button" class="zl-btn" data-all="A">All mine (A)</button><button type="button" class="zl-btn" data-all="B">All the host\'s (B)</button><span class="zt-grow"></span><button type="button" class="zl-btn zl-btn-primary" data-apply>Use the host\'s copy</button><button type="button" class="zl-btn" data-x>Cancel</button></div>';
-    doc.body.appendChild(dlg);
-    var ctl = window.zealCards.render($(".zt-cards-box", dlg), plan.cards, { aLabel: "A \u00b7 yours (offline)", bLabel: "B \u00b7 the host's" });
-    dlg.addEventListener("click", function (e) {
-      if (e.target.closest("[data-x]") || e.target === dlg) { dlg.close(); return; }
-      var all = e.target.closest("[data-all]");
-      if (all) { ctl.setAll(all.getAttribute("data-all")); return; }
-      if (e.target.closest("[data-apply]")) {
-        if (ctl.open()) { toast(ctl.open() + " cards to choose (A or B) first"); return; }
-        Z().post("/api/offline/rebase", { snapshot: snap, choices: ctl.choices() }).then(function (r) { dlg.close(); return load().then(function () { build(); render(); toast("The host's copy (revision " + snap.rev + "), " + r.kept + " of your changes on it"); }); });
-      }
-    });
+  function hostSync() {
+    var dlg = h("dialog", { class: "zl-dialog zt-dialog" });
+    dlg.innerHTML = '<div class="zl-dialog-head"><b>Sync with the offline page</b><span>its changes, card by card</span><button type="button" class="zl-iconbtn" data-x aria-label="Close">\u00d7</button></div>' +
+      '<div class="zt-dialog-body"><p>On the offline page: Tracker \u203a Sync \u203a <i>Download my changes</i>. Open that file here: a card per change shows its value (A) and the host\'s now (B).</p>' +
+      '<p><input type="file" accept=".json,application/json"></p>' +
+      '<p>To work offline on this tracker: Export \u203a <i>For the offline page (JSON)</i>, then on the offline page: Sync \u203a take in a newer copy. (Or build the page: <code>python -m zeal offline</code> reads this tracker.)</p>' +
+      '<p class="zt-msg" role="status"></p></div>';
+    dlg.addEventListener("click", function (e) { if (e.target.closest("[data-x]") || e.target === dlg) dlg.close(); });
     dlg.addEventListener("close", function () { dlg.remove(); });
+    $("input[type=file]", dlg).addEventListener("change", function (e) {
+      var f = e.target.files && e.target.files[0];
+      if (!f) return;
+      var m = $(".zt-msg", dlg);
+      f.text().then(function (txt) {
+        var cs = JSON.parse(txt);
+        return post("/api/tracker/sync", { changes: cs }).then(function (plan) {
+          dlg.close();
+          if (!plan.cards.length) { toast("The file has no change"); return; }
+          return syncCards(plan.cards, { title: "Changes from the offline page", a: "Offline", b: "The host's now", apply: "Write the A's" }).then(function (choices) {
+            if (!choices) return;
+            return post("/api/tracker/sync", { changes: cs, apply: true, choices: choices }).then(function (res) {
+              merge(res.rows);
+              render();
+              toast("Synced: " + res.written + " cells written, " + res.added + " rows added, " + res.kept + " kept as on the host" + (res.refused.length ? " (" + res.refused.length + " not yours to change)" : ""));
+            });
+          });
+        });
+      }).catch(function (err) { m.textContent = err.message || String(err); m.className = "zt-msg zt-bad"; });
+    });
+    doc.body.appendChild(dlg);
     dlg.showModal();
   }
+  window.zealSync = { cards: syncCards };
 
   /* ---- events --------------------------------------------------------------------------------- */
   function bind() {
@@ -913,12 +878,11 @@
       if (a === "add-col") columnDialog(null);
       if (a === "deliverables") post("/api/tracker/rows", { action: "deliverables" }).then(function (res) { merge(res.rows); render(); toast(res.added ? "Added " + res.added + " deliverables" : "Every deliverable is in the tracker already"); });
       if (a === "import") importPanel();
-      if (a === "sync") { var r3 = b.getBoundingClientRect(); menu([
-        { label: "Bring in an offline copy's changes\u2026", run: function () { syncDialog(); } },
-        { label: "A copy for the offline page (file)", run: function () { location.href = Z().url("/api/tracker/snapshot"); } }], r3.left, r3.bottom + 4); }
       if (a === "export") { var r2 = b.getBoundingClientRect(); menu([
         { label: "CSV (for any spreadsheet)", run: function () { location.href = Z().url("/api/tracker/export?format=csv"); } },
-        { label: "Excel (with the history)", run: function () { location.href = Z().url("/api/tracker/export?format=xlsx"); } }], r2.left, r2.bottom + 4); }
+        { label: "Excel (with the history)", run: function () { location.href = Z().url("/api/tracker/export?format=xlsx"); } },
+        { label: "For the offline page (JSON)", run: function () { location.href = Z().url("/api/tracker/export?format=json"); } }], r2.left, r2.bottom + 4); }
+      if (a === "sync") { if (OFFLINE()) { if (window.ZealLocal) window.ZealLocal.sync(); } else hostSync(); }
     });
     doc.addEventListener("mousedown", function (e) { if (S.menu && !S.menu.contains(e.target)) closeMenu(); });
   }
@@ -926,18 +890,16 @@
   function start() {
     S.root = doc.getElementById("zt-tracker");
     if (!S.root) return;
+    S.client = clientId();
     load().then(function () {
       build();
       render();
-      S.poll = setInterval(function () { sync(); beat(); }, 4000);
-      beat();
-      if (/[?&]sync=1/.test(location.search + location.hash)) syncDialog();
+      S.poll = setInterval(sync, 4000);
       doc.addEventListener("visibilitychange", function () { if (!doc.hidden) sync(); });
     }).catch(function (err) {
       S.root.innerHTML = '<div class="zt-card"><h1>Tracker</h1><p class="zt-bad">' + esc(err.message) + "</p>" + (err.status === 401 ? '<p><a class="zl-btn zl-btn-primary" href="/login?next=/tracker">Log in</a></p>' : "") + "</div>";
     });
   }
   if (window.Zeal && window.Zeal.ready) window.Zeal.ready.then(start); else doc.addEventListener("DOMContentLoaded", start);
-  window.zealTracker = { state: S, pasteTable: pasteTable, tableFromText: tableFromText, tableFromHtml: tableFromHtml, sync: sync, beat: beat,
-    syncDialog: syncDialog, conflictCards: conflictCards, reload: function () { return load().then(function () { build(); render(); }); } };
+  window.zealTracker = { state: S, paintPeers: paintPeers, pasteTable: pasteTable, tableFromText: tableFromText, tableFromHtml: tableFromHtml, sync: sync, reload: function () { return load().then(render); } };
 })();

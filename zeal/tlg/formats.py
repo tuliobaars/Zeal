@@ -171,23 +171,5 @@ def fmt_fraction(x):
     return f"{_xx(num)}/{_xx(den)} ({_num(num / den * 100, 1)}%)"
 
 
-def fmt_fraction_fixed_dp(x):
-    num, den = x[0], x[1]
-    if den == 0 or _is_na(den):
-        return f"{_xx(num)}/{_xx(den)}"
-    if num == den:
-        return f"{_xx(num)}/{_xx(den)} (100%)"
-    return f"{_xx(num)}/{_xx(den)} ({_num(num / den * 100, 1)}%)"
 
 
-def fmt_xx_sig(digits):
-    def f(x):
-        v = x[0] if isinstance(x, (list, tuple)) else x
-        if _is_na(v):
-            return NA_STR
-        return f"{v:.{digits}g}"
-    return f
-
-
-def fmt_auto(v, digits=1):
-    return _num(v, digits)

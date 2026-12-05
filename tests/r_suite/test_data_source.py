@@ -172,9 +172,10 @@ def test_each_session_gets_the_app_of_its_data_else_the_default_one(local_option
     other = {"ui": lambda request: "<div>other</div>"}
     pipeline.THE["data_keys"] = {"k1": {"config": {"source": "bundled"}, "warnings": []}}
     build = lambda config: other  # noqa: E731
-    ui = data_source.data_ui(default, build)
-    assert "default" in ui({"QUERY_STRING": ""})
-    assert "other" in ui({"QUERY_STRING": "?data=k1"})
+    # the page of a request: the app of its ?data= key (the host's pages ask data_app() for it)
+    page = lambda request: data_source.data_app(data_source.request_data_key(request), default, build).app["ui"](request)  # noqa: E731
+    assert "default" in page({"QUERY_STRING": ""})
+    assert "other" in page({"QUERY_STRING": "?data=k1"})
     # a key no longer known (the host restarted): the default data, said so
     lost = data_source.data_app("gone", default, build)
     assert lost.lost is True and lost.key is None

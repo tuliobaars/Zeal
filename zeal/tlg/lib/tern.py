@@ -18,8 +18,8 @@ from .. import stats as st
 from .. import vec as rv
 from ..formats import fmt_count_fraction, fmt_count_fraction_fixed_dp, fmt_fraction
 from ..frame import DF, as_df
-from ..rfun import MISSING_ARG, Named, dots_split, r
-from ..vec import NULL, RError, RList, V, as_character, as_numeric, is_null
+from ..rfun import MISSING_ARG, dots_split, r
+from ..vec import NULL, RError, RList, V, as_character, as_numeric
 from .base import _flag, _num1, _str1, _v
 from .rtables_fns import _lyt
 

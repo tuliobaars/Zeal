@@ -5,7 +5,6 @@ its assets, its licence. Where the R app restyled teal / bslib, the test
 checks what Zeal has in their place (said in each docstring)."""
 import json
 import re
-from pathlib import Path
 
 import pytest
 
@@ -162,7 +161,6 @@ def test_credits_the_fonts_the_tlg_catalog_and_the_templates():
 
 def test_the_data_status_describes_every_source(tmp_path):
     """R: test-look.R › the data status describes every source"""
-    from zeal import data_source, ingest
     assert app.data_label({"source": "bundled"}, 400) == "Zeal study (bundled) \u00b7 400 subjects"
     assert app.data_label({"source": "synthetic", "synthetic": {"seed": 7}}) == "Synthetic data, seed 7"
     assert app.data_label({"source": "parquet", "parquet_dir": "/x/adam"}) == "Parquet: adam"

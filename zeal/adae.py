@@ -15,7 +15,7 @@ import datetime as dt
 import numpy as np
 import pandas as pd
 
-from .adam import BlockError, _blank_to_none, _need, parse_dtc, study_day, warn
+from .adam import BlockError, _blank_to_none, _need, parse_dtc, study_day, tidy_sdtm, warn
 from .registry import REF, arg, block, insert, reads
 
 AE_KEEP = ["STUDYID", "USUBJID", "AESEQ", "AETERM", "AELLT", "AEDECOD", "AEHLT", "AEHLGT", "AEBODSYS", "AESOC", "AESEV",
@@ -41,7 +41,7 @@ CQ01 = {"prefix": "CQ01", "name": "Infections (CQ)", "terms": ["PNEUMONIA", "URI
 )
 def adae_from_ae(data):
     _need(data, AE_KEEP, "AE")
-    out = data[AE_KEEP].copy()
+    out = tidy_sdtm(data[AE_KEEP], "AE").copy()
     if out.duplicated(["STUDYID", "USUBJID", "AESEQ"]).any():
         raise BlockError("AE has more than one record per STUDYID, USUBJID, AESEQ")
     for c in AE_KEEP:
@@ -53,9 +53,8 @@ def adae_from_ae(data):
 
 @block(
     "adam.merge_adsl", "Subject data from ADSL", "adam",
-    "Adds each subject's variables from ADSL (arm, treatment dates, populations, demographics) to every record "
-    "(an event of ADAE, a result of ADLB), matching on USUBJID. Records of subjects not in ADSL keep missing values "
-    "(with a warning).",
+    "Adds each subject's variables from ADSL (arm, treatment dates, populations, demographics) to every event or "
+    "result, matching on USUBJID. Records of subjects not in ADSL keep missing values (with a warning).",
     summary="Add {vars} from {adsl}",
     args=[arg("adsl", "From (ADSL)", "data", main=True), arg("vars", "Variables", "strings", main=True)],
     insert=insert(adsl=REF, vars=ADSL_CARRY),
@@ -71,7 +70,7 @@ def merge_adsl(data, adsl, vars=tuple(ADSL_CARRY)):
     out = keep.merge(adsl[["USUBJID"] + vars], on="USUBJID", how="left", validate="many_to_one")
     orphans = ~data["USUBJID"].isin(set(adsl["USUBJID"]))
     if orphans.any():
-        warn(f"{int(orphans.sum())} events of {data.loc[orphans, 'USUBJID'].nunique()} subjects not in ADSL")
+        warn(f"{int(orphans.sum())} records of {data.loc[orphans, 'USUBJID'].nunique()} subjects not in ADSL")
     for c in vars:
         if out[c].dtype == object:
             out[c] = out[c].where(out[c].notna(), None)
