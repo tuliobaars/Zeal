@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 32" role="img" aria-label="Zeal">
+  <!-- SPDX-License-Identifier: MIT. Mark + monoline wordmark (paths, no font needed); the wordmark takes currentColor -->
+  <rect width="32" height="32" rx="9" fill="#91E0B7"/>
+  <path d="M9 10.5h14L9 21.5h14" fill="none" stroke="#002113" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="9" cy="10.5" r="2.6" fill="#39909B" stroke="#002113" stroke-width="1.6"/>
+  <circle cx="23" cy="21.5" r="2.6" fill="#FFFFFF" stroke="#002113" stroke-width="1.6"/>
+  <g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M42 12.5h9.5L42 23h9.5"/>
+    <path d="M57.5 17.8h11.2a5.6 5.6 0 1 0-1.6 3.9"/>
+    <circle cx="79.6" cy="17.8" r="5.3"/><path d="M84.9 12.5V23"/>
+    <path d="M92.5 6v17"/>
+  </g>
+</svg>

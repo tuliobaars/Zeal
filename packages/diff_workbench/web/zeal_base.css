@@ -1,0 +1,41 @@
+/* SPDX-License-Identifier: MIT
+ * Zeal base semantic mappings from zeal_tokens.css. */
+:root {
+  --tn-font-sans: var(--zl-font);
+  --tn-font-mono: var(--zl-mono);
+  --tn-canvas: var(--zl-bg);
+  --tn-panel: var(--zl-panel);
+  --tn-panel-2: var(--zl-panel-2);
+  --tn-panel-3: var(--zl-panel-3);
+  --tn-line: var(--zl-line);
+  --tn-line-strong: var(--zl-line-2);
+  --tn-ink: var(--zl-ink);
+  --tn-ink-2: var(--zl-ink-2);
+  --tn-ink-3: var(--zl-ink-3);
+  --tn-ink-4: var(--zl-ink-4);
+  --tn-accent: var(--zl-accent-ink);
+  --tn-accent-ink: var(--zl-accent-ink);
+  --tn-accent-soft: var(--zl-accent-soft);
+  --tn-on-accent: var(--zl-on-accent);
+  --tn-ok: var(--zl-accent-ink);
+  --tn-danger: var(--zl-danger);
+  --tn-signal: var(--zl-notice);
+  --tn-signal-soft: var(--zl-notice-soft);
+  --tn-code-bg: var(--zl-panel-2);
+  --tn-code-ink: var(--zl-ink-2);
+  --tn-section: var(--zl-panel-2);
+  --tn-r-sm: 6px;
+  --tn-r: 10px;
+  --tn-r-lg: 14px;
+  --tn-shadow-1: 0 1px 2px rgba(20, 29, 24, .06);
+  --tn-shadow-2: 0 2px 8px rgba(20, 29, 24, .08), 0 1px 2px rgba(20, 29, 24, .05);
+  --tn-fs-sm: 13px;
+  --tn-fs-md: 14px;
+  --tn-ease: cubic-bezier(.2, .8, .2, 1);
+  --tn-fast: 120ms;
+  --tn-med: 200ms;
+  --zl-focus-ring: color-mix(in srgb, var(--zl-focus) 35%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+}

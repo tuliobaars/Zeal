@@ -1,0 +1,12 @@
+STUDY_ID,SITE_ID,SUBJECT_ID,DEVIATION,DEV_CATEGORY,SEVERITY,START_DATE
+STUDY-001,SITE-01,SUBJ-0001,Week 4 visit outside the protocol window,Visit schedule,Minor,2025-02-22
+STUDY-001,SITE-01,SUBJ-0001,Missed two consecutive doses of study drug,Dosing,Major,2025-02-17
+STUDY-001,SITE-02,SUBJ-0002,Enrolled although exclusion criterion EX02 applied,Inclusion/Exclusion,Major,2025-02-25
+STUDY-001,SITE-03,SUBJ-0009,Week 4 visit outside the protocol window,Visit window,Minor,2025-03-12
+STUDY-001,SITE-01,SUBJ-0013,Missed two consecutive doses of study drug,Dosing,Minor,2025-03-08
+STUDY-001,SITE-02,SUBJ-0017,Week 4 visit outside the protocol window,Visit schedule,Minor,2025-03-03
+STUDY-001,SITE-03,SUBJ-0018,Week 4 visit outside the protocol window,Visit window,Minor,2025-03-10
+STUDY-001,SITE-01,SUBJ-0019,Week 4 visit outside the protocol window,Visit window,Minor,2025-04-16
+STUDY-001,SITE-02,SUBJ-0020,Week 4 visit outside the protocol window,Visit window,Minor,2025-03-15
+STUDY-001,SITE-03,SUBJ-0021,Week 4 visit outside the protocol window,Visit schedule,Minor,2025-04-14
+STUDY-001,SITE-01,SUBJ-0022,Week 4 visit outside the protocol window,Visit window,Minor,2025-02-21

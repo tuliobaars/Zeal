@@ -1,0 +1,78 @@
+{
+  "study": "ZEAL-001",
+  "seed": 20260501,
+  "cutoff": "2025-06-30",
+  "generator": "zeal.fixtures.make_sdtm",
+  "golden": {
+    "ZEAL-001-101-0001": "age exactly 45: AGEGR1 is >=45 (cut-off inclusive on the upper group)",
+    "ZEAL-001-101-0002": "age 44: AGEGR1 is <45",
+    "ZEAL-001-101-0003": "randomised, never dosed: ITTFL Y, SAFFL N, no TRTSDTM, ACTARM 'Not Treated'",
+    "ZEAL-001-101-0004": "first EX record has EXDOSE 0 in an active arm (dose held): TRTSDTM is the next valid dose",
+    "ZEAL-001-101-0005": "EXSTDTC with a time (T09:30): TRTSDTM keeps it, TRTSTMF empty; EXENDTC without time: TRTEDTM 23:59:59, TRTETMF H",
+    "ZEAL-001-101-0006": "death after a fatal AE: DTHCAT ADVERSE EVENT, DTHCAUS the AE's term",
+    "ZEAL-001-101-0007": "death, no fatal AE, DS term PROGRESSIVE DISEASE: DTHCAT PROGRESSIVE DISEASE",
+    "ZEAL-001-101-0008": "death with a partial date (YYYY-MM): DTHDT imputed to the 1st, DTHDTF D",
+    "ZEAL-001-101-0009": "no baseline height (VS): HEIGHTBL and BMIBL missing, WEIGHTBL present",
+    "ZEAL-001-101-0010": "no SUPPDM BMRKR2 record: BMRKR2 missing",
+    "ZEAL-001-101-0011": "still in the study at the data cut (no end-of-study record): EOSSTT ONGOING",
+    "ZEAL-001-101-0012": "discontinued study for an adverse event: EOSSTT DISCONTINUED, DCSREAS ADVERSE EVENT"
+  },
+  "golden_ae": {
+    "ZEAL-001-101-0001": "AE on the day before the first dose (not treatment-emergent), on the first dose day (TEAE), at TRTEDT + 30 (TEAE: the window is inclusive) and at TRTEDT + 31 (not)",
+    "ZEAL-001-101-0002": "partial start dates: YYYY-MM in the month of the first dose (ASTDT imputed to TRTSDT, flag D), YYYY-MM later (the 1st, flag D); a partial end date (last day of the month, AENDTF D); no end date",
+    "ZEAL-001-101-0005": "an AE on the first dose day when TRTSDTM has a time (09:30): dates are compared as dates, TEAE",
+    "ZEAL-001-101-0009": "the same preferred term twice and a second term of the same SOC: occurrence flags only on the first"
+  },
+  "golden_lb": {
+    "ZEAL-001-101-0002": "ALT at week 4 below the limit of quantification: LBORRES and LBSTRESC '<5', LBSTRESN missing (AVAL missing, AVALC '<5', ANRIND from the lab's LBNRIND: LOW)",
+    "ZEAL-001-101-0003": "randomised, never dosed: a screening sample only (no baseline: TRTSDT missing)",
+    "ZEAL-001-101-0005": "an unscheduled ALT on study day 32, in the window of week 4 with the week 4 visit (day 29): the visit is the analysis record (nearer the target day)",
+    "ZEAL-001-101-0006": "ALT 4 x ULN at week 8: ANRIND HIGH, ATOXGR 2; shift NORMAL to HIGH",
+    "ZEAL-001-101-0009": "the day-1 hemoglobin was not done (LBSTAT NOT DONE): the screening value is the baseline",
+    "ZEAL-001-101-0008": "a follow-up sample 35 days after the last dose: not on treatment (ONTRTFL missing), not analysed"
+  },
+  "files": {
+    "DM": {
+      "file": "dm.csv",
+      "rows": 420,
+      "cols": 24,
+      "sha256": "f7661234c439e016632f5d8583083b15a68e7b6482a3649fb31917df791d41d6"
+    },
+    "SUPPDM": {
+      "file": "suppdm.csv",
+      "rows": 1599,
+      "cols": 9,
+      "sha256": "fe1f8d3060a831f6e35a34e880b463a5ea637f487a1549e778b839c0990d7ad4"
+    },
+    "EX": {
+      "file": "ex.csv",
+      "rows": 6873,
+      "cols": 12,
+      "sha256": "4fc2e7a1b59a5df3cb2d634960262d217ecc11cd788245eee9163b8cbfb96e41"
+    },
+    "DS": {
+      "file": "ds.csv",
+      "rows": 1491,
+      "cols": 10,
+      "sha256": "009fcd30c9a0bbbaebf3e962ce4d47c269b4e43f0f521b9639aec5888e7fcef9"
+    },
+    "AE": {
+      "file": "ae.csv",
+      "rows": 1024,
+      "cols": 25,
+      "sha256": "6b490b307f0443ddc470a1a26eb690171429a0a235a9f77713916a0e95c5acb7"
+    },
+    "VS": {
+      "file": "vs.csv",
+      "rows": 1930,
+      "cols": 14,
+      "sha256": "88b5231d01659fa3ec19cd59bb92d19434a5abeab95f135c0a64ff2b6133c146"
+    },
+    "LB": {
+      "file": "lb.csv",
+      "rows": 7375,
+      "cols": 23,
+      "sha256": "1cc0520760db585e37633df86bb9dba4aa0ce68004aad818135fa79a84b2d8fd"
+    }
+  }
+}

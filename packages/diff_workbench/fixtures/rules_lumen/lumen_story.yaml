@@ -1,0 +1,111 @@
+# Rule pack for ADaM datasets read from Lumen "study story" exports
+# (python3 -m diff_workbench lumen export / validate STORY.html). The story format follows the
+# random.cdisc.data demo study, so these checks use its conventions.
+name: Lumen study story checks
+version: 1
+description: Consistency checks for datasets derived from a Lumen story export.
+defaults:
+  severity: error
+
+rules:
+  - id: LUMEN-ADSL-ARMCD
+    type: cross_column
+    dataset: ADSL
+    description: ARMCD is ARM + the arm letter of ARM, e.g. A (Drug X) gives ARM A.
+    assert: ARMCD == "ARM " + upper(substr(ARM, 1, 1))
+
+  - id: LUMEN-ADSL-ACTARMCD
+    type: cross_column
+    dataset: ADSL
+    description: ACTARMCD is "ARM " + the arm letter of ACTARM.
+    assert: ACTARMCD == "ARM " + upper(substr(ACTARM, 1, 1))
+
+  - id: LUMEN-ADSL-AGEGR1
+    type: conditional
+    dataset: ADSL
+    description: AGEGR1 follows the age cut-off of 45.
+    when: AGE >= 45
+    then: AGEGR1 == ">=45"
+    otherwise: AGEGR1 == "<45"
+
+  - id: LUMEN-ADSL-DCSREAS
+    type: conditional
+    dataset: ADSL
+    description: A discontinuation reason is given exactly for discontinued subjects.
+    when: EOSSTT == "DISCONTINUED"
+    then: DCSREAS is not None
+    otherwise: DCSREAS is None
+
+  - id: LUMEN-ADSL-DEATH
+    type: conditional
+    dataset: ADSL
+    severity: warning
+    description: Subjects flagged as dead have discontinued the study.
+    when: DTHFL == "Y"
+    then: EOSSTT == "DISCONTINUED"
+
+  - id: LUMEN-ADAE-DAYS
+    type: cross_column
+    dataset: ADAE
+    description: An adverse event cannot end before it starts.
+    assert: AENDY >= ASTDY
+
+  - id: LUMEN-ADAE-GRADE
+    type: cross_column
+    dataset: ADAE
+    description: Toxicity grades are 1-5.
+    where: AETOXGR is not None
+    assert: AETOXGR in ("1", "2", "3", "4", "5")
+
+  - id: LUMEN-TTE-CNSR
+    type: cross_column
+    dataset: ADTTE
+    description: CNSR is 0 (event) or 1 (censored).
+    assert: CNSR in (0, 1)
+
+  - id: LUMEN-TTE-AVAL
+    type: cross_column
+    dataset: ADTTE
+    description: Times to event are not negative.
+    assert: AVAL >= 0
+
+  - id: LUMEN-BDS-CHG
+    type: tolerance
+    datasets: [ADLB, ADVS, ADEG]
+    description: CHG is AVAL - BASE after baseline (stored values are rounded to 4 significant digits).
+    where: CHG is not None and BASE is not None
+    actual: CHG
+    expected: AVAL - BASE
+    abs_tol: 0.01
+    rel_tol: 0.001
+
+  - id: LUMEN-BDS-BASELINE
+    type: conditional
+    datasets: [ADLB, ADVS, ADEG]
+    description: The baseline record has CHG = 0 and BASE = AVAL.
+    when: ABLFL == "Y"
+    then: CHG == 0 and BASE == AVAL
+
+  - id: LUMEN-BDS-SCREENING
+    type: conditional
+    datasets: [ADLB, ADVS, ADEG]
+    description: Pre-baseline records carry no change from baseline.
+    when: AVISITN < 0
+    then: CHG is None
+
+  - id: LUMEN-BDS-ANRIND
+    type: cross_column
+    datasets: [ADLB, ADVS, ADEG]
+    severity: warning
+    description: ANRIND follows AVAL against the normal range ANRLO-ANRHI.
+    where: ANRIND is not None and ANRLO is not None and ANRHI is not None
+    assert: >-
+      ANRIND == ("LOW" if AVAL < ANRLO else ("HIGH" if AVAL > ANRHI else "NORMAL"))
+
+  - id: LUMEN-ADRS-RSPFL
+    type: conditional
+    dataset: ADRS
+    description: Complete and partial responses are responders.
+    when: AVALC in ("CR", "PR")
+    then: RSPFL == "Y"
+    otherwise: RSPFL == "N"

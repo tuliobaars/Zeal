@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Zeal SDTM — Clinical Pipeline Canvas</title>
+  <link rel="stylesheet" href="web/zeal_tokens.css">
+  <link rel="stylesheet" href="web/zeal_base.css">
+  <link rel="stylesheet" href="web/zeal_shell.css">
+  <link rel="stylesheet" href="web/zeal_canvas.css">
+  <link rel="stylesheet" href="web/zeal_board.css">
+</head>
+<body class="zl-body">
+  <header class="zl-header">
+    <span class="zl-brand" aria-label="Zeal SDTM">
+      <svg class="zl-logo" viewBox="0 0 112 32" role="img" aria-label="Zeal">
+        <rect width="32" height="32" rx="9" fill="#91E0B7"/>
+        <path d="M9 10.5h14L9 21.5h14" fill="none" stroke="#002113" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="9" cy="10.5" r="2.6" fill="#39909B" stroke="#002113" stroke-width="1.6"/>
+        <circle cx="23" cy="21.5" r="2.6" fill="#FFFFFF" stroke="#002113" stroke-width="1.6"/>
+        <g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M42 12.5h9.5L42 23h9.5"/>
+          <path d="M57.5 17.8h11.2a5.6 5.6 0 1 0-1.6 3.9"/>
+          <circle cx="79.6" cy="17.8" r="5.3"/><path d="M84.9 12.5V23"/>
+          <path d="M92.5 6v17"/>
+        </g>
+      </svg>
+    </span>
+    <span class="zl-study" id="zl-study-badge">STUDY-001 &middot; Offline</span>
+    <div class="zl-header-right">
+      <button type="button" class="zl-btn zl-btn-primary" id="zl-sdtm-preview-btn" title="Mapped SDTM domains: DM, AE, EX, LB and more">SDTM Preview</button>
+      <button type="button" class="zl-btn" id="zl-conformance-btn" title="SDTM conformance report of DM, AE, EX and LB">Conformance</button>
+      <button type="button" class="zl-btn" id="zl-tlg-btn" title="Tables from the raw EDC to SDTM to ADaM to TLG pipeline">Tables</button>
+      <button type="button" class="zl-iconbtn" id="zl-theme-toggle" aria-label="Toggle theme" title="Toggle light/dark theme"></button>
+    </div>
+  </header>
+  <main class="zl-main">
+    <div id="zl-board" class="zl-board-app"></div>
+  </main>
+  <script src="web/zeal_host_bridge.js"></script>
+  <script src="web/zeal_board.js"></script>
+</body>
+</html>

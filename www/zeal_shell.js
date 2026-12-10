@@ -76,6 +76,14 @@
     el.setAttribute("data-zl-theme", t);
     el.setAttribute("data-bs-theme", t);
     doc.dispatchEvent(new CustomEvent("zeal:theme", { detail: t }));
+    doc.querySelectorAll("iframe.zl-plugin-frame").forEach(function (f) {
+      try {
+        if (f.contentDocument && f.contentDocument.documentElement) {
+          f.contentDocument.documentElement.setAttribute("data-zl-theme", t);
+        }
+        if (f.contentWindow) f.contentWindow.postMessage({ type: "zeal:theme", theme: t }, window.location.origin);
+      } catch (e) { /* ignore */ }
+    });
   }
 
   /* ---- the data: the synthetic study, or the study's own ADaM files -------------------------- */

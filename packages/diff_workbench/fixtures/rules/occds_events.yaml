@@ -1,0 +1,64 @@
+# Synthetic example rule pack for OCCDS event / intervention datasets.
+name: OCCDS event checks
+version: 1
+defaults:
+  datasets: [ADCM, ADMH, ADDV, ADPR, ADHO, ADCE]
+
+rules:
+  - id: OCC-ASTDY
+    type: cross_column
+    description: ASTDY is the study day of ASTDT relative to TRTSDT (no day 0).
+    assert: ASTDY == study_day(ASTDT, TRTSDT)
+
+  - id: OCC-AENDY
+    type: cross_column
+    description: AENDY is the study day of AENDT relative to TRTSDT.
+    assert: AENDY == study_day(AENDT, TRTSDT)
+
+  - id: OCC-DATES
+    type: cross_column
+    description: An event cannot end before it starts.
+    assert: AENDT >= ASTDT
+
+  - id: OCC-ONTRTFL
+    type: conditional
+    datasets: [ADCM, ADDV, ADPR, ADHO, ADCE]
+    description: On-treatment records start on or after the first dose.
+    when: ONTRTFL == "Y"
+    then: ASTDT >= TRTSDT
+
+  - id: OCC-PREFL
+    type: conditional
+    datasets: [ADCM, ADPR]
+    description: Pre-treatment records start before the first dose.
+    when: PREFL == "Y"
+    then: ASTDT < TRTSDT
+
+  - id: ADMH-PRIOR
+    type: conditional
+    dataset: ADMH
+    description: Medical history starts before treatment.
+    when: TRTSDT is not None
+    then: ASTDT < TRTSDT
+
+  - id: ADMH-ENRTPT
+    type: conditional
+    dataset: ADMH
+    description: Conditions without an end date are ongoing.
+    when: AENDT is None
+    then: MHENRTPT == "ONGOING"
+    otherwise: MHENRTPT == "BEFORE"
+
+  - id: ADHO-ADURN
+    type: tolerance
+    dataset: ADHO
+    description: Encounter duration is AENDT - ASTDT + 1 days.
+    actual: ADURN
+    expected: days(AENDT, ASTDT) + 1
+    abs_tol: 0
+
+  - id: ADDV-CAT
+    type: cross_column
+    dataset: ADDV
+    description: Deviations are classified MAJOR or MINOR.
+    assert: DVCAT in ("MAJOR", "MINOR")

@@ -1,0 +1,112 @@
+{
+  "study_id": "STUDY-001",
+  "seed": 2026,
+  "n_subjects": 24,
+  "files": {
+    "raw_dm.csv": {
+      "rows": 24,
+      "cols": 18,
+      "sha256": "a2cc1340ad170d4a"
+    },
+    "raw_ae.csv": {
+      "rows": 50,
+      "cols": 23,
+      "sha256": "4fd3821996bf5c28"
+    },
+    "raw_ex.csv": {
+      "rows": 86,
+      "cols": 10,
+      "sha256": "314f72e6e3e2ea6e"
+    },
+    "raw_lb.csv": {
+      "rows": 267,
+      "cols": 15,
+      "sha256": "7da3493d0e2b0c0e"
+    },
+    "raw_rand.csv": {
+      "rows": 23,
+      "cols": 7,
+      "sha256": "892116e4af03cb74"
+    },
+    "raw_biomarker.csv": {
+      "rows": 45,
+      "cols": 6,
+      "sha256": "92bf86cbbcdcd4d4"
+    },
+    "raw_ds.csv": {
+      "rows": 90,
+      "cols": 7,
+      "sha256": "ffe539100d759fe6"
+    },
+    "raw_mh.csv": {
+      "rows": 60,
+      "cols": 10,
+      "sha256": "9d9a4e670e5c93b2"
+    },
+    "raw_dv.csv": {
+      "rows": 11,
+      "cols": 7,
+      "sha256": "e0c24b0042cebb0a"
+    },
+    "raw_ce.csv": {
+      "rows": 44,
+      "cols": 11,
+      "sha256": "785d56d60453904f"
+    },
+    "raw_ho.csv": {
+      "rows": 10,
+      "cols": 6,
+      "sha256": "8e32900b58e050f6"
+    },
+    "raw_cm.csv": {
+      "rows": 74,
+      "cols": 14,
+      "sha256": "e6a801c071f933d8"
+    },
+    "raw_su.csv": {
+      "rows": 72,
+      "cols": 11,
+      "sha256": "cc4187cc6504d21d"
+    },
+    "raw_pr.csv": {
+      "rows": 11,
+      "cols": 8,
+      "sha256": "f00471c5a85f3563"
+    },
+    "raw_vs.csv": {
+      "rows": 469,
+      "cols": 13,
+      "sha256": "400a0ab22c70ba7d"
+    },
+    "raw_eg.csv": {
+      "rows": 408,
+      "cols": 12,
+      "sha256": "b8d7667d2976a4f9"
+    },
+    "raw_pe.csv": {
+      "rows": 230,
+      "cols": 12,
+      "sha256": "4d084804cb52868c"
+    },
+    "raw_qs.csv": {
+      "rows": 387,
+      "cols": 12,
+      "sha256": "e38f275c1e1d71f9"
+    },
+    "raw_sc.csv": {
+      "rows": 60,
+      "cols": 6,
+      "sha256": "5acff229d97350a1"
+    },
+    "raw_ie.csv": {
+      "rows": 96,
+      "cols": 8,
+      "sha256": "67c8eb6672ca50d4"
+    },
+    "raw_sv.csv": {
+      "rows": 96,
+      "cols": 8,
+      "sha256": "5a52e7db7412551a"
+    }
+  }
+}

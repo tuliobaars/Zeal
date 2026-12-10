@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en" data-zl-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Zeal Diff Workbench — Offline Dataset Diff &amp; Parity Viewer</title>
+  <link rel="stylesheet" href="zeal_tokens.css">
+  <link rel="stylesheet" href="zeal_base.css">
+  <link rel="stylesheet" href="zeal_look.css">
+  <link rel="stylesheet" href="diff_viewer.css">
+</head>
+<body>
+  <div id="app" class="dw-shell">
+    <header class="dw-topbar">
+      <div class="dw-brand">
+        <span class="dw-mark"><img src="zeal_mark.svg" alt="Zeal Diff Workbench"></span>
+        <div>
+          <h1 id="report-title">Zeal Diff Workbench</h1>
+          <p class="dw-subtitle" id="report-meta">Offline ADaM Dataset Diff, Contract &amp; Parity Viewer</p>
+        </div>
+      </div>
+      <div class="dw-actions">
+        <span id="overall-verdict" class="dw-badge">LOADING</span>
+        <label class="zl-btn dw-file-btn" data-act="import">
+          Import JSON
+          <input type="file" id="json-file-input" accept=".json,application/json" hidden>
+        </label>
+        <button type="button" class="zl-btn" id="btn-export-json" data-act="export-json" title="Download the current report as JSON">Export JSON</button>
+        <button type="button" class="zl-btn" id="btn-export-csv" data-act="export">Export Diffs CSV</button>
+        <button type="button" class="zl-btn" id="btn-theme" title="Toggle light or dark theme">Dark Theme</button>
+      </div>
+    </header>
+    <main id="workbench-root" class="dw-main"></main>
+    <footer class="dw-footer">
+      <span>Zeal Diff Workbench (v2) &middot; Pure Python Stdlib + Offline Vanilla JS</span>
+      <span id="footer-stats"></span>
+    </footer>
+  </div>
+  <!-- The app page. web/index.html uses same-folder asset paths (installed packages serve web/);
+       the project-root index.html is the same page with "web/" asset paths, written by
+       diff_workbench.resources.root_index_html() and kept in sync by tests/test_packaging.py.
+       The homepage loads ADSL + ADAE; every other domain in the samples catalog is fetched
+       only when picked from "+ Add domain". -->
+  <script>window.__ZDW_ASSET_BASE__ = "";</script>
+  <script src="sample_report.js"></script>
+  <script src="samples/catalog.js"></script>
+  <script src="diff_viewer.js"></script>
+</body>
+</html>

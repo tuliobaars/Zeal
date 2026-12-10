@@ -1,0 +1,545 @@
+{
+ "dataset": "ADSL",
+ "label": "Subject-Level Analysis Dataset",
+ "structure": "One record per subject",
+ "keys": [
+  "STUDYID",
+  "USUBJID"
+ ],
+ "standard": "ADaMIG 1.3 (subset), variable names as Zeal's ADSL",
+ "population": "randomised subjects (screen failures excluded: adam.adsl_from_dm(screen_failures = FALSE))",
+ "study_day": "day = date - TRTSDT + 1 if date >= TRTSDT, else date - TRTSDT (no day 0)",
+ "variables": [
+  {
+   "name": "STUDYID",
+   "label": "Study Identifier",
+   "type": "text",
+   "core": "Req",
+   "origin": "Predecessor",
+   "derived_by": "adam.adsl_from_dm",
+   "rule": "DM.STUDYID"
+  },
+  {
+   "name": "USUBJID",
+   "label": "Unique Subject Identifier",
+   "type": "text",
+   "core": "Req",
+   "origin": "Predecessor",
+   "derived_by": "adam.adsl_from_dm",
+   "rule": "DM.USUBJID"
+  },
+  {
+   "name": "SUBJID",
+   "label": "Subject Identifier for the Study",
+   "type": "text",
+   "core": "Req",
+   "origin": "Predecessor",
+   "derived_by": "adam.adsl_from_dm",
+   "rule": "DM.SUBJID"
+  },
+  {
+   "name": "SITEID",
+   "label": "Study Site Identifier",
+   "type": "text",
+   "core": "Req",
+   "origin": "Predecessor",
+   "derived_by": "adam.adsl_from_dm",
+   "rule": "DM.SITEID"
+  },
+  {
+   "name": "INVID",
+   "label": "Investigator Identifier",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.adsl_from_dm",
+   "rule": "DM.INVID"
+  },
+  {
+   "name": "AGE",
+   "label": "Age",
+   "type": "integer",
+   "core": "Req",
+   "origin": "Predecessor",
+   "derived_by": "adam.adsl_from_dm",
+   "rule": "DM.AGE"
+  },
+  {
+   "name": "AGEU",
+   "label": "Age Units",
+   "type": "text",
+   "core": "Req",
+   "origin": "Predecessor",
+   "derived_by": "adam.adsl_from_dm",
+   "rule": "DM.AGEU"
+  },
+  {
+   "name": "AGEGR1",
+   "label": "Pooled Age Group 1",
+   "type": "text",
+   "core": "Cond",
+   "origin": "Derived",
+   "derived_by": "adam.derive_age_group",
+   "rule": "AGE < cutoff: '<cutoff'; AGE >= cutoff: '>=cutoff' (cutoff: block argument, default 45, as Gen 4's preprocess_adsl()); missing AGE: missing"
+  },
+  {
+   "name": "SEX",
+   "label": "Sex",
+   "type": "text",
+   "core": "Req",
+   "origin": "Predecessor",
+   "derived_by": "adam.adsl_from_dm",
+   "rule": "DM.SEX"
+  },
+  {
+   "name": "RACE",
+   "label": "Race",
+   "type": "text",
+   "core": "Req",
+   "origin": "Predecessor",
+   "derived_by": "adam.adsl_from_dm",
+   "rule": "DM.RACE"
+  },
+  {
+   "name": "ETHNIC",
+   "label": "Ethnicity",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.adsl_from_dm",
+   "rule": "DM.ETHNIC"
+  },
+  {
+   "name": "COUNTRY",
+   "label": "Country",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.adsl_from_dm",
+   "rule": "DM.COUNTRY"
+  },
+  {
+   "name": "REGION1",
+   "label": "Geographic Region 1",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived",
+   "derived_by": "adam.derive_region",
+   "rule": "COUNTRY looked up in the block's mapping (ISO 3166 alpha-3 -> region); a country not in the mapping: missing, with a warning"
+  },
+  {
+   "name": "ARM",
+   "label": "Description of Planned Arm",
+   "type": "text",
+   "core": "Req",
+   "origin": "Predecessor",
+   "derived_by": "adam.adsl_from_dm",
+   "rule": "DM.ARM"
+  },
+  {
+   "name": "ARMCD",
+   "label": "Planned Arm Code",
+   "type": "text",
+   "core": "Req",
+   "origin": "Predecessor",
+   "derived_by": "adam.adsl_from_dm",
+   "rule": "DM.ARMCD"
+  },
+  {
+   "name": "ACTARM",
+   "label": "Description of Actual Arm",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.adsl_from_dm",
+   "rule": "DM.ACTARM"
+  },
+  {
+   "name": "ACTARMCD",
+   "label": "Actual Arm Code",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.adsl_from_dm",
+   "rule": "DM.ACTARMCD"
+  },
+  {
+   "name": "TRT01P",
+   "label": "Planned Treatment for Period 01",
+   "type": "text",
+   "core": "Req",
+   "origin": "Derived",
+   "derived_by": "adam.derive_trt_vars",
+   "rule": "ARM"
+  },
+  {
+   "name": "TRT01A",
+   "label": "Actual Treatment for Period 01",
+   "type": "text",
+   "core": "Cond",
+   "origin": "Derived",
+   "derived_by": "adam.derive_trt_vars",
+   "rule": "ACTARM; missing for subjects not treated (ACTARMCD NOTTRT, SCRNFAIL or NOTASSGN)"
+  },
+  {
+   "name": "RFSTDTC",
+   "label": "Subject Reference Start Date/Time",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.adsl_from_dm",
+   "rule": "DM.RFSTDTC (ISO 8601 as collected)"
+  },
+  {
+   "name": "RFENDTC",
+   "label": "Subject Reference End Date/Time",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.adsl_from_dm",
+   "rule": "DM.RFENDTC (ISO 8601 as collected)"
+  },
+  {
+   "name": "RFICDTC",
+   "label": "Date/Time of Informed Consent",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.adsl_from_dm",
+   "rule": "DM.RFICDTC (ISO 8601 as collected)"
+  },
+  {
+   "name": "DTHDTC",
+   "label": "Date/Time of Death",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.adsl_from_dm",
+   "rule": "DM.DTHDTC (ISO 8601 as collected)"
+  },
+  {
+   "name": "DTHFL",
+   "label": "Subject Death Flag",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.adsl_from_dm",
+   "rule": "DM.DTHFL ('Y' or missing)",
+   "codelist": [
+    "Y"
+   ]
+  },
+  {
+   "name": "STRATA1",
+   "label": "Stratification Factor 1",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.merge_supp",
+   "rule": "SUPPDM.QVAL where QNAM = 'STRATA1'"
+  },
+  {
+   "name": "STRATA2",
+   "label": "Stratification Factor 2",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.merge_supp",
+   "rule": "SUPPDM.QVAL where QNAM = 'STRATA2'"
+  },
+  {
+   "name": "BMRKR1",
+   "label": "Continuous Level Biomarker 1",
+   "type": "float",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.merge_supp",
+   "rule": "SUPPDM.QVAL where QNAM = 'BMRKR1', as a number"
+  },
+  {
+   "name": "BMRKR2",
+   "label": "Categorical Level Biomarker 2",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Predecessor",
+   "derived_by": "adam.merge_supp",
+   "rule": "SUPPDM.QVAL where QNAM = 'BMRKR2'; no record: missing",
+   "codelist": [
+    "LOW",
+    "MEDIUM",
+    "HIGH"
+   ]
+  },
+  {
+   "name": "TRTSDTM",
+   "label": "Datetime of First Exposure to Treatment",
+   "type": "datetime",
+   "core": "Cond",
+   "origin": "Derived",
+   "derived_by": "adam.derive_trt_dates",
+   "rule": "min(EXSTDTC) over EX records with a valid dose (EXDOSE > 0, or EXDOSE = 0 and EXTRT contains 'PLACEBO'); a date without time: 00:00:00"
+  },
+  {
+   "name": "TRTSTMF",
+   "label": "Time of First Exposure Imput. Flag",
+   "type": "text",
+   "core": "Cond",
+   "origin": "Derived",
+   "derived_by": "adam.derive_trt_dates",
+   "rule": "'H' if the time of TRTSDTM was imputed (EXSTDTC had no time), else missing; a time without seconds gets :00 without a flag",
+   "codelist": [
+    "H",
+    "M",
+    "S"
+   ]
+  },
+  {
+   "name": "TRTSDT",
+   "label": "Date of First Exposure to Treatment",
+   "type": "date",
+   "core": "Cond",
+   "origin": "Derived",
+   "derived_by": "adam.derive_trt_dates",
+   "rule": "date part of TRTSDTM"
+  },
+  {
+   "name": "TRTEDTM",
+   "label": "Datetime of Last Exposure to Treatment",
+   "type": "datetime",
+   "core": "Cond",
+   "origin": "Derived",
+   "derived_by": "adam.derive_trt_dates",
+   "rule": "max(EXENDTC, else EXSTDTC) over EX records with a valid dose; a date without time: 23:59:59"
+  },
+  {
+   "name": "TRTETMF",
+   "label": "Time of Last Exposure Imput. Flag",
+   "type": "text",
+   "core": "Cond",
+   "origin": "Derived",
+   "derived_by": "adam.derive_trt_dates",
+   "rule": "'H' if the time of TRTEDTM was imputed, else missing",
+   "codelist": [
+    "H",
+    "M",
+    "S"
+   ]
+  },
+  {
+   "name": "TRTEDT",
+   "label": "Date of Last Exposure to Treatment",
+   "type": "date",
+   "core": "Cond",
+   "origin": "Derived",
+   "derived_by": "adam.derive_trt_dates",
+   "rule": "date part of TRTEDTM"
+  },
+  {
+   "name": "TRTDURD",
+   "label": "Total Treatment Duration (Days)",
+   "type": "integer",
+   "core": "Perm",
+   "origin": "Derived",
+   "derived_by": "adam.derive_trt_dates",
+   "rule": "TRTEDT - TRTSDT + 1"
+  },
+  {
+   "name": "RANDDT",
+   "label": "Date of Randomization",
+   "type": "date",
+   "core": "Perm",
+   "origin": "Derived",
+   "derived_by": "adam.derive_pop_flags",
+   "rule": "DS.DSSTDTC where DSDECOD = 'RANDOMIZED' (DSCAT 'PROTOCOL MILESTONE')"
+  },
+  {
+   "name": "ITTFL",
+   "label": "Intent-To-Treat Population Flag",
+   "type": "text",
+   "core": "Cond",
+   "origin": "Derived",
+   "derived_by": "adam.derive_pop_flags",
+   "rule": "'Y' if RANDDT is not missing, else 'N'",
+   "codelist": [
+    "Y",
+    "N"
+   ]
+  },
+  {
+   "name": "SAFFL",
+   "label": "Safety Population Flag",
+   "type": "text",
+   "core": "Cond",
+   "origin": "Derived",
+   "derived_by": "adam.derive_pop_flags",
+   "rule": "'Y' if TRTSDT is not missing (at least one valid dose), else 'N'",
+   "codelist": [
+    "Y",
+    "N"
+   ]
+  },
+  {
+   "name": "EOTSTT",
+   "label": "End of Treatment Status",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived",
+   "derived_by": "adam.derive_disposition",
+   "rule": "DS (DSCAT 'DISPOSITION EVENT', DSSCAT 'STUDY TREATMENT'): DSDECOD 'COMPLETED' -> 'COMPLETED', another -> 'DISCONTINUED'; no record: 'ONGOING' if the subject was treated (TRTSDT), else missing",
+   "codelist": [
+    "COMPLETED",
+    "DISCONTINUED",
+    "ONGOING"
+   ]
+  },
+  {
+   "name": "DCTREAS",
+   "label": "Reason for Discontinuation of Treatment",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived",
+   "derived_by": "adam.derive_disposition",
+   "rule": "DSDECOD of the end-of-treatment record when EOTSTT = 'DISCONTINUED'"
+  },
+  {
+   "name": "EOSSTT",
+   "label": "End of Study Status",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived",
+   "derived_by": "adam.derive_disposition",
+   "rule": "DS (DSCAT 'DISPOSITION EVENT', DSSCAT 'STUDY PARTICIPATION'): DSDECOD 'COMPLETED' -> 'COMPLETED', another -> 'DISCONTINUED'; no record: 'ONGOING'",
+   "codelist": [
+    "COMPLETED",
+    "DISCONTINUED",
+    "ONGOING"
+   ]
+  },
+  {
+   "name": "EOSDT",
+   "label": "End of Study Date",
+   "type": "date",
+   "core": "Perm",
+   "origin": "Derived",
+   "derived_by": "adam.derive_disposition",
+   "rule": "DSSTDTC of the end-of-study record (partial date: first day of the month / year)"
+  },
+  {
+   "name": "EOSDY",
+   "label": "End of Study Day",
+   "type": "integer",
+   "core": "Perm",
+   "origin": "Derived",
+   "derived_by": "adam.derive_disposition",
+   "rule": "study day of EOSDT relative to TRTSDT (no day 0)"
+  },
+  {
+   "name": "DCSREAS",
+   "label": "Reason for Discontinuation from Study",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived",
+   "derived_by": "adam.derive_disposition",
+   "rule": "DSDECOD of the end-of-study record when EOSSTT = 'DISCONTINUED'"
+  },
+  {
+   "name": "DTHDT",
+   "label": "Date of Death",
+   "type": "date",
+   "core": "Perm",
+   "origin": "Derived",
+   "derived_by": "adam.derive_death",
+   "rule": "DTHDTC; a partial date (YYYY-MM or YYYY) imputed to the first day of the month / year"
+  },
+  {
+   "name": "DTHDTF",
+   "label": "Date of Death Imputation Flag",
+   "type": "text",
+   "core": "Cond",
+   "origin": "Derived",
+   "derived_by": "adam.derive_death",
+   "rule": "'D' if the day was imputed, 'M' if the month and day were, else missing",
+   "codelist": [
+    "D",
+    "M"
+   ]
+  },
+  {
+   "name": "DTHADY",
+   "label": "Relative Day of Death",
+   "type": "integer",
+   "core": "Perm",
+   "origin": "Derived",
+   "derived_by": "adam.derive_death",
+   "rule": "study day of DTHDT relative to TRTSDT (no day 0)"
+  },
+  {
+   "name": "DTHCAUS",
+   "label": "Cause of Death",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived",
+   "derived_by": "adam.derive_death",
+   "rule": "AEDECOD of the AE with AESDTH = 'Y' (the latest), else the DS death term without 'DEATH DUE TO ', for subjects with DTHFL = 'Y'"
+  },
+  {
+   "name": "DTHCAT",
+   "label": "Category for Cause of Death",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived",
+   "derived_by": "adam.derive_death",
+   "rule": "'ADVERSE EVENT' if a fatal AE; 'PROGRESSIVE DISEASE' if DTHCAUS says so; else 'OTHER' (subjects with DTHFL = 'Y')",
+   "codelist": [
+    "ADVERSE EVENT",
+    "PROGRESSIVE DISEASE",
+    "OTHER"
+   ]
+  },
+  {
+   "name": "LDDTHELD",
+   "label": "Elapsed Days from Last Dose to Death",
+   "type": "integer",
+   "core": "Perm",
+   "origin": "Derived",
+   "derived_by": "adam.derive_death",
+   "rule": "DTHDT - TRTEDT"
+  },
+  {
+   "name": "LDDTHGR1",
+   "label": "Last Dose to Death - Days Elapsed Grp 1",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived",
+   "derived_by": "adam.derive_death",
+   "rule": "LDDTHELD <= days: '<=days'; > days: '>days' (days: block argument, default 30)"
+  },
+  {
+   "name": "HEIGHTBL",
+   "label": "Baseline Height (cm)",
+   "type": "float",
+   "core": "Perm",
+   "origin": "Derived",
+   "derived_by": "adam.derive_baseline_vitals",
+   "rule": "VS.VSSTRESN where VSTESTCD = 'HEIGHT' and VSBLFL = 'Y'"
+  },
+  {
+   "name": "WEIGHTBL",
+   "label": "Baseline Weight (kg)",
+   "type": "float",
+   "core": "Perm",
+   "origin": "Derived",
+   "derived_by": "adam.derive_baseline_vitals",
+   "rule": "VS.VSSTRESN where VSTESTCD = 'WEIGHT' and VSBLFL = 'Y'"
+  },
+  {
+   "name": "BMIBL",
+   "label": "Baseline BMI (kg/m2)",
+   "type": "float",
+   "core": "Perm",
+   "origin": "Derived",
+   "derived_by": "adam.derive_baseline_vitals",
+   "rule": "WEIGHTBL / (HEIGHTBL / 100)^2, rounded to 1 decimal (half away from zero)"
+  }
+ ]
+}

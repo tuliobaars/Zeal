@@ -1,0 +1,342 @@
+{
+ "dataset": "ADQS",
+ "label": "Questionnaire Analysis Dataset",
+ "structure": "FKSI-19 subscale scores by visit.",
+ "class": "BASIC DATA STRUCTURE",
+ "keys": [
+  "USUBJID",
+  "PARAMCD",
+  "AVISIT"
+ ],
+ "analysis_keys": [
+  "USUBJID",
+  "PARAMCD",
+  "AVISIT"
+ ],
+ "source": "QS",
+ "standard": "ADaMIG 1.3 / synthetic zeal-diff-workbench domain",
+ "variables": [
+  {
+   "name": "STUDYID",
+   "label": "Study Identifier",
+   "type": "text",
+   "core": "Req",
+   "origin": "Derived"
+  },
+  {
+   "name": "USUBJID",
+   "label": "Unique Subject Identifier",
+   "type": "text",
+   "core": "Req",
+   "origin": "Derived"
+  },
+  {
+   "name": "SUBJID",
+   "label": "Subject Identifier for the Study",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived"
+  },
+  {
+   "name": "SITEID",
+   "label": "Study Site Identifier",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived"
+  },
+  {
+   "name": "AGE",
+   "label": "Age",
+   "type": "integer",
+   "core": "Perm",
+   "origin": "Derived"
+  },
+  {
+   "name": "AGEU",
+   "label": "Age Units",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived"
+  },
+  {
+   "name": "AGEGR1",
+   "label": "Pooled Age Group 1",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived"
+  },
+  {
+   "name": "SEX",
+   "label": "Sex",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived"
+  },
+  {
+   "name": "RACE",
+   "label": "Race",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived"
+  },
+  {
+   "name": "ETHNIC",
+   "label": "Ethnicity",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived"
+  },
+  {
+   "name": "COUNTRY",
+   "label": "Country",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived"
+  },
+  {
+   "name": "REGION1",
+   "label": "Geographic Region 1",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived"
+  },
+  {
+   "name": "ARM",
+   "label": "Description of Planned Arm",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived"
+  },
+  {
+   "name": "ARMCD",
+   "label": "Planned Arm Code",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived"
+  },
+  {
+   "name": "ACTARM",
+   "label": "Description of Actual Arm",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived"
+  },
+  {
+   "name": "ACTARMCD",
+   "label": "Actual Arm Code",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived"
+  },
+  {
+   "name": "TRT01P",
+   "label": "Planned Treatment for Period 01",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived"
+  },
+  {
+   "name": "TRT01A",
+   "label": "Actual Treatment for Period 01",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived"
+  },
+  {
+   "name": "TRTSDT",
+   "label": "Date of First Exposure to Treatment",
+   "type": "date",
+   "core": "Perm",
+   "origin": "Derived"
+  },
+  {
+   "name": "TRTEDT",
+   "label": "Date of Last Exposure to Treatment",
+   "type": "date",
+   "core": "Perm",
+   "origin": "Derived"
+  },
+  {
+   "name": "RANDDT",
+   "label": "Date of Randomization",
+   "type": "date",
+   "core": "Perm",
+   "origin": "Derived"
+  },
+  {
+   "name": "SAFFL",
+   "label": "Safety Population Flag",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived"
+  },
+  {
+   "name": "ITTFL",
+   "label": "Intent-To-Treat Population Flag",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived"
+  },
+  {
+   "name": "DTHFL",
+   "label": "Subject Death Flag",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived"
+  },
+  {
+   "name": "EOSSTT",
+   "label": "End of Study Status",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived"
+  },
+  {
+   "name": "TRTP",
+   "label": "Planned Treatment",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived"
+  },
+  {
+   "name": "TRTA",
+   "label": "Actual Treatment",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived"
+  },
+  {
+   "name": "PARAMCD",
+   "label": "Parameter Code",
+   "type": "text",
+   "core": "Req",
+   "origin": "Derived"
+  },
+  {
+   "name": "PARAM",
+   "label": "Parameter",
+   "type": "text",
+   "core": "Req",
+   "origin": "Derived"
+  },
+  {
+   "name": "PARAMN",
+   "label": "Parameter (N)",
+   "type": "integer",
+   "core": "Perm",
+   "origin": "Derived"
+  },
+  {
+   "name": "PARCAT1",
+   "label": "Parameter Category 1",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived"
+  },
+  {
+   "name": "AVISIT",
+   "label": "Analysis Visit",
+   "type": "text",
+   "core": "Req",
+   "origin": "Derived"
+  },
+  {
+   "name": "AVISITN",
+   "label": "Analysis Visit (N)",
+   "type": "float",
+   "core": "Req",
+   "origin": "Derived"
+  },
+  {
+   "name": "ADT",
+   "label": "Analysis Date",
+   "type": "date",
+   "core": "Perm",
+   "origin": "Derived"
+  },
+  {
+   "name": "ADY",
+   "label": "Analysis Relative Day",
+   "type": "integer",
+   "core": "Perm",
+   "origin": "Derived"
+  },
+  {
+   "name": "AVAL",
+   "label": "Analysis Value",
+   "type": "float",
+   "core": "Req",
+   "origin": "Derived"
+  },
+  {
+   "name": "AVALU",
+   "label": "Analysis Value Unit",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived"
+  },
+  {
+   "name": "BASE",
+   "label": "Baseline Value",
+   "type": "float",
+   "core": "Req",
+   "origin": "Derived"
+  },
+  {
+   "name": "CHG",
+   "label": "Change from Baseline",
+   "type": "float",
+   "core": "Req",
+   "origin": "Derived"
+  },
+  {
+   "name": "PCHG",
+   "label": "Percent Change from Baseline",
+   "type": "float",
+   "core": "Req",
+   "origin": "Derived"
+  },
+  {
+   "name": "ABLFL",
+   "label": "Baseline Record Flag",
+   "type": "text",
+   "core": "Req",
+   "origin": "Derived"
+  },
+  {
+   "name": "ANL01FL",
+   "label": "Analysis Flag 01",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived"
+  },
+  {
+   "name": "ONTRTFL",
+   "label": "On Treatment Record Flag",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived"
+  },
+  {
+   "name": "SRCDOM",
+   "label": "Source Data",
+   "type": "text",
+   "core": "Perm",
+   "origin": "Derived"
+  },
+  {
+   "name": "SRCSEQ",
+   "label": "Source Sequence Number",
+   "type": "integer",
+   "core": "Perm",
+   "origin": "Derived"
+  },
+  {
+   "name": "ABLFL2",
+   "label": "Baseline Record Flag 2",
+   "type": "text",
+   "core": "Req",
+   "origin": "Derived"
+  }
+ ]
+}

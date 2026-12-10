@@ -145,7 +145,7 @@ def link(route: str, mode: str = "host", key: str | None = None) -> str:
         return f"/{base}{qs}"
     if base == "tutorial":
         return "/canvas" + qs + "#tutorial"
-    if base in ("tracker", "dashboard", "admin", "account", "login", "logout"):
+    if base in ("tracker", "dashboard", "admin", "account", "login", "logout", "sdtm", "diff", "protocols"):
         return "/" + base + qs
     return "/app" + qs + "#/" + route
 
@@ -227,6 +227,15 @@ def header(mode: str = "host", key: str | None = None, tools: str = "", titles: 
             f'<a role="menuitem" href="{L("why-ard")}" data-nav="why-ard"><b>Why ARD</b><small>The story: your tables are data, start keeping them (five minutes)</small></a>'
             f'<a role="menuitem" href="{L("tutorial")}" data-nav="tutorial"><b>Tutorial</b><small>Eight short lessons on a canvas of their own</small></a>'
             '</div></div>']
+    if mode != "offline":
+        nav.append(
+            '<div class="zl-menu" data-menu="suite"><button type="button" class="zl-nav-btn" data-nav="suite" aria-haspopup="true" aria-expanded="false" title="SDTM Studio, Diff Workbench, and Protocols & QC">'
+            f'{icon("grid")}<span class="zl-nav-label">Suite</span>{icon("chevron", 12)}</button>'
+            '<div class="zl-drop" role="menu" aria-label="Suite" hidden>'
+            f'<a role="menuitem" href="{L("sdtm")}" data-nav="sdtm"><b>SDTM Studio</b><small>Raw EDC to 19 SDTM domains, conformance rules, R/SAS codegen</small></a>'
+            f'<a role="menuitem" href="{L("diff")}" data-nav="diff"><b>Diff Workbench</b><small>ADaM parity, contracts, rules, data-cut drift &amp; live QC</small></a>'
+            f'<a role="menuitem" href="{L("protocols")}" data-nav="protocols"><b>Protocols &amp; QC</b><small>Clinical protocols, TLG catalog, specs &amp; deliverable sign-off</small></a>'
+            '</div></div>')
     report = ('<div class="zl-menu" data-menu="report"><button type="button" class="zl-iconbtn zl-report-btn" aria-haspopup="true" aria-expanded="false" '
               f'title="The report: the cards added to it from the pages" aria-label="Report">{icon("file")}<span class="zl-report-n" hidden>0</span></button>'
               '<div class="zl-drop zl-drop-right" role="menu" aria-label="Report" hidden>'
@@ -253,6 +262,7 @@ def header(mode: str = "host", key: str | None = None, tools: str = "", titles: 
         f'title="The team: the tracker, the dashboard, your account" aria-label="Team">{icon("users", 15)}<span class="zl-team-label">Team</span></button>'
         '<div class="zl-drop zl-drop-right" role="menu" aria-label="Team" hidden><div class="zl-team-who" data-team="who"></div>'
         f'<a role="menuitem" href="{L("tracker")}" data-nav="tracker"><b>Tracker</b><small>Tasks, risks, QC: who does what (FL, SL), and where it stands</small></a>'
+        f'<a role="menuitem" href="{L("protocols")}" data-nav="protocols"><b>Protocols &amp; QC</b><small>Protocol specs, TLG catalog, deliverables &amp; QC sign-off</small></a>'
         f'<a role="menuitem" href="{L("dashboard")}" data-nav="dashboard"><b>Dashboard</b><small>Progress, status, everyone\'s load, QC, risks</small></a>'
         f'<a role="menuitem" href="{L("admin")}" data-team="admin" data-nav="admin"><b>Administration</b><small>Accounts and roles, access, the activity log</small></a>'
         f'<a role="menuitem" href="{L("account")}" data-team="account"><b>My account</b><small>Your password</small></a>'
@@ -277,7 +287,10 @@ def index(mode="host", key=None, catalog: list | None = None) -> list[dict]:
              ("Learn ARD", "learn-ard", "The ARD, row by row"), ("Why ARD", "why-ard", "The story"),
              ("Tutorial", "tutorial", "Eight lessons"), ("Report", "report", "The report's preview")]
     if mode != "offline":
-        views += [("Tracker", "tracker", "Tasks, risks, QC: who does what"), ("Dashboard", "dashboard", "The tracker in charts"),
+        views += [("SDTM Studio", "sdtm", "Raw EDC to 19 SDTM domains, conformance & codegen"),
+                  ("Diff Workbench", "diff", "ADaM parity, contracts, data-cut drift & live QC"),
+                  ("Protocols & QC", "protocols", "Clinical protocols, TLG specs & QC sign-off"),
+                  ("Tracker", "tracker", "Tasks, risks, QC: who does what"), ("Dashboard", "dashboard", "The tracker in charts"),
                   ("Administration", "admin", "Accounts, access, activity")]
     for label, r, sub in views:
         if mode == "offline" and r == "board":

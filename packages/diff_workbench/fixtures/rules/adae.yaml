@@ -1,0 +1,46 @@
+# Synthetic example rule pack for adverse events (ADAE, OCCDS).
+name: ADAE occurrence checks
+version: 1
+defaults:
+  dataset: ADAE
+
+rules:
+  - id: ADAE-RECORDID
+    type: cross_column
+    description: The synthetic record key is USUBJID|AESEQ.
+    where: RECORD_ID is not None
+    assert: RECORD_ID == USUBJID + "|" + text(AESEQ)
+
+  - id: ADAE-SOC
+    type: cross_column
+    description: AEBODSYS and AESOC carry the same primary system organ class.
+    assert: AEBODSYS == AESOC
+
+  - id: ADAE-ANL01FL
+    type: cross_column
+    description: The analysis flag selects treatment-emergent events.
+    assert: ANL01FL == TRTEMFL
+
+  - id: ADAE-SMQSCOPE
+    type: conditional
+    description: A matched SMQ has a BROAD or NARROW scope.
+    when: SMQ01NAM is not None
+    then: SMQ01SC in ("BROAD", "NARROW")
+
+  - id: ADAE-TOXGR
+    type: cross_column
+    description: CTCAE grade is 1-5.
+    assert: AETOXGR in ("1", "2", "3", "4", "5")
+
+  - id: ADAE-TEAE-SAFFL
+    type: conditional
+    description: Treatment-emergent events belong to safety-population subjects.
+    when: TRTEMFL == "Y"
+    then: SAFFL == "Y"
+
+  - id: ADAE-SERIOUS-GRADE
+    type: conditional
+    severity: warning
+    description: Serious events in this study are expected to be grade 3 or higher.
+    when: AESER == "Y"
+    then: num(AETOXGR) >= 3

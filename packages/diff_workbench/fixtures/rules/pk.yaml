@@ -1,0 +1,61 @@
+# Synthetic example rule pack for pharmacokinetics (ADPC concentrations, ADPP parameters).
+name: PK checks
+version: 1
+
+rules:
+  - id: ADPC-BLQ
+    type: conditional
+    dataset: ADPC
+    description: Samples below the limit of quantitation have no numeric AVAL; quantified ones do.
+    when: AVALC == "BLQ"
+    then: AVAL is None
+    otherwise: AVAL is not None
+
+  - id: ADPC-LLOQ
+    type: conditional
+    dataset: ADPC
+    description: Quantified concentrations are at or above LLOQ.
+    when: AVAL is not None
+    then: AVAL >= LLOQ
+
+  - id: ADPC-NRELTM
+    type: cross_column
+    dataset: ADPC
+    description: The nominal time matches the analysis timepoint.
+    assert: ATPTN == NRELTM
+
+  - id: ADPC-ARELTM
+    type: tolerance
+    dataset: ADPC
+    severity: warning
+    description: Actual sampling time within 0.3 h or 6% of nominal.
+    actual: ARELTM
+    expected: NRELTM
+    abs_tol: 0.3
+    rel_tol: 0.06
+
+  - id: ADPC-ADY
+    type: cross_column
+    dataset: ADPC
+    description: ADY is the study day of the sample date.
+    assert: ADY == study_day(ADTM, TRTSDT)
+
+  - id: ADPP-UNIT
+    type: conditional
+    dataset: ADPP
+    description: Time parameters are in hours.
+    when: PARAMCD in ("TMAX", "TLST")
+    then: AVALU == "h"
+
+  - id: ADPP-CONCUNIT
+    type: conditional
+    dataset: ADPP
+    description: Concentration parameters are in ng/mL.
+    when: PARAMCD in ("CMAX", "CLST")
+    then: AVALU == "ng/mL"
+
+  - id: ADPP-POSITIVE
+    type: cross_column
+    dataset: ADPP
+    description: PK parameters are non-negative.
+    assert: AVAL >= 0

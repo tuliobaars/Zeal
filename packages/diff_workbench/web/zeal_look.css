@@ -1,0 +1,59 @@
+/* SPDX-License-Identifier: MIT
+ * Zeal look: subtle table striping, tinted action buttons, light/dark tokens. */
+:root {
+  --zl-zebra: color-mix(in srgb, var(--zl-teal-500) 6%, transparent);
+  --zl-zebra-head: color-mix(in srgb, var(--zl-teal-500) 11%, var(--zl-panel));
+  --zl-zebra-hover: color-mix(in srgb, var(--zl-mint-500) 16%, transparent);
+}
+html[data-zl-theme="dark"] {
+  --zl-zebra: color-mix(in srgb, var(--zl-teal-300) 7%, transparent);
+  --zl-zebra-head: color-mix(in srgb, var(--zl-teal-300) 12%, var(--zl-panel));
+  --zl-zebra-hover: color-mix(in srgb, var(--zl-mint-400) 14%, transparent);
+}
+
+.dw-table tbody tr:nth-child(even) > td { background-color: var(--zl-zebra); }
+.dw-table thead th { background-color: var(--zl-zebra-head); }
+.dw-table tbody tr:hover > td { background-color: var(--zl-zebra-hover); }
+
+.zl-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--tn-r-sm);
+  border: 1px solid color-mix(in srgb, var(--zl-teal-600) 26%, var(--zl-line));
+  background: color-mix(in srgb, var(--zl-teal-500) 8%, var(--zl-panel));
+  color: var(--zl-teal-900);
+  font-family: var(--zl-font);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--tn-fast) var(--tn-ease), border-color var(--tn-fast) var(--tn-ease);
+}
+.zl-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--zl-teal-500) 16%, var(--zl-panel));
+  border-color: color-mix(in srgb, var(--zl-teal-600) 45%, var(--zl-line));
+}
+.zl-btn:focus-visible {
+  outline: 2px solid var(--zl-focus);
+  outline-offset: 2px;
+}
+.zl-btn:is([data-act="import"], [data-act="export"]) {
+  background: color-mix(in srgb, var(--zl-violet-500) 11%, var(--zl-panel));
+  border-color: color-mix(in srgb, var(--zl-violet-600) 32%, var(--zl-line));
+  color: var(--zl-violet-900);
+}
+.zl-btn:is([data-act="import"], [data-act="export"]):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--zl-violet-500) 20%, var(--zl-panel));
+  border-color: color-mix(in srgb, var(--zl-violet-700) 50%, var(--zl-line));
+}
+html[data-zl-theme="dark"] .zl-btn {
+  background: color-mix(in srgb, var(--zl-teal-400) 12%, var(--zl-panel));
+  border-color: color-mix(in srgb, var(--zl-teal-300) 28%, var(--zl-line));
+  color: var(--zl-teal-100);
+}
+html[data-zl-theme="dark"] .zl-btn:is([data-act="import"], [data-act="export"]) {
+  background: color-mix(in srgb, var(--zl-violet-400) 16%, var(--zl-panel));
+  border-color: color-mix(in srgb, var(--zl-violet-300) 32%, var(--zl-line));
+  color: var(--zl-violet-100);
+}

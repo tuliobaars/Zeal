@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+node_modules/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# OS & editor
+.DS_Store
+.vscode/
+.idea/
+
+# Generated outputs
+demo_output/
+*.tmp
+
+# Workbench outputs
+quickstart_output/
+*.whl
+.coverage.*

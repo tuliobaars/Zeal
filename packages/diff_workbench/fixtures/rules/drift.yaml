@@ -1,0 +1,64 @@
+# Synthetic example drift monitors: compare a candidate transfer against its baseline.
+# Drift rules only run in `diff` / `parity` (they need both sides).
+name: Baseline vs candidate drift monitors
+version: 1
+defaults:
+  severity: warning
+
+rules:
+  - id: DRIFT-ROWCOUNT
+    type: drift
+    description: Record counts move by less than 2% between transfers (every dataset).
+    metric: row_count
+    max_rel_change: 0.02
+
+  - id: DRIFT-ADSL-AGE
+    type: drift
+    dataset: ADSL
+    description: Mean age moves by less than 2 years.
+    metric: mean
+    column: AGE
+    max_abs_change: 2
+
+  - id: DRIFT-ADSL-SEX
+    type: drift
+    dataset: ADSL
+    description: The sex distribution moves by less than 5 percentage points.
+    metric: category_share
+    column: SEX
+    max_abs_change: 0.05
+
+  - id: DRIFT-ADAE-GRADE
+    type: drift
+    dataset: ADAE
+    description: The grade distribution moves by less than 10 percentage points.
+    metric: category_share
+    column: AETOXGR
+    max_abs_change: 0.10
+
+  - id: DRIFT-ADLB-MEAN
+    type: drift
+    dataset: ADLB
+    description: Per-parameter mean AVAL moves by less than 5%.
+    metric: mean
+    column: AVAL
+    by: [PARAMCD]
+    max_rel_change: 0.05
+
+  - id: DRIFT-ADLB-MISSING
+    type: drift
+    dataset: ADLB
+    description: Per-parameter missing-AVAL rate moves by less than 2 percentage points.
+    metric: null_rate
+    column: AVAL
+    by: PARAMCD
+    max_abs_change: 0.02
+
+  - id: DRIFT-FINDINGS-MEAN
+    type: drift
+    datasets: [ADVS, ADEG, ADQS]
+    description: Per-parameter mean AVAL of findings moves by less than 5%.
+    metric: mean
+    column: AVAL
+    by: [PARAMCD]
+    max_rel_change: 0.05

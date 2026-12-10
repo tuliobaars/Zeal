@@ -285,3 +285,7 @@ select.zl-select { padding: .32rem 1.8rem .32rem .55rem; border-radius: 8px; bor
   background: var(--zl-panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%235E6561' stroke-width='1.6' stroke-linecap='round' d='m4 6 4 4 4-4'/%3E%3C/svg%3E") no-repeat right .5rem center / 14px; appearance: none; max-width: 100%; }
 .za-toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 70; padding: 9px 16px; border-radius: 10px;
   background: var(--zl-neutral-900); color: var(--zl-neutral-50); font-size: 13px; box-shadow: 0 12px 32px rgba(20, 29, 24, .25); display: flex; gap: 10px; align-items: center; }
+/* ---- embedded suite plugin viewport (/sdtm, /diff, /protocols) ------------------------------------ */
+.zl-plugin-wrap { width: 100%; height: calc(100vh - 54px); margin: 0; padding: 0; overflow: hidden; background: var(--zl-bg); }
+.zl-plugin-frame { width: 100%; height: 100%; border: 0; display: block; background: var(--zl-bg); }
+body.zl-body:has(.zl-plugin-wrap) .zl-main { padding: 0; max-width: none; }

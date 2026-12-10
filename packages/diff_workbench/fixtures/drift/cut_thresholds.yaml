@@ -1,0 +1,82 @@
+# Synthetic example: drift thresholds for successive data cuts (IA1 -> IA2 -> FINAL).
+# Used by:  python3 -m diff_workbench drift cuts/IA1 cuts/IA2 cuts/FINAL --thresholds fixtures/drift/cut_thresholds.yaml
+name: Synthetic study data-cut drift thresholds
+version: 1
+
+profile:
+  subject_column: USUBJID
+  status_column: EOSSTT            # subjects whose status becomes DISCONTINUED count as attrition
+  discontinued_values: [DISCONTINUED]
+  visit_column: AVISIT             # subjects per analysis visit, per cut
+  by:
+    ADLB: [PARAMCD]                # numeric drift per lab parameter
+  psi_bins: 10
+
+defaults:
+  severity: warning
+  against: previous                # compare each cut with the one before (or: reference = first cut)
+
+thresholds:
+  - id: COHORT-LOST
+    metric: lost_subjects
+    severity: error
+    max: 0
+    description: A subject present in an earlier cut must not disappear.
+
+  - id: COHORT-ATTRITION
+    metric: attrition_rate
+    dataset: ADSL
+    max: 0.15
+    description: Fewer than 15% of the previous cut's subjects discontinue or disappear.
+
+  - id: ROWS-SHRINK
+    metric: row_count_rel_change
+    severity: error
+    min: 0
+    description: A later cut never has fewer records.
+
+  - id: LAB-MISSING
+    metric: null_rate_delta
+    dataset: ADLB
+    column: AVAL
+    severity: error
+    max: 0.05
+    description: The share of missing lab results rises by less than 5 points.
+
+  - id: LAB-PSI
+    metric: psi
+    dataset: ADLB
+    column: AVAL
+    max: 0.25
+    description: Per-parameter lab value distribution is stable (PSI < 0.25).
+
+  - id: LAB-MEAN
+    metric: mean_rel_change
+    dataset: ADLB
+    column: AVAL
+    max: 0.25
+    description: Per-parameter mean lab value moves by less than 25%.
+
+  - id: ADSL-MIX
+    metric: category_shift
+    dataset: ADSL
+    columns: [SEX, COUNTRY, REGION1]
+    max: 0.25
+    description: Demographic mix moves by less than 25 points (small early cuts are noisy).
+
+  - id: ADSL-CODELIST
+    metric: lost_categories
+    dataset: ADSL
+    columns: [SEX, RACE, ETHNIC]
+    severity: error
+    max: 0
+    description: >-
+      A controlled term used in an earlier cut must not vanish (codelist change). New terms
+      appear naturally while a cohort grows, so this watches for lost ones.
+
+  - id: ADSL-AGE
+    metric: mean_abs_change
+    dataset: ADSL
+    column: AGE
+    max: 5
+    description: Mean age moves by less than 5 years.

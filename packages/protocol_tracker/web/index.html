@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en" data-zl-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Zeal Protocol &amp; Deliverable Tracker</title>
+  <link rel="stylesheet" href="zeal_tokens.css">
+  <link rel="stylesheet" href="zeal_base.css">
+  <link rel="stylesheet" href="zeal_board.css">
+  <link rel="stylesheet" href="zeal_team.css">
+</head>
+<body>
+  <div id="pt-app" class="pt-app">
+    <header class="pt-header">
+      <div class="pt-brand">
+        <span class="pt-brand-mark" aria-hidden="true">Z</span>
+        <span>Zeal Protocol Tracker</span>
+        <span class="pt-brand-sub" id="pt-mode-badge">v1</span>
+      </div>
+      <nav class="pt-nav" role="tablist" aria-label="Tracker sections">
+        <button type="button" class="pt-nav-btn" role="tab" data-view="tracker" aria-selected="true">
+          Deliverables <span class="pt-nav-badge" id="pt-badge-deliverables">0</span>
+        </button>
+        <button type="button" class="pt-nav-btn" role="tab" data-view="catalog" aria-selected="false">
+          TLG Catalog <span class="pt-nav-badge" id="pt-badge-catalog">0</span>
+        </button>
+        <button type="button" class="pt-nav-btn" role="tab" data-view="studies" aria-selected="false">
+          Studies &amp; Milestones <span class="pt-nav-badge" id="pt-badge-studies">0</span>
+        </button>
+        <button type="button" class="pt-nav-btn" role="tab" data-view="specs" aria-selected="false">
+          Spec Traceability
+        </button>
+        <button type="button" class="pt-nav-btn" role="tab" data-view="protocols" aria-selected="false">
+          Protocols &amp; Flags <span class="pt-nav-badge" id="pt-badge-flags">0</span>
+        </button>
+        <button type="button" class="pt-nav-btn" role="tab" data-view="dashboard" aria-selected="false">
+          Dashboard
+        </button>
+      </nav>
+      <div class="pt-header-right">
+        <label class="zt-muted" for="pt-study-select">Study</label>
+        <select id="pt-study-select" class="zl-select" aria-label="Filter by study">
+          <option value="">All Studies</option>
+        </select>
+        <button type="button" class="zl-btn" id="pt-theme-btn" title="Toggle light or dark theme">Dark mode</button>
+        <div class="pt-actor" id="pt-actor" aria-live="polite"></div>
+      </div>
+    </header>
+
+    <main class="pt-main">
+      <!-- Deliverables Spreadsheet View -->
+      <section class="pt-view pt-view-grid" id="pt-view-tracker" data-panel="tracker">
+        <div class="pt-toolbar">
+          <input type="search" id="pt-deliv-search" class="zl-input zt-search" placeholder="Search code, title, owner, template..." aria-label="Search deliverables">
+          <select id="pt-deliv-status" class="zl-select" aria-label="Filter by status">
+            <option value="">All statuses</option>
+          </select>
+          <select id="pt-deliv-type" class="zl-select" aria-label="Filter by type">
+            <option value="">All types</option>
+          </select>
+          <select id="pt-deliv-priority" class="zl-select" aria-label="Filter by priority">
+            <option value="">All priorities</option>
+          </select>
+          <span class="zt-grow"></span>
+          <button type="button" class="zl-btn zl-btn-primary" id="pt-btn-new-deliv" data-requires="lead">+ Deliverable</button>
+          <button type="button" class="zl-btn" id="pt-btn-import-csv" data-requires="lead">Import CSV</button>
+          <button type="button" class="zl-btn" id="pt-btn-export-csv">Export CSV</button>
+          <button type="button" class="zl-btn" id="pt-btn-export-json">Export JSON</button>
+        </div>
+        <div class="pt-split pt-no-drawer" id="pt-tracker-split">
+          <div class="zt-grid-wrap" id="pt-deliv-grid" tabindex="0" role="grid" aria-label="Deliverable tracker table"></div>
+          <aside class="pt-drawer" id="pt-deliv-drawer" hidden aria-label="Deliverable details and specification"></aside>
+        </div>
+        <div class="zt-foot">
+          <span id="pt-deliv-count">0 deliverables</span>
+          <span class="zt-grow"></span>
+          <span class="zt-muted">Click any row to inspect specification metadata, transition workflow status, or view audit history.</span>
+        </div>
+      </section>
+
+      <!-- TLG Catalog Browser View -->
+      <section class="pt-view" id="pt-view-catalog" data-panel="catalog" hidden>
+        <div class="pt-toolbar">
+          <input type="search" id="zl-catalog-q" class="zl-input zt-search" placeholder="Search template ID, title, topic, dataset..." aria-label="Search TLG catalog">
+          <select id="pt-cat-topic" class="zl-select" aria-label="Filter by topic">
+            <option value="">All topics</option>
+          </select>
+          <select id="pt-cat-type" class="zl-select" aria-label="Filter by output type">
+            <option value="">All output types</option>
+          </select>
+          <select id="pt-cat-source" class="zl-select" aria-label="Filter by source catalog">
+            <option value="">All catalogs</option>
+          </select>
+          <select id="pt-cat-dataset" class="zl-select" aria-label="Filter by CDISC dataset">
+            <option value="">All datasets</option>
+          </select>
+          <label class="zt-mine"><input type="checkbox" id="pt-cat-featured"> Featured</label>
+          <label class="zt-mine"><input type="checkbox" id="pt-cat-ard"> ARD-ready</label>
+          <span class="zt-grow"></span>
+          <span class="zt-muted" id="pt-cat-count">0 templates</span>
+        </div>
+        <div class="pt-catalog-grid" id="pt-catalog-grid"></div>
+      </section>
+
+      <!-- Studies & Milestones View -->
+      <section class="pt-view" id="pt-view-studies" data-panel="studies" hidden>
+        <div class="pt-toolbar">
+          <h2 style="margin:0;font-size:18px;">Registered Clinical Studies &amp; Protocols</h2>
+          <span class="zt-grow"></span>
+          <button type="button" class="zl-btn zl-btn-primary" id="pt-btn-new-study" data-requires="lead">+ Register Study</button>
+        </div>
+        <div class="pt-studies-grid" id="pt-studies-grid"></div>
+      </section>
+
+      <!-- Spec Traceability View -->
+      <section class="pt-view" id="pt-view-specs" data-panel="specs" hidden>
+        <div class="pt-toolbar">
+          <h2 style="margin:0;font-size:18px;">Specification Metadata &amp; Traceability Matrix</h2>
+          <span class="zt-grow"></span>
+          <span class="zt-muted" id="pt-spec-summary"></span>
+        </div>
+        <div id="pt-specs-table-wrap"></div>
+      </section>
+
+      <!-- Protocol Versions, v1-vs-v2 Diff & Impact Flags View -->
+      <section class="pt-view" id="pt-view-protocols" data-panel="protocols" hidden>
+        <div class="pt-toolbar">
+          <h2 style="margin:0;font-size:18px;">Protocol &amp; SAP Versions</h2>
+          <span class="zt-muted" id="pt-proto-study-note"></span>
+          <span class="zt-grow"></span>
+          <button type="button" class="zl-btn zl-btn-primary" id="pt-btn-import-protocol" data-requires="lead">Import Protocol / SAP</button>
+        </div>
+        <div class="pt-proto-grid">
+          <div class="pt-proto-side">
+            <section class="pt-card" id="pt-versions" aria-label="Stored document versions"></section>
+            <section class="pt-card" id="pt-flags-panel" aria-label="Open impact flags"></section>
+            <section class="pt-card" id="pt-synthetic" aria-label="Synthetic test documents" data-requires="live"></section>
+          </div>
+          <section class="pt-card pt-diff-card" aria-label="Version diff viewer">
+            <div class="pt-diff-controls">
+              <label class="pt-field">Document
+                <select class="zl-select" id="pt-diff-type">
+                  <option value="protocol">Protocol</option>
+                  <option value="sap">SAP</option>
+                </select>
+              </label>
+              <label class="pt-field">From<select class="zl-select" id="pt-diff-from"></select></label>
+              <label class="pt-field">To<select class="zl-select" id="pt-diff-to"></select></label>
+              <button type="button" class="zl-btn" id="pt-diff-run">Compare</button>
+            </div>
+            <div id="pt-diff-view" class="pt-diff-view"></div>
+          </section>
+        </div>
+      </section>
+
+      <!-- Dashboard View -->
+      <section class="pt-view" id="pt-view-dashboard" data-panel="dashboard" hidden>
+        <div id="zt-dashboard"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Shared Modal Dialog -->
+  <div class="pt-modal-backdrop" id="pt-modal-backdrop" hidden>
+    <div class="pt-modal" role="dialog" aria-modal="true" aria-labelledby="pt-modal-title">
+      <div class="pt-modal-head">
+        <h3 id="pt-modal-title">Dialog</h3>
+        <button type="button" class="zl-btn zl-btn-sm" id="pt-modal-close" aria-label="Close dialog">&times;</button>
+      </div>
+      <div class="pt-modal-body" id="pt-modal-body"></div>
+      <div class="pt-modal-foot" id="pt-modal-foot"></div>
+    </div>
+  </div>
+
+  <script src="zeal_catalog.js"></script>
+  <script src="zeal_dashboard.js"></script>
+  <script src="zeal_tracker.js"></script>
+</body>
+</html>

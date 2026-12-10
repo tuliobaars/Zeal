@@ -1,0 +1,1082 @@
+{
+ "$comment": "SDTM domains Zeal maps from raw EDC (and its bundled fixtures provide for the ADSL pipeline). A subset of SDTMIG 3.4: required and expected variables only, plus the keys that make a record unique. 'ct' lists controlled terms the fixtures must stay within (sponsor-extensible lists are marked open). 'coded' lists the variables holding controlled terms: the pipeline and the QC program read them trimmed and in upper case (SDTM as delivered is sometimes padded or in lower case).",
+ "standard": "SDTMIG 3.4 (subset)",
+ "domains": {
+  "DM": {
+   "label": "Demographics",
+   "keys": [
+    "STUDYID",
+    "USUBJID"
+   ],
+   "vars": [
+    "STUDYID",
+    "DOMAIN",
+    "USUBJID",
+    "SUBJID",
+    "RFSTDTC",
+    "RFENDTC",
+    "RFXSTDTC",
+    "RFXENDTC",
+    "RFICDTC",
+    "RFPENDTC",
+    "DTHDTC",
+    "DTHFL",
+    "SITEID",
+    "INVID",
+    "AGE",
+    "AGEU",
+    "SEX",
+    "RACE",
+    "ETHNIC",
+    "ARMCD",
+    "ARM",
+    "ACTARMCD",
+    "ACTARM",
+    "COUNTRY"
+   ],
+   "ct": {
+    "SEX": [
+     "F",
+     "M",
+     "U"
+    ],
+    "AGEU": [
+     "YEARS"
+    ],
+    "DTHFL": [
+     "Y",
+     ""
+    ],
+    "ETHNIC": [
+     "HISPANIC OR LATINO",
+     "NOT HISPANIC OR LATINO",
+     "NOT REPORTED",
+     "UNKNOWN"
+    ],
+    "RACE": [
+     "AMERICAN INDIAN OR ALASKA NATIVE",
+     "ASIAN",
+     "BLACK OR AFRICAN AMERICAN",
+     "NATIVE HAWAIIAN OR OTHER PACIFIC ISLANDER",
+     "WHITE",
+     "MULTIPLE",
+     "OTHER",
+     "UNKNOWN",
+     "NOT REPORTED"
+    ]
+   },
+   "coded": [
+    "AGEU",
+    "SEX",
+    "RACE",
+    "ETHNIC",
+    "ARMCD",
+    "ACTARMCD",
+    "COUNTRY",
+    "DTHFL"
+   ]
+  },
+  "SUPPDM": {
+   "label": "Supplemental Qualifiers for DM",
+   "keys": [
+    "STUDYID",
+    "USUBJID",
+    "QNAM"
+   ],
+   "vars": [
+    "STUDYID",
+    "RDOMAIN",
+    "USUBJID",
+    "IDVAR",
+    "IDVARVAL",
+    "QNAM",
+    "QLABEL",
+    "QVAL",
+    "QORIG"
+   ],
+   "ct": {
+    "RDOMAIN": [
+     "DM"
+    ]
+   },
+   "coded": [
+    "RDOMAIN",
+    "QNAM"
+   ],
+   "qnams": {
+    "STRATA1": {
+     "label": "Stratification Factor 1",
+     "origin": "CRF",
+     "type": "text",
+     "values": [
+      "A",
+      "B",
+      "C"
+     ]
+    },
+    "STRATA2": {
+     "label": "Stratification Factor 2",
+     "origin": "CRF",
+     "type": "text",
+     "values": [
+      "S1",
+      "S2"
+     ]
+    },
+    "BMRKR1": {
+     "label": "Continuous Level Biomarker 1",
+     "origin": "eDT",
+     "type": "float"
+    },
+    "BMRKR2": {
+     "label": "Categorical Level Biomarker 2",
+     "origin": "eDT",
+     "type": "text",
+     "values": [
+      "LOW",
+      "MEDIUM",
+      "HIGH"
+     ]
+    }
+   }
+  },
+  "EX": {
+   "label": "Exposure",
+   "keys": [
+    "STUDYID",
+    "USUBJID",
+    "EXSEQ"
+   ],
+   "vars": [
+    "STUDYID",
+    "DOMAIN",
+    "USUBJID",
+    "EXSEQ",
+    "EXTRT",
+    "EXDOSE",
+    "EXDOSU",
+    "EXDOSFRM",
+    "EXROUTE",
+    "EXSTDTC",
+    "EXENDTC",
+    "EPOCH"
+   ],
+   "ct": {
+    "EXDOSU": [
+     "mg"
+    ],
+    "EPOCH": [
+     "TREATMENT"
+    ]
+   },
+   "coded": [
+    "EPOCH"
+   ]
+  },
+  "DS": {
+   "label": "Disposition",
+   "keys": [
+    "STUDYID",
+    "USUBJID",
+    "DSSEQ"
+   ],
+   "vars": [
+    "STUDYID",
+    "DOMAIN",
+    "USUBJID",
+    "DSSEQ",
+    "DSTERM",
+    "DSDECOD",
+    "DSCAT",
+    "DSSCAT",
+    "EPOCH",
+    "DSSTDTC"
+   ],
+   "ct": {
+    "DSCAT": [
+     "DISPOSITION EVENT",
+     "PROTOCOL MILESTONE"
+    ],
+    "DSSCAT": [
+     "STUDY PARTICIPATION",
+     "STUDY TREATMENT",
+     ""
+    ],
+    "EPOCH": [
+     "SCREENING",
+     "TREATMENT",
+     "FOLLOW-UP"
+    ],
+    "DSDECOD": [
+     "INFORMED CONSENT OBTAINED",
+     "RANDOMIZED",
+     "COMPLETED",
+     "ADVERSE EVENT",
+     "DEATH",
+     "LACK OF EFFICACY",
+     "LOST TO FOLLOW-UP",
+     "PHYSICIAN DECISION",
+     "PROTOCOL VIOLATION",
+     "SCREEN FAILURE",
+     "STUDY TERMINATED BY SPONSOR",
+     "WITHDRAWAL BY SUBJECT"
+    ]
+   },
+   "coded": [
+    "DSDECOD",
+    "DSCAT",
+    "DSSCAT",
+    "EPOCH"
+   ]
+  },
+  "AE": {
+   "label": "Adverse Events",
+   "keys": [
+    "STUDYID",
+    "USUBJID",
+    "AESEQ"
+   ],
+   "vars": [
+    "STUDYID",
+    "DOMAIN",
+    "USUBJID",
+    "AESEQ",
+    "AETERM",
+    "AELLT",
+    "AEDECOD",
+    "AEHLT",
+    "AEHLGT",
+    "AEBODSYS",
+    "AESOC",
+    "AESEV",
+    "AESER",
+    "AEREL",
+    "AEACN",
+    "AEOUT",
+    "AESCONG",
+    "AESDISAB",
+    "AESDTH",
+    "AESHOSP",
+    "AESLIFE",
+    "AESMIE",
+    "AETOXGR",
+    "AESTDTC",
+    "AEENDTC"
+   ],
+   "ct": {
+    "AESEV": [
+     "MILD",
+     "MODERATE",
+     "SEVERE"
+    ],
+    "AESER": [
+     "Y",
+     "N"
+    ],
+    "AESDTH": [
+     "Y",
+     "N"
+    ],
+    "AEOUT": [
+     "RECOVERED/RESOLVED",
+     "RECOVERING/RESOLVING",
+     "NOT RECOVERED/NOT RESOLVED",
+     "FATAL"
+    ],
+    "AEACN": [
+     "DOSE NOT CHANGED",
+     "DOSE REDUCED",
+     "DRUG INTERRUPTED",
+     "DRUG WITHDRAWN",
+     "NOT APPLICABLE"
+    ],
+    "AESCONG": [
+     "Y",
+     "N"
+    ],
+    "AESDISAB": [
+     "Y",
+     "N"
+    ],
+    "AESHOSP": [
+     "Y",
+     "N"
+    ],
+    "AESLIFE": [
+     "Y",
+     "N"
+    ],
+    "AESMIE": [
+     "Y",
+     "N"
+    ]
+   },
+   "coded": [
+    "AEDECOD",
+    "AEBODSYS",
+    "AESOC",
+    "AESEV",
+    "AESER",
+    "AEREL",
+    "AEACN",
+    "AEOUT",
+    "AESCONG",
+    "AESDISAB",
+    "AESDTH",
+    "AESHOSP",
+    "AESLIFE",
+    "AESMIE"
+   ]
+  },
+  "VS": {
+   "label": "Vital Signs",
+   "keys": [
+    "STUDYID",
+    "USUBJID",
+    "VSSEQ"
+   ],
+   "vars": [
+    "STUDYID",
+    "DOMAIN",
+    "USUBJID",
+    "VSSEQ",
+    "VSTESTCD",
+    "VSTEST",
+    "VSORRES",
+    "VSORRESU",
+    "VSSTRESN",
+    "VSSTRESU",
+    "VSBLFL",
+    "VISITNUM",
+    "VISIT",
+    "VSDTC"
+   ],
+   "ct": {
+    "VSTESTCD": [
+     "HEIGHT",
+     "WEIGHT",
+     "SYSBP",
+     "DIABP",
+     "PULSE",
+     "TEMP"
+    ],
+    "VSSTRESU": [
+     "cm",
+     "kg",
+     "mmHg",
+     "beats/min",
+     "C"
+    ],
+    "VSBLFL": [
+     "Y",
+     ""
+    ],
+    "VSPOS": [
+     "SITTING",
+     "STANDING",
+     "SUPINE"
+    ],
+    "VSSTAT": [
+     "NOT DONE",
+     ""
+    ]
+   },
+   "coded": [
+    "VSTESTCD",
+    "VSBLFL",
+    "VSPOS",
+    "VSSTAT"
+   ]
+  },
+  "LB": {
+   "label": "Laboratory Test Results",
+   "keys": [
+    "STUDYID",
+    "USUBJID",
+    "LBSEQ"
+   ],
+   "vars": [
+    "STUDYID",
+    "DOMAIN",
+    "USUBJID",
+    "LBSEQ",
+    "LBTESTCD",
+    "LBTEST",
+    "LBCAT",
+    "LBORRES",
+    "LBORRESU",
+    "LBORNRLO",
+    "LBORNRHI",
+    "LBSTRESC",
+    "LBSTRESN",
+    "LBSTRESU",
+    "LBSTNRLO",
+    "LBSTNRHI",
+    "LBNRIND",
+    "LBSTAT",
+    "LBREASND",
+    "LBBLFL",
+    "VISITNUM",
+    "VISIT",
+    "LBDTC"
+   ],
+   "ct": {
+    "LBTESTCD": [
+     "ALT",
+     "CREAT",
+     "HGB"
+    ],
+    "LBCAT": [
+     "CHEMISTRY",
+     "HEMATOLOGY"
+    ],
+    "LBSTRESU": [
+     "U/L",
+     "umol/L",
+     "g/L"
+    ],
+    "LBORRESU": [
+     "U/L",
+     "mg/dL",
+     "g/dL"
+    ],
+    "LBNRIND": [
+     "LOW",
+     "NORMAL",
+     "HIGH",
+     ""
+    ],
+    "LBSTAT": [
+     "NOT DONE",
+     ""
+    ],
+    "LBBLFL": [
+     "Y",
+     ""
+    ]
+   },
+   "coded": [
+    "LBTESTCD",
+    "LBCAT",
+    "LBNRIND",
+    "LBSTAT",
+    "LBBLFL"
+   ]
+  },
+  "MH": {
+   "label": "Medical History",
+   "keys": [
+    "STUDYID",
+    "USUBJID",
+    "MHSEQ"
+   ],
+   "vars": [
+    "STUDYID",
+    "DOMAIN",
+    "USUBJID",
+    "MHSEQ",
+    "MHTERM",
+    "MHDECOD",
+    "MHBODSYS",
+    "MHCAT",
+    "MHSTDTC",
+    "MHENDTC",
+    "MHENRTPT",
+    "MHENTPT"
+   ],
+   "ct": {
+    "MHCAT": [
+     "GENERAL MEDICAL HISTORY",
+     "PRIMARY DIAGNOSIS"
+    ],
+    "MHENRTPT": [
+     "BEFORE",
+     "COINCIDENT",
+     "AFTER",
+     "ONGOING",
+     "U",
+     ""
+    ]
+   },
+   "coded": [
+    "MHDECOD",
+    "MHBODSYS",
+    "MHCAT",
+    "MHENRTPT"
+   ]
+  },
+  "DV": {
+   "label": "Protocol Deviations",
+   "keys": [
+    "STUDYID",
+    "USUBJID",
+    "DVSEQ"
+   ],
+   "vars": [
+    "STUDYID",
+    "DOMAIN",
+    "USUBJID",
+    "DVSEQ",
+    "DVTERM",
+    "DVCAT",
+    "DVSCAT",
+    "EPOCH",
+    "DVSTDTC"
+   ],
+   "ct": {
+    "DVCAT": [
+     "ELIGIBILITY",
+     "VISIT SCHEDULE",
+     "STUDY DRUG",
+     "CONCOMITANT MEDICATION",
+     "STUDY PROCEDURE"
+    ],
+    "DVSCAT": [
+     "MAJOR",
+     "MINOR"
+    ],
+    "EPOCH": [
+     "SCREENING",
+     "TREATMENT",
+     "FOLLOW-UP"
+    ]
+   },
+   "coded": [
+    "DVCAT",
+    "DVSCAT",
+    "EPOCH"
+   ]
+  },
+  "CE": {
+   "label": "Clinical Events",
+   "keys": [
+    "STUDYID",
+    "USUBJID",
+    "CESEQ"
+   ],
+   "vars": [
+    "STUDYID",
+    "DOMAIN",
+    "USUBJID",
+    "CESEQ",
+    "CETERM",
+    "CEDECOD",
+    "CECAT",
+    "CEPRESP",
+    "CEOCCUR",
+    "CESEV",
+    "EPOCH",
+    "CESTDTC",
+    "CEENDTC"
+   ],
+   "ct": {
+    "CEPRESP": [
+     "Y",
+     ""
+    ],
+    "CEOCCUR": [
+     "Y",
+     "N",
+     ""
+    ],
+    "CESEV": [
+     "MILD",
+     "MODERATE",
+     "SEVERE"
+    ],
+    "EPOCH": [
+     "SCREENING",
+     "TREATMENT",
+     "FOLLOW-UP"
+    ]
+   },
+   "coded": [
+    "CEDECOD",
+    "CECAT",
+    "CEPRESP",
+    "CEOCCUR",
+    "CESEV",
+    "EPOCH"
+   ]
+  },
+  "HO": {
+   "label": "Healthcare Encounters",
+   "keys": [
+    "STUDYID",
+    "USUBJID",
+    "HOSEQ"
+   ],
+   "vars": [
+    "STUDYID",
+    "DOMAIN",
+    "USUBJID",
+    "HOSEQ",
+    "HOTERM",
+    "HODECOD",
+    "EPOCH",
+    "HOSTDTC",
+    "HOENDTC"
+   ],
+   "ct": {
+    "HODECOD": [
+     "HOSPITAL",
+     "INTENSIVE CARE UNIT",
+     "EMERGENCY ROOM"
+    ],
+    "EPOCH": [
+     "SCREENING",
+     "TREATMENT",
+     "FOLLOW-UP"
+    ]
+   },
+   "coded": [
+    "HODECOD",
+    "EPOCH"
+   ]
+  },
+  "CM": {
+   "label": "Concomitant/Prior Medications",
+   "keys": [
+    "STUDYID",
+    "USUBJID",
+    "CMSEQ"
+   ],
+   "vars": [
+    "STUDYID",
+    "DOMAIN",
+    "USUBJID",
+    "CMSEQ",
+    "CMTRT",
+    "CMDECOD",
+    "CMCLAS",
+    "CMINDC",
+    "CMDOSE",
+    "CMDOSU",
+    "CMDOSFRQ",
+    "CMROUTE",
+    "CMSTDTC",
+    "CMENDTC",
+    "CMENRTPT",
+    "CMENTPT"
+   ],
+   "ct": {
+    "CMDOSU": [
+     "mg",
+     "g",
+     "mL",
+     "ug",
+     "IU",
+     "PUFF"
+    ],
+    "CMDOSFRQ": [
+     "QD",
+     "BID",
+     "TID",
+     "QID",
+     "PRN",
+     "QW",
+     "ONCE"
+    ],
+    "CMROUTE": [
+     "ORAL",
+     "INTRAVENOUS",
+     "SUBCUTANEOUS",
+     "TOPICAL",
+     "RESPIRATORY (INHALATION)"
+    ],
+    "CMENRTPT": [
+     "BEFORE",
+     "COINCIDENT",
+     "AFTER",
+     "ONGOING",
+     "U",
+     ""
+    ]
+   },
+   "coded": [
+    "CMDECOD",
+    "CMCLAS",
+    "CMDOSFRQ",
+    "CMROUTE",
+    "CMENRTPT"
+   ]
+  },
+  "SU": {
+   "label": "Substance Use",
+   "keys": [
+    "STUDYID",
+    "USUBJID",
+    "SUSEQ"
+   ],
+   "vars": [
+    "STUDYID",
+    "DOMAIN",
+    "USUBJID",
+    "SUSEQ",
+    "SUTRT",
+    "SUCAT",
+    "SUNCF",
+    "SUDOSE",
+    "SUDOSU",
+    "SUDOSFRQ",
+    "SUSTDTC",
+    "SUENDTC",
+    "SUDTC"
+   ],
+   "ct": {
+    "SUCAT": [
+     "TOBACCO",
+     "ALCOHOL",
+     "CAFFEINE"
+    ],
+    "SUNCF": [
+     "NEVER",
+     "CURRENT",
+     "FORMER"
+    ],
+    "SUDOSU": [
+     "PACK",
+     "CIGARETTE",
+     "DRINK",
+     "CUP"
+    ],
+    "SUDOSFRQ": [
+     "PER DAY",
+     "PER WEEK"
+    ]
+   },
+   "coded": [
+    "SUCAT",
+    "SUNCF",
+    "SUDOSFRQ"
+   ]
+  },
+  "PR": {
+   "label": "Procedures",
+   "keys": [
+    "STUDYID",
+    "USUBJID",
+    "PRSEQ"
+   ],
+   "vars": [
+    "STUDYID",
+    "DOMAIN",
+    "USUBJID",
+    "PRSEQ",
+    "PRTRT",
+    "PRDECOD",
+    "PRINDC",
+    "PRLOC",
+    "EPOCH",
+    "PRSTDTC"
+   ],
+   "ct": {
+    "PRLOC": [
+     "CHEST",
+     "ABDOMEN",
+     "HEAD",
+     "KNEE",
+     "HAND"
+    ],
+    "EPOCH": [
+     "SCREENING",
+     "TREATMENT",
+     "FOLLOW-UP"
+    ]
+   },
+   "coded": [
+    "PRDECOD",
+    "PRLOC",
+    "EPOCH"
+   ]
+  },
+  "EG": {
+   "label": "ECG Test Results",
+   "keys": [
+    "STUDYID",
+    "USUBJID",
+    "EGSEQ"
+   ],
+   "vars": [
+    "STUDYID",
+    "DOMAIN",
+    "USUBJID",
+    "EGSEQ",
+    "EGTESTCD",
+    "EGTEST",
+    "EGORRES",
+    "EGORRESU",
+    "EGSTRESC",
+    "EGSTRESN",
+    "EGSTRESU",
+    "EGSTAT",
+    "EGREASND",
+    "EGBLFL",
+    "VISITNUM",
+    "VISIT",
+    "EGDTC"
+   ],
+   "ct": {
+    "EGTESTCD": [
+     "EGHRMN",
+     "PRAG",
+     "QRSAG",
+     "QTAG",
+     "QTCFAG",
+     "INTP"
+    ],
+    "EGSTRESU": [
+     "msec",
+     "beats/min"
+    ],
+    "EGSTAT": [
+     "NOT DONE",
+     ""
+    ],
+    "EGBLFL": [
+     "Y",
+     ""
+    ]
+   },
+   "coded": [
+    "EGTESTCD",
+    "EGSTAT",
+    "EGBLFL"
+   ]
+  },
+  "PE": {
+   "label": "Physical Examination",
+   "keys": [
+    "STUDYID",
+    "USUBJID",
+    "PESEQ"
+   ],
+   "vars": [
+    "STUDYID",
+    "DOMAIN",
+    "USUBJID",
+    "PESEQ",
+    "PETESTCD",
+    "PETEST",
+    "PELOC",
+    "PEORRES",
+    "PESTRESC",
+    "PECLSIG",
+    "PESTAT",
+    "PEREASND",
+    "PEBLFL",
+    "VISITNUM",
+    "VISIT",
+    "PEDTC"
+   ],
+   "ct": {
+    "PETESTCD": [
+     "PHYSEXAM"
+    ],
+    "PELOC": [
+     "SKIN",
+     "HEART",
+     "LUNG",
+     "ABDOMEN",
+     "NERVOUS SYSTEM"
+    ],
+    "PESTRESC": [
+     "NORMAL",
+     "ABNORMAL"
+    ],
+    "PECLSIG": [
+     "Y",
+     "N",
+     ""
+    ],
+    "PESTAT": [
+     "NOT DONE",
+     ""
+    ],
+    "PEBLFL": [
+     "Y",
+     ""
+    ]
+   },
+   "coded": [
+    "PETESTCD",
+    "PELOC",
+    "PESTRESC",
+    "PECLSIG",
+    "PESTAT",
+    "PEBLFL"
+   ]
+  },
+  "QS": {
+   "label": "Questionnaires",
+   "keys": [
+    "STUDYID",
+    "USUBJID",
+    "QSSEQ"
+   ],
+   "vars": [
+    "STUDYID",
+    "DOMAIN",
+    "USUBJID",
+    "QSSEQ",
+    "QSTESTCD",
+    "QSTEST",
+    "QSCAT",
+    "QSORRES",
+    "QSSTRESC",
+    "QSSTRESN",
+    "QSSTAT",
+    "QSREASND",
+    "QSDRVFL",
+    "QSBLFL",
+    "VISITNUM",
+    "VISIT",
+    "QSDTC"
+   ],
+   "ct": {
+    "QSTESTCD": [
+     "PHQ901",
+     "PHQ902",
+     "PHQ903",
+     "PHQ904",
+     "PHQ905",
+     "PHQ906",
+     "PHQ907",
+     "PHQ908",
+     "PHQ909",
+     "PHQ9TOT"
+    ],
+    "QSCAT": [
+     "PHQ-9"
+    ],
+    "QSSTAT": [
+     "NOT DONE",
+     ""
+    ],
+    "QSDRVFL": [
+     "Y",
+     ""
+    ],
+    "QSBLFL": [
+     "Y",
+     ""
+    ]
+   },
+   "coded": [
+    "QSTESTCD",
+    "QSCAT",
+    "QSSTAT",
+    "QSDRVFL",
+    "QSBLFL"
+   ]
+  },
+  "SC": {
+   "label": "Subject Characteristics",
+   "keys": [
+    "STUDYID",
+    "USUBJID",
+    "SCSEQ"
+   ],
+   "vars": [
+    "STUDYID",
+    "DOMAIN",
+    "USUBJID",
+    "SCSEQ",
+    "SCTESTCD",
+    "SCTEST",
+    "SCORRES",
+    "SCSTRESC",
+    "SCDTC"
+   ],
+   "ct": {
+    "SCTESTCD": [
+     "EDULEVEL",
+     "MARISTAT",
+     "CHILDPOT"
+    ]
+   },
+   "coded": [
+    "SCTESTCD"
+   ]
+  },
+  "IE": {
+   "label": "Inclusion/Exclusion Criteria Not Met",
+   "keys": [
+    "STUDYID",
+    "USUBJID",
+    "IESEQ"
+   ],
+   "vars": [
+    "STUDYID",
+    "DOMAIN",
+    "USUBJID",
+    "IESEQ",
+    "IETESTCD",
+    "IETEST",
+    "IECAT",
+    "IEORRES",
+    "IESTRESC",
+    "EPOCH",
+    "IEDTC"
+   ],
+   "ct": {
+    "IECAT": [
+     "INCLUSION",
+     "EXCLUSION"
+    ],
+    "IEORRES": [
+     "Y",
+     "N"
+    ],
+    "IESTRESC": [
+     "Y",
+     "N"
+    ],
+    "EPOCH": [
+     "SCREENING"
+    ]
+   },
+   "coded": [
+    "IETESTCD",
+    "IECAT",
+    "IEORRES",
+    "IESTRESC",
+    "EPOCH"
+   ]
+  },
+  "SV": {
+   "label": "Subject Visits",
+   "keys": [
+    "STUDYID",
+    "USUBJID",
+    "VISITNUM"
+   ],
+   "vars": [
+    "STUDYID",
+    "DOMAIN",
+    "USUBJID",
+    "VISITNUM",
+    "VISIT",
+    "VISITDY",
+    "EPOCH",
+    "SVSTDTC",
+    "SVENDTC",
+    "SVUPDES"
+   ],
+   "ct": {
+    "EPOCH": [
+     "SCREENING",
+     "TREATMENT",
+     "FOLLOW-UP"
+    ]
+   },
+   "coded": [
+    "EPOCH"
+   ]
+  }
+ },
+ "iso8601": {
+  "$comment": "--DTC variables: complete or partial ISO 8601 dates / datetimes (partial dates are allowed in SDTM; imputation belongs to ADaM).",
+  "pattern": "^\\d{4}(-\\d{2}(-\\d{2}(T\\d{2}:\\d{2}(:\\d{2})?)?)?)?$"
+ }
+}

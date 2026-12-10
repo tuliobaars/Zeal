@@ -1,0 +1,20 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+node_modules/
+build/
+dist/
+.DS_Store
+
+# quickstart artifacts
+zeal_out/
+zeal_e2e/
+*_offline.html
+
+# browser test artifacts
+test-results/
+playwright-report/

@@ -21,6 +21,7 @@ Brand: mint `#91E0B7` with teal `#39909B`, violet `#84579B` and crimson
 |---|---|---|
 | ![Visual SDTM to ADaM to TLG canvas](docs/demo/01-canvas-flow.png)<br>**Visual SDTM → ADaM → TLG canvas** | ![ADaM inspector & QC checks](docs/demo/02-canvas-adlb-inspector.png)<br>**ADaM inspector & QC checks** | ![Multi-language code deck](docs/demo/03-canvas-code-deck.png)<br>**Code deck (Python, R, SAS)** |
 | ![TLG Catalog & Cardinal FDA templates](docs/demo/05-tlg-catalog.png)<br>**139 TLG Catalog & FDA templates** | ![Learn ARD interactive workbench](docs/demo/06-learn-ard.png)<br>**Interactive Learn ARD** | ![Deliverable tracker (dark mode)](docs/demo/16-tracker-dark.png)<br>**Study deliverable tracker (dark)** |
+| ![SDTM Studio inside Zeal](docs/demo/suite-sdtm.png)<br>**SDTM Studio (`/sdtm`) + Send to Zeal** | ![Diff Workbench inside Zeal](docs/demo/suite-diff.png)<br>**Diff Workbench (`/diff`) + Live QC** | ![Protocols & QC inside Zeal](docs/demo/suite-protocols.png)<br>**Protocols & QC (`/protocols`) + SSO** |
 
 ## Install
 
@@ -48,6 +49,10 @@ macOS's without a virtual environment), use a virtual environment first:
 python3 -m zeal serve                    # http://127.0.0.1:8765/ : the pipeline board
                                          #   /canvas  the canvas   /catalog  the TLG Catalog
                                          #   /app     Learn ARD, Why ARD, Visualizations, modules, report
+                                         #   /sdtm    SDTM Studio  /diff  Diff Workbench  /protocols  Protocols & QC
+python3 -m zeal sdtm --help              # SDTM Studio CLI (raw EDC -> 19 SDTM domains, conformance, offline HTML)
+python3 -m zeal diff --help              # Diff Workbench CLI (ADaM parity, contracts, data-cut drift, Lumen stories)
+python3 -m zeal protocols --help         # Protocols & QC Tracker CLI (protocols, specs, deliverables, audit trail)
 python3 -m zeal serve --study oncology   # start on a sample study (also: --source synthetic|parquet|files, --data-dir)
 python3 -m zeal offline                  # index.html at the project's root: the app in one file, no server
                                          #   with the team's tracker from the state directory (--tracker zeal.db|x.json|none)
@@ -62,6 +67,14 @@ npm run demo                             # demo.html: the demo team's pictures t
 python3 -m zeal admin create ada --role admin    # the team's first administrator, from a terminal (or /login in a browser)
 python3 -m zeal admin list | reset NAME | role NAME lead | access login|open
 ```
+
+### Unified Zeal Suite (`/sdtm`, `/diff`, `/protocols`)
+
+Running `python3 -m zeal serve` mounts all three companion clinical programming tools in-process on the same port under the **Suite** menu (and `Ctrl/Cmd+K` Jump bar) with shared Light/Dark theming and Zeal single sign-on:
+
+- **SDTM Studio (`/sdtm`, `packages/zeal_sdtm`)** — Pure-Python visual block canvas for mapping raw EDC to 19 CDISC SDTM domains + `SUPPDM`, SDTM conformance checks, and R/SAS code generation. Includes a one-click **Send SDTM to Zeal →** bridge (`POST /api/sdtm/send-to-zeal`) that derives `ADSL`, `ADAE`, and `ADLB` and opens the mapped study directly on Zeal's Canvas (`/canvas?data=<key>`).
+- **Diff Workbench (`/diff`, `packages/diff_workbench`)** — Pure-stdlib dataset diff engine, ADaM contract validator, YAML rule packs, multi-cut drift profiler, and Lumen story comparator. Includes a live **Active Zeal Study: Production ADaM vs. Independent QC** study (`POST /api/diff/zeal-qc`) comparing Zeal's active production derivations against its independent QC implementation.
+- **Protocols & QC (`/protocols`, `packages/protocol_tracker`)** — SQLite-backed clinical trial protocol parser, 186-template TLG catalog, specification traceability, and QC sign-off workflow. Shares Zeal's login session via `ZEAL_ROLE_MAP` (`admin`/`lead` → `lead`, `programmer` → `programmer`, `viewer` → `viewer`) and persists in `instance/protocol_tracker.db` alongside `instance/zeal.db` (while keeping Zeal's `/tracker` spreadsheet intact).
 
 ### A team on one host
 

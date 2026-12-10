@@ -71,7 +71,7 @@ from .paths import FIXTURES, WWW
 MAX_BODY = 4 << 20
 KEEP_DATA = 6  # the data of this many ?data= keys are kept in memory
 MAX_UPLOAD = 256 << 20  # the study's ADaM files (base64 in JSON)
-VERSION = "0.8.0"
+VERSION = "0.9.0"
 
 
 class LRU(OrderedDict):
@@ -563,6 +563,20 @@ def app_page(z: "Zeal") -> str:
                  {"page": "app", "route": "learn-ard"}, z.key)
 
 
+def plugin_page(name: str, z: "Zeal | None" = None) -> str:
+    """Host shell page embedding one of the mounted Zeal Suite plugins (/sdtm, /diff, /protocols)."""
+    from urllib.parse import urlencode
+    from . import plugins
+
+    meta = plugins.PLUGINS[name]
+    key = z.key if z is not None else None
+    src = meta["internal"] + "/"
+    if key and name == "diff":
+        src += "?" + urlencode({"data": key})
+    body = f'<div class="zl-plugin-wrap"><iframe class="zl-plugin-frame" src="{src}" title="{meta["title"]}"></iframe></div>'
+    return _page(meta["title"], body, [], [], {"page": name}, key)
+
+
 # ---- the host: the app's own data, and those pages chose ------------------------------------------------
 
 
@@ -572,10 +586,12 @@ class Host:
 
     def __init__(self, sdtm_dir: Path = FIXTURES):
         from . import app as zapp
+        from . import plugins
         self.sdtm_dir = Path(sdtm_dir)
         self.default = Zeal(self.sdtm_dir)
         self.by_key: dict = {}
         self.lock = threading.Lock()
+        self.suite = plugins.SuiteManager(self)
         self.pages = {name: zapp.fast_ui(self._render(name), self._known) for name in ("board", "canvas", "catalog", "app")}
 
     @property
@@ -637,7 +653,12 @@ def make_handler(H: "Host | Zeal"):
         H = Host.__new__(Host)
         H.default, H.by_key, H.lock, H.sdtm_dir = z0, {}, threading.Lock(), z0.sdtm_dir
         from . import app as zapp
+        from . import plugins
+        H.suite = plugins.SuiteManager(H)
         H.pages = {name: zapp.fast_ui(H._render(name), H._known) for name in ("board", "canvas", "catalog", "app")}
+    elif not hasattr(H, "suite"):
+        from . import plugins
+        H.suite = plugins.SuiteManager(H)
 
     class Handler(BaseHTTPRequestHandler):
         server_version = f"Zeal/{VERSION}"
@@ -722,7 +743,7 @@ def make_handler(H: "Host | Zeal"):
                 return False
             u = self._user()
             if u is None:
-                if path.startswith("/api/") or path.startswith("/shiny/"):
+                if path.startswith(("/api/", "/shiny/", "/_plugins/")):
                     self._json({"error": "Log in first.", "login": "/login"}, 401)
                 else:
                     self._redirect("/login?next=" + quote(self.path, safe="/?=&"))
@@ -762,13 +783,92 @@ def make_handler(H: "Host | Zeal"):
                 self._send(st, team.json_body(ans), "application/json; charset=utf-8", hdrs)
             return True
 
+        def _plugin_route(self, path: str):
+            """Match /_plugins/<name>[/...] or /<name>/api[/...] -> (name, script_name, path_info)."""
+            from . import plugins
+            for name in plugins.PLUGINS:
+                internal = f"/_plugins/{name}"
+                if path == internal or path.startswith(internal + "/"):
+                    rest = path[len(internal):] or "/"
+                    return name, internal, rest
+                api_prefix = f"/{name}/api"
+                if path == api_prefix or path.startswith(api_prefix + "/"):
+                    rest = path[len(f"/{name}"):]
+                    return name, f"/{name}", rest
+            return None
+
+        def _dispatch_plugin(self, method: str) -> bool:
+            u = urlparse(self.path)
+            matched = self._plugin_route(u.path)
+            if not matched:
+                return False
+            name, script_name, path_info = matched
+            if self._gate(u.path):
+                return True
+            if method in ("POST", "PUT", "PATCH", "DELETE"):
+                try:
+                    n = int(self.headers.get("Content-Length") or 0)
+                except ValueError:
+                    self._json({"error": "invalid Content-Length"}, 400)
+                    return True
+                if n < 0 or n > MAX_UPLOAD:
+                    self._json({"error": "request too large"}, 413 if n > MAX_UPLOAD else 400)
+                    return True
+                body = self.rfile.read(n) if n > 0 else b""
+            else:
+                body = b""
+            from . import wsgi_bridge
+            extra = {
+                "zeal.user": self._user(),
+                "zeal.active": self._zeal(),
+                "zeal.trusted": True,
+            }
+            wsgi_bridge.run_wsgi(
+                self,
+                H.suite.get(name),
+                method=method,
+                script_name=script_name,
+                path_info=path_info,
+                body=body,
+                extra_environ=extra,
+            )
+            return True
+
+        def do_HEAD(self):
+            if self._dispatch_plugin("HEAD"):
+                return
+            self._json({"error": "method not allowed"}, 405)
+
+        def do_PUT(self):
+            if self._dispatch_plugin("PUT"):
+                return
+            self._json({"error": "method not allowed"}, 405)
+
+        def do_PATCH(self):
+            if self._dispatch_plugin("PATCH"):
+                return
+            self._json({"error": "method not allowed"}, 405)
+
+        def do_DELETE(self):
+            if self._dispatch_plugin("DELETE"):
+                return
+            self._json({"error": "method not allowed"}, 405)
+
         def do_GET(self):
             u = urlparse(self.path)
             path = u.path
+            if self._dispatch_plugin("GET"):
+                return
             if self._gate(path):
                 return
             if self._team("GET", path):
                 return
+            if path in ("/sdtm", "/sdtm/"):
+                return self._send(200, plugin_page("sdtm", self._zeal()).encode(), "text/html; charset=utf-8")
+            if path in ("/diff", "/diff/"):
+                return self._send(200, plugin_page("diff", self._zeal()).encode(), "text/html; charset=utf-8")
+            if path in ("/protocols", "/protocols/"):
+                return self._send(200, plugin_page("protocols", self._zeal()).encode(), "text/html; charset=utf-8")
             if path in ("/", "/board"):
                 return self._send(200, H.page("board", u.query).encode(), "text/html; charset=utf-8")
             if path == "/canvas":
@@ -808,6 +908,8 @@ def make_handler(H: "Host | Zeal"):
 
         def do_POST(self):
             path = urlparse(self.path).path
+            if self._dispatch_plugin("POST"):
+                return
             try:
                 n = int(self.headers.get("Content-Length") or 0)
             except ValueError:
@@ -865,6 +967,19 @@ def make_handler(H: "Host | Zeal"):
                     return self._json(H.choose("folder", {"dir": str(body.get("path") or "")}))
                 if path == "/api/data/reset":
                     return self._json(dict(H.default.data_info(), key=None))
+                if path == "/api/sdtm/send-to-zeal":
+                    if self.headers.get("X-Zeal") != "1":
+                        return self._json({"error": "This request needs the header X-Zeal: 1."}, 403)
+                    from . import accounts, plugins
+                    s = self._store()
+                    if accounts.count(s) and not accounts.can(self._user(), "data", s):
+                        return self._json({"error": "Your role cannot load other data."}, 403)
+                    return self._json(plugins.load_sdtm_into_host(H, H.suite.sdtm_state(), body.get("domains")))
+                if path == "/api/diff/zeal-qc":
+                    if self.headers.get("X-Zeal") != "1":
+                        return self._json({"error": "This request needs the header X-Zeal: 1."}, 403)
+                    from . import plugins
+                    return self._json(plugins.compare_zeal_qc(z, body))
                 if path == "/api/output":
                     st, res = z.run(body.get("graph"))
                     z.last["api"] = (body.get("graph"), res)

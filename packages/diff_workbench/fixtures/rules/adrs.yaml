@@ -1,0 +1,34 @@
+# Synthetic example rule pack for tumor response (ADRS).
+name: ADRS response checks
+version: 1
+defaults:
+  dataset: ADRS
+
+rules:
+  - id: ADRS-AVALC
+    type: cross_column
+    description: Responses use the RECIST categories.
+    assert: AVALC in ("CR", "PR", "SD", "PD", "NE")
+
+  - id: ADRS-AVAL
+    type: cross_column
+    description: AVAL is the numeric code of AVALC (CR=1 ... NE=5).
+    assert: >-
+      AVAL == (1 if AVALC == "CR" else (2 if AVALC == "PR" else
+      (3 if AVALC == "SD" else (4 if AVALC == "PD" else 5))))
+
+  - id: ADRS-ADY
+    type: cross_column
+    description: ADY is the study day of ADT.
+    assert: ADY == study_day(ADT, TRTSDT)
+
+  - id: ADRS-BESRSPI
+    type: conditional
+    description: Best overall response is reported at the OVERALL visit.
+    when: PARAMCD == "BESRSPI"
+    then: AVISIT == "OVERALL"
+
+  - id: ADRS-EVAL
+    type: cross_column
+    description: Responses are investigator-assessed.
+    assert: RSEVAL == "INVESTIGATOR"

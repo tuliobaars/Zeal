@@ -1,0 +1,294 @@
+{
+ "note": "Gen 4's contracts with the app's data, taken from its R sources (R/ingest.R: adam_contract(), adam_app_defaults(); R/html_app.R: html_columns()) before they were removed; Zeal holds them here.",
+ "adam_contract": {
+  "ADSL": [
+   "STUDYID",
+   "USUBJID",
+   "AGE",
+   "SEX",
+   "RACE",
+   "COUNTRY",
+   "REGION1",
+   "ARM",
+   "ARMCD",
+   "ACTARM",
+   "ACTARMCD",
+   "SAFFL",
+   "ITTFL",
+   "STRATA1",
+   "STRATA2",
+   "BMRKR1",
+   "BMRKR2"
+  ],
+  "ADAE": [
+   "STUDYID",
+   "USUBJID",
+   "AETERM",
+   "AEDECOD",
+   "AEBODSYS",
+   "AESOC",
+   "AETOXGR",
+   "AESER",
+   "AEREL",
+   "SMQ01NAM",
+   "SMQ01SC",
+   "SMQ02NAM",
+   "SMQ02SC",
+   "CQ01NAM"
+  ],
+  "ADAETTE": [
+   "STUDYID",
+   "USUBJID",
+   "ARM",
+   "ARMCD",
+   "PARAMCD",
+   "AVAL",
+   "CNSR"
+  ],
+  "ADCM": [
+   "STUDYID",
+   "USUBJID",
+   "CMSEQ",
+   "ATC2",
+   "CMDECOD"
+  ],
+  "ADEG": [
+   "STUDYID",
+   "USUBJID",
+   "PARAMCD",
+   "AVISIT",
+   "AVAL",
+   "ANRIND",
+   "BNRIND"
+  ],
+  "ADEX": [
+   "STUDYID",
+   "USUBJID",
+   "PARAMCD",
+   "PARAM",
+   "AVAL",
+   "PARCAT1",
+   "PARCAT2"
+  ],
+  "ADLB": [
+   "STUDYID",
+   "USUBJID",
+   "SEX",
+   "ARMCD",
+   "PARAMCD",
+   "PARAM",
+   "AVISIT",
+   "AVAL",
+   "BASE",
+   "CHG",
+   "PCHG",
+   "ANRIND",
+   "AVALU",
+   "ATOXGR",
+   "BTOXGR",
+   "WGRLOVFL",
+   "WGRLOFL",
+   "WGRHIVFL",
+   "WGRHIFL"
+  ],
+  "ADQS": [
+   "STUDYID",
+   "USUBJID",
+   "PARAMCD",
+   "AVISIT",
+   "AVISITN",
+   "AVAL",
+   "BASE",
+   "CHG",
+   "PCHG",
+   "ABLFL",
+   "ABLFL2"
+  ],
+  "ADRS": [
+   "STUDYID",
+   "USUBJID",
+   "PARAMCD",
+   "AVISIT",
+   "AVAL",
+   "AVALC"
+  ],
+  "ADTTE": [
+   "STUDYID",
+   "USUBJID",
+   "PARAMCD",
+   "AVAL",
+   "CNSR",
+   "EVNTDESC"
+  ],
+  "ADVS": [
+   "STUDYID",
+   "USUBJID",
+   "PARAMCD",
+   "PARAM",
+   "AVISIT",
+   "ANRIND",
+   "BNRIND"
+  ]
+ },
+ "app_defaults": [
+  [
+   "ADSL",
+   "ARMCD",
+   [
+    "ARM A",
+    "ARM B",
+    "ARM C"
+   ]
+  ],
+  [
+   "ADSL",
+   "ARM",
+   [
+    "A: Drug X",
+    "B: Placebo",
+    "C: Combination"
+   ]
+  ],
+  [
+   "ADAETTE",
+   "PARAMCD",
+   [
+    "AETTE1",
+    "AEREPTTE"
+   ]
+  ],
+  [
+   "ADEG",
+   "PARAMCD",
+   [
+    "HR"
+   ]
+  ],
+  [
+   "ADEG",
+   "AVISIT",
+   [
+    "POST-BASELINE MINIMUM"
+   ]
+  ],
+  [
+   "ADEX",
+   "PARAMCD",
+   [
+    "TDOSE"
+   ]
+  ],
+  [
+   "ADEX",
+   "PARCAT1",
+   [
+    "OVERALL"
+   ]
+  ],
+  [
+   "ADEX",
+   "PARCAT2",
+   [
+    "Drug A"
+   ]
+  ],
+  [
+   "ADLB",
+   "PARAMCD",
+   [
+    "ALT",
+    "CRP",
+    "IGA"
+   ]
+  ],
+  [
+   "ADLB",
+   "AVISIT",
+   [
+    "SCREENING",
+    "WEEK 5 DAY 36"
+   ]
+  ],
+  [
+   "ADQS",
+   "PARAMCD",
+   [
+    "FKSI-FWB"
+   ]
+  ],
+  [
+   "ADQS",
+   "AVISIT",
+   [
+    "WEEK 1 DAY 8"
+   ]
+  ],
+  [
+   "ADRS",
+   "PARAMCD",
+   [
+    "BESRSPI",
+    "INVET"
+   ]
+  ],
+  [
+   "ADTTE",
+   "PARAMCD",
+   [
+    "OS"
+   ]
+  ]
+ ],
+ "html_columns": {
+  "ADSL": [
+   "USUBJID",
+   "ARM",
+   "ARMCD",
+   "ACTARM",
+   "ACTARMCD",
+   "SAFFL",
+   "ITTFL",
+   "AGE",
+   "AGEGR1",
+   "SEX",
+   "ETHNIC",
+   "RACE",
+   "COUNTRY",
+   "REGION1",
+   "STRATA1",
+   "STRATA2",
+   "BMRKR1",
+   "BMRKR2",
+   "EOSSTT",
+   "EOTSTT",
+   "DCSREAS",
+   "DTHFL"
+  ],
+  "ADAE": [
+   "ACTARM",
+   "SAFFL",
+   "ANL01FL",
+   "AEBODSYS",
+   "AEDECOD",
+   "AESDTH",
+   "AESER",
+   "AEACN",
+   "AEREL",
+   "AESEV",
+   "AETOXGR"
+  ],
+  "ADTTE": [
+   "PARAMCD",
+   "PARAM",
+   "AVAL",
+   "AVALU",
+   "CNSR"
+  ]
+ },
+ "agegr1": {
+  "cut": 45,
+  "below": "<45",
+  "from": ">=45",
+  "source": "R/preprocess.R: preprocess_adsl()"
+ }
+}

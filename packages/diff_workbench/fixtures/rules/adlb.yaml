@@ -1,0 +1,59 @@
+# Synthetic example rule pack for laboratory results (ADLB, ADaM BDS).
+name: ADLB BDS derivation checks
+version: 1
+defaults:
+  dataset: ADLB
+
+rules:
+  - id: ADLB-CHG
+    type: tolerance
+    description: Change from baseline is AVAL - BASE on post-baseline records.
+    where: AVISITN > 0
+    actual: CHG
+    expected: AVAL - BASE
+    abs_tol: 1.0e-9
+    rel_tol: 1.0e-9
+
+  - id: ADLB-PCHG
+    type: tolerance
+    description: Percent change is CHG / BASE x 100 (stored to at least 4 decimals).
+    where: AVISITN > 0 and BASE != 0
+    actual: PCHG
+    expected: CHG / BASE * 100
+    abs_tol: 1.0e-4
+
+  - id: ADLB-CHG-SCOPE
+    type: conditional
+    description: CHG is only populated on post-baseline records.
+    when: AVISITN <= 0
+    then: CHG is None and PCHG is None
+
+  - id: ADLB-ABLFL
+    type: conditional
+    description: The BASELINE analysis visit carries the baseline record flag.
+    when: AVISIT == "BASELINE"
+    then: ABLFL == "Y"
+    otherwise: ABLFL is None
+
+  - id: ADLB-ANRIND
+    type: cross_column
+    description: ANRIND follows AVAL against ANRLO / ANRHI.
+    where: AVAL is not None
+    assert: ANRIND == ("LOW" if AVAL < ANRLO else ("HIGH" if AVAL > ANRHI else "NORMAL"))
+
+  - id: ADLB-ADY
+    type: cross_column
+    description: ADY is the ADaM study day of ADT relative to TRTSDT (no day 0).
+    assert: ADY == study_day(ADT, TRTSDT)
+
+  - id: ADLB-ATOXGR
+    type: conditional
+    description: ALT results carry a toxicity grade.
+    when: PARAMCD == "ALT" and AVAL is not None
+    then: ATOXGR in ("0", "1", "2", "3", "4")
+
+  - id: ADLB-AVISIT
+    type: cross_column
+    severity: warning
+    description: Analysis visits come from the protocol schedule.
+    assert: AVISIT in ("SCREENING", "BASELINE", "WEEK 1 DAY 8", "WEEK 2 DAY 15", "WEEK 3 DAY 22", "WEEK 4 DAY 29", "WEEK 5 DAY 36")

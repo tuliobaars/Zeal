@@ -1,0 +1,93 @@
+# Synthetic example rule pack for BDS findings datasets (vital signs, ECG, questionnaires,
+# tumor results). ADLB has its own, more detailed pack (adlb.yaml).
+name: BDS findings derivation checks
+version: 1
+defaults:
+  datasets: [ADVS, ADEG, ADQS, ADTR]
+
+rules:
+  - id: BDS-CHG
+    type: tolerance
+    description: CHG is AVAL - BASE on post-baseline records.
+    where: AVISITN > 0
+    actual: CHG
+    expected: AVAL - BASE
+    abs_tol: 1.0e-9
+    rel_tol: 1.0e-9
+
+  - id: BDS-PCHG
+    type: tolerance
+    description: PCHG is CHG / BASE x 100 (at least 4 decimals).
+    where: AVISITN > 0 and BASE != 0
+    actual: PCHG
+    expected: CHG / BASE * 100
+    abs_tol: 1.0e-4
+
+  - id: BDS-CHG-SCOPE
+    type: conditional
+    description: Change from baseline is only populated after baseline.
+    when: AVISITN <= 0
+    then: CHG is None and PCHG is None
+
+  - id: BDS-ABLFL
+    type: conditional
+    description: Treated subjects' BASELINE visit is the baseline record, and only it.
+    when: AVISIT == "BASELINE" and TRTSDT is not None
+    then: ABLFL == "Y"
+    otherwise: ABLFL != "Y"
+
+  - id: BDS-BASE
+    type: conditional
+    description: BASE equals AVAL on the baseline record.
+    when: ABLFL == "Y"
+    then: BASE == AVAL
+
+  - id: BDS-ADY
+    type: cross_column
+    description: ADY is the study day of ADT relative to TRTSDT (no day 0).
+    assert: ADY == study_day(ADT, TRTSDT)
+
+  - id: BDS-ONTRTFL
+    type: conditional
+    description: On-treatment records are on or after the first dose.
+    when: ONTRTFL == "Y"
+    then: ADT >= TRTSDT
+
+  - id: BDS-ANRIND
+    type: cross_column
+    datasets: [ADVS, ADEG]
+    description: ANRIND follows AVAL against the normal range.
+    where: AVAL is not None and (ANRLO is not None or ANRHI is not None)
+    assert: >-
+      ANRIND == ("LOW" if (ANRLO is not None and AVAL < ANRLO)
+      else ("HIGH" if (ANRHI is not None and AVAL > ANRHI) else "NORMAL"))
+
+  - id: ADEG-DTYPE
+    type: conditional
+    dataset: ADEG
+    description: Derived records carry the post-baseline minimum / maximum visits.
+    when: DTYPE is not None
+    then: AVISIT in ("POST-BASELINE MINIMUM", "POST-BASELINE MAXIMUM")
+
+  - id: ADQS-ABLFL2
+    type: conditional
+    dataset: ADQS
+    description: The second baseline definition is the SCREENING visit.
+    when: AVISIT == "SCREENING"
+    then: ABLFL2 == "Y"
+    otherwise: ABLFL2 == "N"
+
+  - id: ADQS-SCORE
+    type: cross_column
+    dataset: ADQS
+    severity: warning
+    description: Questionnaire scores are non-negative.
+    assert: AVAL >= 0
+
+  - id: ADTR-LESION
+    type: conditional
+    dataset: ADTR
+    description: Lesion-level records carry a lesion link ID, the sum record does not.
+    when: PARAMCD == "LDIAM"
+    then: TRLNKID is not None
+    otherwise: TRLNKID is None

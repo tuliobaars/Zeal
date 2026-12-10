@@ -1,0 +1,39 @@
+# Synthetic example rule pack for exposure (ADEX).
+name: ADEX exposure checks
+version: 1
+defaults:
+  dataset: ADEX
+
+rules:
+  - id: ADEX-UNIT
+    type: conditional
+    description: Doses are reported in mg.
+    when: PARAMCD in ("TDOSE", "DOSE")
+    then: AVALU == "mg"
+
+  - id: ADEX-OVERALL
+    type: conditional
+    description: OVERALL records have no analysis visit; per-cycle records do.
+    when: PARCAT1 == "OVERALL"
+    then: AVISIT is None
+    otherwise: AVISIT is not None
+
+  - id: ADEX-DOSE
+    type: cross_column
+    description: Exposure values are non-negative.
+    assert: AVAL >= 0
+
+  - id: ADEX-ASTDY
+    type: cross_column
+    description: ASTDY is the study day of ASTDT.
+    assert: ASTDY == study_day(ASTDT, TRTSDT)
+
+  - id: ADEX-PERIOD
+    type: cross_column
+    description: Exposure periods end on or after they start.
+    assert: AENDT >= ASTDT
+
+  - id: ADEX-PARCAT2
+    type: cross_column
+    description: Compound category is the active drug or placebo.
+    assert: PARCAT2 in ("Drug A", "Placebo")

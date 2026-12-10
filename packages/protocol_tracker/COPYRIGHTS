@@ -1,0 +1,11 @@
+This project bundles the following open-source font files for 100% offline UI rendering:
+
+web/fonts/lexend-latin-wght-normal.woff2, web/fonts/lexend-latin-ext-wght-normal.woff2
+  Lexend, SIL Open Font License, Version 1.1.
+
+web/fonts/ibm-plex-mono-latin-{400,500,600}-normal.woff2
+  IBM Plex Mono, SIL Open Font License, Version 1.1.
+
+All Python source code, JavaScript/CSS/HTML assets, synthetic catalog/study fixtures,
+tests, and documentation are licensed under the MIT License, Copyright (c) 2026
+Project Contributors (see LICENSE).

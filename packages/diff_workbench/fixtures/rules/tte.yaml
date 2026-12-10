@@ -1,0 +1,51 @@
+# Synthetic example rule pack for time-to-event datasets.
+name: Time-to-event checks
+version: 1
+defaults:
+  datasets: [ADTTE, ADAETTE]
+
+rules:
+  - id: ADTTE-AVAL
+    type: tolerance
+    dataset: ADTTE
+    description: AVAL (months) is (ADT - STARTDT + 1) / 30.4375.
+    where: CNSR is not None
+    actual: AVAL
+    expected: study_day(ADT, STARTDT) / 30.4375
+    abs_tol: 0
+    rel_tol: 1.0e-4
+
+  - id: ADAETTE-AVAL
+    type: tolerance
+    dataset: ADAETTE
+    description: AVAL (years) is (ADT - STARTDT + 1) / 365.25.
+    where: CNSR is not None
+    actual: AVAL
+    expected: study_day(ADT, STARTDT) / 365.25
+    abs_tol: 0
+    rel_tol: 1.0e-3
+
+  - id: TTE-CNSR
+    type: cross_column
+    description: Censoring is 0 (event) or 1 (censored); count parameters have none.
+    assert: CNSR in (0, 1) or PARAMCD == "AETOT1"
+
+  - id: TTE-CNSDTDSC
+    type: conditional
+    description: Only censored records carry a censoring date description.
+    where: CNSR is not None
+    when: CNSR == 0
+    then: CNSDTDSC is None
+    otherwise: CNSDTDSC is not None
+
+  - id: TTE-ORDER
+    type: cross_column
+    description: The event or censoring date is on or after the origin date.
+    assert: ADT >= STARTDT
+
+  - id: ADTTE-OS-EVENT
+    type: conditional
+    dataset: ADTTE
+    description: Overall survival events are deaths.
+    when: PARAMCD == "OS" and CNSR == 0
+    then: EVNTDESC == "DEATH"

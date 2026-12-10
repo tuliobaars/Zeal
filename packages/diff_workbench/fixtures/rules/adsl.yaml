@@ -1,0 +1,60 @@
+# Synthetic example rule pack for the subject-level analysis dataset (ADSL).
+# Evaluate with:  python3 -m diff_workbench validate <adsl.csv|folder> --rules fixtures/rules
+name: ADSL subject-level checks
+version: 1
+description: Derivation and consistency checks for ADSL (synthetic example pack).
+defaults:
+  dataset: ADSL
+  severity: error
+
+rules:
+  - id: ADSL-AGEGR1
+    type: conditional
+    description: AGEGR1 follows the age cut-off of 45 (the upper group is inclusive).
+    when: AGE >= 45
+    then: AGEGR1 == ">=45"
+    otherwise: AGEGR1 == "<45"
+
+  - id: ADSL-TRTDATES
+    type: cross_column
+    description: Treatment end cannot precede treatment start.
+    assert: TRTEDT >= TRTSDT
+
+  - id: ADSL-TRTDURD
+    type: tolerance
+    description: Treatment duration in days is TRTEDT - TRTSDT + 1.
+    where: TRTSDT is not None and TRTEDT is not None
+    actual: TRTDURD
+    expected: days(TRTEDT, TRTSDT) + 1
+    abs_tol: 0
+
+  - id: ADSL-SAFFL
+    type: conditional
+    description: Treated subjects (TRTSDT present) are in the safety population.
+    when: TRTSDT is not None
+    then: SAFFL == "Y"
+    otherwise: SAFFL == "N"
+
+  - id: ADSL-DTHDT
+    type: conditional
+    description: Subjects flagged as dead carry a death date.
+    when: DTHFL == "Y"
+    then: DTHDT is not None
+
+  - id: ADSL-BMIBL
+    type: tolerance
+    description: BMIBL is WEIGHTBL / (HEIGHTBL / 100)^2 rounded to one decimal.
+    actual: BMIBL
+    expected: WEIGHTBL / (HEIGHTBL / 100) ** 2
+    abs_tol: 0.0501
+
+  - id: ADSL-DTHDTF
+    type: cross_column
+    description: Death date imputation flag is empty, D (day) or M (month).
+    assert: DTHDTF in (None, "D", "M")
+
+  - id: ADSL-ACTARM
+    type: cross_column
+    severity: warning
+    description: Actual arm matches the planned arm unless the subject was not treated.
+    assert: ACTARMCD == ARMCD or ACTARMCD == "NOTTRT"

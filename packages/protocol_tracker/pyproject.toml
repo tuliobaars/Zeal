@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "zeal-protocol-tracker"
+version = "1.0.0"
+description = "Offline SQLite-backed clinical trial protocol, TLG catalog, deliverable, and specification tracker (v1)"
+readme = "README.md"
+requires-python = ">=3.9"
+license = {text = "MIT"}
+authors = [{name = "Project Contributors"}]
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=7.4"]
+ui = ["playwright>=1.40"]
+postgres = ["psycopg[binary]>=3.1"]
+
+[project.scripts]
+protocol-tracker = "protocol_tracker.cli:main"
+
+# Proposed discovery hook for the main Zeal program (see protocol_tracker/zeal_plugin.py).
+[project.entry-points."zeal.plugins"]
+protocol_tracker = "protocol_tracker.zeal_plugin:plugin"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+markers = ["ui: headless Playwright browser tests (need playwright + chromium)"]
+
+[tool.setuptools]
+packages = ["protocol_tracker", "protocol_tracker.storage", "protocol_tracker.web"]
+# The UI lives in the repo's top-level web/ (edited there); installs ship it as protocol_tracker/web.
+package-dir = {"protocol_tracker.web" = "web"}
+
+[tool.setuptools.package-data]
+protocol_tracker = ["data/*.json", "data/synthetic/*.json", "data/synthetic/*.md", "data/synthetic/*.docx"]
+"protocol_tracker.web" = ["*.html", "*.js", "*.css", "*.svg", "fonts/*.woff2"]

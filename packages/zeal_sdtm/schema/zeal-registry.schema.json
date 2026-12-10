@@ -1,0 +1,90 @@
+{
+  "$id": "zeal-registry.schema.json",
+  "title": "Zeal registry (the canvas config's `registry`)",
+  "description": "r_registry_client()'s shape: blocks, categories (palette order), dataset labels. `zeal` (optional) names the schema version and Zeal's own blocks.",
+  "type": "object",
+  "required": [
+    "blocks",
+    "categories",
+    "datasets"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "blocks": {
+      "type": "array",
+      "items": {
+        "$ref": "zeal-block.schema.json"
+      }
+    },
+    "categories": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "help"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "help": {
+            "type": "string"
+          },
+          "icon": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "datasets": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "zeal": {
+      "type": "object",
+      "required": [
+        "schema",
+        "blocks"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "zeal-registry/1"
+        },
+        "blocks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "stages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "label",
+              "help",
+              "icon"
+            ]
+          }
+        }
+      }
+    },
+    "icons": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "icon name -> inner markup of an <svg viewBox='0 0 16 16'>"
+    }
+  }
+}

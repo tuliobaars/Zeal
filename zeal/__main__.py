@@ -30,6 +30,12 @@
              Catalog output (an id): python -m zeal ard my_table.R
   tlg        run a TLG template (its R code, by Zeal's interpreter) and print
              its table / listing: python -m zeal tlg AET02 [--python]
+  sdtm       SDTM Studio CLI (raw EDC -> 19 SDTM domains, conformance, offline):
+             python -m zeal sdtm ...
+  diff       Diff Workbench CLI (ADaM parity, contracts, drift, Lumen stories):
+             python -m zeal diff ...
+  protocols  Protocol & Deliverable QC Tracker CLI:
+             python -m zeal protocols ...
 """
 import json
 import sys
@@ -216,6 +222,21 @@ def main(argv):
         from .tlg import templates_py
         idx = templates_py.write()
         print(f"{len(idx)} templates written as Python to {templates_py.FOLDER}")
+    elif cmd == "sdtm":
+        from .paths import ensure_suite_paths
+        ensure_suite_paths()
+        from zeal_sdtm import cli as sdtm_cli
+        return int(sdtm_cli.main(argv[2:]) or 0)
+    elif cmd == "diff":
+        from .paths import ensure_suite_paths
+        ensure_suite_paths()
+        from diff_workbench import cli as diff_cli
+        return int(diff_cli.main(argv[2:]) or 0)
+    elif cmd == "protocols":
+        from .paths import ensure_suite_paths
+        ensure_suite_paths()
+        from protocol_tracker import cli as proto_cli
+        return int(proto_cli.main(argv[2:]) or 0)
     elif cmd == "theme":
         from . import theme
         from .paths import ZEAL

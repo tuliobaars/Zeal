@@ -1,0 +1,52 @@
+/* SPDX-License-Identifier: MIT
+ * Zeal's base for the block editor: the names the editor's styles read
+ * (--tn-*: zeal_editor.css, zeal_highlight.css) set from Zeal's tokens
+ * (zeal_tokens.css: the mint #91E0B7 with teal
+ * #39909B, violet #84579B and crimson #9B3A43). Light and dark follow
+ * html[data-zl-theme]. Load after zeal_tokens.css, before zeal_editor.css.
+ */
+:root {
+  --tn-font-sans: var(--zl-font);
+  --tn-font-mono: var(--zl-mono);
+  --tn-canvas: var(--zl-bg);
+  --tn-panel: var(--zl-panel);
+  --tn-panel-2: var(--zl-panel-2);
+  --tn-panel-3: var(--zl-panel-3);
+  --tn-line: var(--zl-line);
+  --tn-line-strong: var(--zl-line-2);
+  --tn-ink: var(--zl-ink);
+  --tn-ink-2: var(--zl-ink-2);
+  --tn-ink-3: var(--zl-ink-3);
+  --tn-ink-4: var(--zl-ink-4);
+  --tn-accent: var(--zl-accent-ink);
+  --tn-accent-ink: var(--zl-accent-ink);
+  --tn-accent-soft: var(--zl-accent-soft);
+  --tn-on-accent: var(--zl-on-accent);
+  --tn-ok: var(--zl-accent-ink);
+  --tn-danger: var(--zl-danger);
+  --tn-signal: var(--zl-notice);
+  --tn-signal-soft: var(--zl-notice-soft);
+  --tn-code-bg: var(--zl-panel-2);
+  --tn-code-ink: var(--zl-ink-2);
+  --tn-section: var(--zl-panel-2);
+  --tn-dot: color-mix(in srgb, var(--zl-ink) 10%, transparent);
+  --tn-med: 200ms;
+  --tn-topic: var(--zl-accent-ink);
+  --tn-r-sm: 6px;
+  --tn-r: 10px;
+  --tn-r-lg: 14px;
+  --tn-shadow-1: 0 1px 2px rgba(20, 29, 24, .06);
+  --tn-shadow-2: 0 2px 8px rgba(20, 29, 24, .08), 0 1px 2px rgba(20, 29, 24, .05);
+  --tn-shadow-3: 0 12px 32px rgba(20, 29, 24, .16), 0 2px 6px rgba(20, 29, 24, .08);
+  --tn-fs-sm: 13px;
+  --tn-fs-md: 14px;
+  --tn-ease: cubic-bezier(.2, .8, .2, 1);
+  --tn-fast: 120ms;
+  --tn-slow: 260ms;
+  --zl-focus-ring: color-mix(in srgb, var(--zl-focus) 35%, transparent);
+}
+/* less motion: as asked by the system, or by the page (html.tn-still) */
+@media (prefers-reduced-motion: reduce) {
+  .bk-app *, .bk-app *::before, .bk-app *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+}
+html.tn-still *, html.tn-still *::before, html.tn-still *::after { animation: none !important; transition: none !important; }

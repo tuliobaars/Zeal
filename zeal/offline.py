@@ -46,7 +46,7 @@ from . import registry, templates
 from .paths import WWW, ZEAL
 
 NS = "canvas-main-"
-VERSION = "0.8.0"
+VERSION = "0.9.0"
 
 TEMPLATE = """<!DOCTYPE html>
 <!-- SPDX-License-Identifier: MIT -->

@@ -240,6 +240,12 @@ def test_the_package_mit_license_no_r_no_junk():
     ign = (ZEAL / ".gitignore").read_text()
     for x in ("build/", "node_modules/", "__pycache__/", "test-results/"):
         assert x in ign, x
-    # no R left: not a file of R code in the project
-    r_files = [p for p in ZEAL.rglob("*") if p.suffix in (".R", ".r", ".Rmd", ".Rproj") and "node_modules" not in p.parts and ".venv" not in p.parts]
+    # no R left: not a file of R code in the project (exempt zeal_sdtm's static R codegen template library alongside zeal_lib.sas)
+    r_files = [
+        p for p in ZEAL.rglob("*")
+        if p.suffix in (".R", ".r", ".Rmd", ".Rproj")
+        and "node_modules" not in p.parts
+        and ".venv" not in p.parts
+        and not p.as_posix().endswith("zeal_sdtm/codegen/zeal_lib.R")
+    ]
     assert r_files == []

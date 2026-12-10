@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "zeal-diff-workbench"
+version = "2.0.0"
+description = "Pure-stdlib Python clinical/ADaM data contract validator, preprocessor, single/composite-key diff engine with numeric tolerances, and offline parity workbench."
+readme = "README.md"
+requires-python = ">=3.9"
+license = {text = "MIT"}
+authors = [{name = "Project Contributors", email = "contributors@example.com"}]
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=7.2"]
+
+[project.scripts]
+zeal-diff = "diff_workbench.cli:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.setuptools]
+# The web app and fixtures ship inside the package (diff_workbench/_web, diff_workbench/_fixtures)
+# so an installed wheel works like a checkout; diff_workbench.resources resolves both layouts.
+packages = ["diff_workbench", "diff_workbench._web", "diff_workbench._fixtures"]
+
+[tool.setuptools.package-dir]
+"diff_workbench._web" = "web"
+"diff_workbench._fixtures" = "fixtures"
+
+[tool.setuptools.package-data]
+diff_workbench = ["data/*.json"]
+"diff_workbench._web" = ["*.html", "*.js", "*.css", "*.svg", "*.json", "samples/*.js"]
+"diff_workbench._fixtures" = ["rules/*.yaml", "rules_lumen/*.yaml", "drift/*.yaml", "sdtm/*.csv", "sdtm/*.json",
+                              "studies/lumen/*.html"]

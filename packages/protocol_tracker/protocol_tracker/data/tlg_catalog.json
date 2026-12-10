@@ -1,0 +1,3870 @@
+{
+  "schema_version": 1,
+  "topics": [
+    "ADaM Pipelines",
+    "ARD · cards + gtsummary",
+    "Adverse Events",
+    "Anti-Drug Antibodies",
+    "Cardinal · FDA tables and figures",
+    "Concomitant Medications",
+    "Deaths",
+    "Demography",
+    "Disclosures",
+    "Disposition",
+    "ECG",
+    "Efficacy",
+    "Exposure",
+    "From SDTM to Outputs",
+    "Lab Results",
+    "Medical History",
+    "Other Graphs",
+    "Pharmacokinetics",
+    "Risk Management Plan",
+    "Vital Signs"
+  ],
+  "output_types": [
+    "Dataset",
+    "Flow",
+    "Graph",
+    "Listing",
+    "Table"
+  ],
+  "source_catalogs": [
+    "ADaM Pipeline",
+    "Cardinal FDA",
+    "SDTM Flow",
+    "TLG Catalog"
+  ],
+  "templates": [
+    {
+      "id": "DMT01_ARD",
+      "title": "Demographics and Baseline Characteristics (ARD)",
+      "output_type": "Table",
+      "topic": "ARD · cards + gtsummary",
+      "source_catalog": "TLG Catalog",
+      "featured": true,
+      "ard_ready": true,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "DMT01",
+      "default_qc": "Code review",
+      "default_priority": "High",
+      "description": "Written with {cards} and {gtsummary}: the same numbers as DMT01 (tern). Each statistic is one row of the ARD.",
+      "key_variables": []
+    },
+    {
+      "id": "AET01_ARD",
+      "title": "Safety Summary (ARD)",
+      "output_type": "Table",
+      "topic": "ARD · cards + gtsummary",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": true,
+      "datasets": [
+        "ADAE",
+        "ADSL"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "AET01",
+      "default_qc": "Code review",
+      "default_priority": "Medium",
+      "description": "Written with {cards} and {gtsummary}: the same numbers as AET01 (tern). One row per patient of the safety population, a flag per kind of adverse event.",
+      "key_variables": []
+    },
+    {
+      "id": "AET02_ARD",
+      "title": "Adverse Events by System Organ Class and Preferred Term (ARD)",
+      "output_type": "Table",
+      "topic": "ARD · cards + gtsummary",
+      "source_catalog": "TLG Catalog",
+      "featured": true,
+      "ard_ready": true,
+      "datasets": [
+        "ADAE",
+        "ADSL"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "AET02",
+      "default_qc": "Code review",
+      "default_priority": "High",
+      "description": "Written with {cards} and {gtsummary}: the same numbers as AET02 (tern). Each patient is counted once per row; N: the safety population.",
+      "key_variables": []
+    },
+    {
+      "id": "DST01_ARD",
+      "title": "Patient Disposition (ARD)",
+      "output_type": "Table",
+      "topic": "ARD · cards + gtsummary",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": true,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "DST01",
+      "default_qc": "Code review",
+      "default_priority": "Medium",
+      "description": "Written with {cards} and {gtsummary}: the same numbers as DST01 (tern). N: all the patients of each arm.",
+      "key_variables": []
+    },
+    {
+      "id": "AET01",
+      "title": "Safety Summary",
+      "output_type": "Table",
+      "topic": "Adverse Events",
+      "source_catalog": "TLG Catalog",
+      "featured": true,
+      "ard_ready": false,
+      "datasets": [
+        "ADAE",
+        "ADSL"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Standard table template for adverse events analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "AET01_AESI",
+      "title": "Safety Summary (Adverse Events of Special Interest)",
+      "output_type": "Table",
+      "topic": "Adverse Events",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADAE",
+        "ADSL"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Standard table template for adverse events analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "AET02",
+      "title": "Adverse Events",
+      "output_type": "Table",
+      "topic": "Adverse Events",
+      "source_catalog": "TLG Catalog",
+      "featured": true,
+      "ard_ready": false,
+      "datasets": [
+        "ADAE",
+        "ADSL"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Standard table template for adverse events analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "AET02_SMQ",
+      "title": "Adverse Events by Standardized MedDRA Query",
+      "output_type": "Table",
+      "topic": "Adverse Events",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADAE",
+        "ADSL"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Standard table template for adverse events analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "AET03",
+      "title": "Adverse Events by Greatest Intensity",
+      "output_type": "Table",
+      "topic": "Adverse Events",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADAE",
+        "ADSL"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Standard table template for adverse events analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "AET04",
+      "title": "Adverse Events by Highest NCI CTCAE Grade",
+      "output_type": "Table",
+      "topic": "Adverse Events",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADAE",
+        "ADSL"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Standard table template for adverse events analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "AET04_PI",
+      "title": "Adverse Events Reported in ≥ 10% of Patients by Highest NCI CTCAE Grade",
+      "output_type": "Table",
+      "topic": "Adverse Events",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADAE",
+        "ADSL"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Standard table template for adverse events analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "AET05",
+      "title": "Adverse Event Rate Adjusted for Patient-Years at Risk - First Occurrence",
+      "output_type": "Table",
+      "topic": "Adverse Events",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADAETTE",
+        "ADSL"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Standard table template for adverse events analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "AET05_ALL",
+      "title": "Adverse Event Rate Adjusted for Patient-Years at Risk - All Occurrences",
+      "output_type": "Table",
+      "topic": "Adverse Events",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADAETTE",
+        "ADSL"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Standard table template for adverse events analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "AET06",
+      "title": "Adverse Events by Baseline Characteristic",
+      "output_type": "Table",
+      "topic": "Adverse Events",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADAE",
+        "ADSL"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Standard table template for adverse events analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "AET06_SMQ",
+      "title": "Adverse Events by Baseline Characteristic, by SMQ and Preferred Term",
+      "output_type": "Table",
+      "topic": "Adverse Events",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADAE",
+        "ADSL"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Standard table template for adverse events analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "AET07",
+      "title": "Adverse Events Resulting in Death",
+      "output_type": "Table",
+      "topic": "Adverse Events",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADAE",
+        "ADSL"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Standard table template for adverse events analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "AET09",
+      "title": "Adverse Events Related to Study Drug",
+      "output_type": "Table",
+      "topic": "Adverse Events",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADAE",
+        "ADSL"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Standard table template for adverse events analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "AET09_SMQ",
+      "title": "Adverse Events Related to Study Drug by Standardized MedDRA Query",
+      "output_type": "Table",
+      "topic": "Adverse Events",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADAE",
+        "ADSL"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Standard table template for adverse events analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "AET10",
+      "title": "Most Common (≥5%) Adverse Events Preferred Terms",
+      "output_type": "Table",
+      "topic": "Adverse Events",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADAE",
+        "ADSL"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Standard table template for adverse events analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "AEL01",
+      "title": "Listing of Preferred Terms, Lowest Level Terms, and Investigator-Specified Adverse Event Terms",
+      "output_type": "Listing",
+      "topic": "Adverse Events",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADAE"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Standard listing template for adverse events analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "AEL01_NOLLT",
+      "title": "Listing of Preferred Terms and Investigator-Specified Adverse Event Terms",
+      "output_type": "Listing",
+      "topic": "Adverse Events",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADAE"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Standard listing template for adverse events analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "AEL02",
+      "title": "Listing of Adverse Events",
+      "output_type": "Listing",
+      "topic": "Adverse Events",
+      "source_catalog": "TLG Catalog",
+      "featured": true,
+      "ard_ready": false,
+      "datasets": [
+        "ADAE"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Standard listing template for adverse events analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "AEL02_ED",
+      "title": "Listing of Adverse Events (for Studies with Extra Design Variables)",
+      "output_type": "Listing",
+      "topic": "Adverse Events",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADAE"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Standard listing template for adverse events analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "AEL03",
+      "title": "Listing of Serious Adverse Events",
+      "output_type": "Listing",
+      "topic": "Adverse Events",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADAE"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Standard listing template for adverse events analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "AEL04",
+      "title": "Listing of Patient Deaths",
+      "output_type": "Listing",
+      "topic": "Adverse Events",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Standard listing template for adverse events analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "CMT01",
+      "title": "Concomitant Medications (GNEDrug Legacy Dictionary)",
+      "output_type": "Table",
+      "topic": "Concomitant Medications",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADCM",
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "Standard table template for concomitant medications analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "CMT01A",
+      "title": "Concomitant Medications by Medication Class and Preferred Name",
+      "output_type": "Table",
+      "topic": "Concomitant Medications",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADCM",
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "Standard table template for concomitant medications analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "CMT01B",
+      "title": "Concomitant Medications by Medication Class and Preferred Name (ATC Level 1)",
+      "output_type": "Table",
+      "topic": "Concomitant Medications",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADCM",
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "Standard table template for concomitant medications analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "CMT02_PT",
+      "title": "Concomitant Medications by Preferred Name",
+      "output_type": "Table",
+      "topic": "Concomitant Medications",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADCM",
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "Standard table template for concomitant medications analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "CML01",
+      "title": "Listing of Previous and Concomitant Medications",
+      "output_type": "Listing",
+      "topic": "Concomitant Medications",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADCM"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "Standard listing template for concomitant medications analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "CML02A_GL",
+      "title": "Listing of Concomitant Medication Class Level 2, Preferred Name, and Investigator-Specified Terms",
+      "output_type": "Listing",
+      "topic": "Concomitant Medications",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADCM"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "Standard listing template for concomitant medications analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "CML02B_GL",
+      "title": "Listing of Concomitant Medication Class, Level 1, Level 2, Level 3, Preferred Name, and Investigator-Specified Terms",
+      "output_type": "Listing",
+      "topic": "Concomitant Medications",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADCM"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "Standard listing template for concomitant medications analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "DTHT01",
+      "title": "Death Table",
+      "output_type": "Table",
+      "topic": "Deaths",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Standard table template for deaths analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "DSUR4",
+      "title": "Listing of Patients Who Died During Reporting Period",
+      "output_type": "Listing",
+      "topic": "Deaths",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Standard listing template for deaths analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "DMT01",
+      "title": "Demographics and Baseline Characteristics",
+      "output_type": "Table",
+      "topic": "Demography",
+      "source_catalog": "TLG Catalog",
+      "featured": true,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Code review",
+      "default_priority": "High",
+      "description": "Standard table template for demography analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "DISCLOSUREST01",
+      "title": "Disclosures Outputs",
+      "output_type": "Table",
+      "topic": "Disclosures",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "Standard table template for disclosures analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "EUDRAT01",
+      "title": "Non-Serious Adverse Events Reported in ≥ 5% of Patients in Any Treatment Group",
+      "output_type": "Table",
+      "topic": "Disclosures",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADAE",
+        "ADSL"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "Standard table template for disclosures analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "EUDRAT02",
+      "title": "Serious Adverse Events, Fatal Serious Adverse Events, and Serious Adverse Events Related to Study Medication",
+      "output_type": "Table",
+      "topic": "Disclosures",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADAE",
+        "ADSL"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "Standard table template for disclosures analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "DST01",
+      "title": "Patient Disposition",
+      "output_type": "Table",
+      "topic": "Disposition",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Code review",
+      "default_priority": "Medium",
+      "description": "Standard table template for disposition analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "ENROLLMENT01",
+      "title": "Enrollment by Region, Country, and Investigator Number",
+      "output_type": "Table",
+      "topic": "Disposition",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Code review",
+      "default_priority": "Medium",
+      "description": "Standard table template for disposition analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "DSL01",
+      "title": "Listing of Patients with Study Drug Withdrawn Due to Adverse Events",
+      "output_type": "Listing",
+      "topic": "Disposition",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADAE"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Code review",
+      "default_priority": "Medium",
+      "description": "Standard listing template for disposition analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "DSL02",
+      "title": "Listing of Patients Who Discontinued Early from Study",
+      "output_type": "Listing",
+      "topic": "Disposition",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Code review",
+      "default_priority": "Medium",
+      "description": "Standard listing template for disposition analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "EGT01",
+      "title": "ECG Results and Change from Baseline by Visit",
+      "output_type": "Table",
+      "topic": "ECG",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADEG",
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "Standard table template for ecg analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "EGT02",
+      "title": "ECG Abnormalities (Regardless of Abnormality at Baseline)",
+      "output_type": "Table",
+      "topic": "ECG",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADEG",
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "Standard table template for ecg analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "EGT03",
+      "title": "Shift Table of ECG Interval Data – Baseline versus Minimum/Maximum Post-Baseline",
+      "output_type": "Table",
+      "topic": "ECG",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADEG"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "Heart rate: baseline (rows) versus minimum post-baseline (columns) reference range indicator.",
+      "key_variables": []
+    },
+    {
+      "id": "EGT04",
+      "title": "Shift Table of Qualitative ECG Assessments",
+      "output_type": "Table",
+      "topic": "ECG",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADEG"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "Columns: worst post-baseline ECG interpretation within each arm.",
+      "key_variables": []
+    },
+    {
+      "id": "EGT05_QTCAT",
+      "title": "ECG Actual Values and Changes from Baseline by Visit (QT Categories)",
+      "output_type": "Table",
+      "topic": "ECG",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADEG",
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "Standard table template for ecg analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "EGL01",
+      "title": "Listing of ECG Data: Study Specific Parameters",
+      "output_type": "Listing",
+      "topic": "ECG",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADEG"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "Standard listing template for ecg analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "AOVT01",
+      "title": "ANCOVA for Multiple End Points",
+      "output_type": "Table",
+      "topic": "Efficacy",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADQS",
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Standard table template for efficacy analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "AOVT02",
+      "title": "ANCOVA with Single End Point and Customized Table",
+      "output_type": "Table",
+      "topic": "Efficacy",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADQS",
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Standard table template for efficacy analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "AOVT03",
+      "title": "ANCOVA with Consideration of Interaction",
+      "output_type": "Table",
+      "topic": "Efficacy",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADQS",
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Standard table template for efficacy analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "CFBT01",
+      "title": "Change from Baseline by Visit Table",
+      "output_type": "Table",
+      "topic": "Efficacy",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL",
+        "ADVS"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Standard table template for efficacy analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "CMHT01",
+      "title": "Cochran-Mantel-Haenszel (CMH) Summary",
+      "output_type": "Table",
+      "topic": "Efficacy",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADRS",
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Standard table template for efficacy analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "COXT01",
+      "title": "Cox Regression",
+      "output_type": "Table",
+      "topic": "Efficacy",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADTTE"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Treatment effect (A: Drug X vs. B: Placebo) on overall survival, adjusted for each covariate separately.",
+      "key_variables": []
+    },
+    {
+      "id": "COXT02",
+      "title": "Multi-Variable Cox Regression",
+      "output_type": "Table",
+      "topic": "Efficacy",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADTTE"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Standard table template for efficacy analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "DORT01",
+      "title": "Duration of Response",
+      "output_type": "Table",
+      "topic": "Efficacy",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL",
+        "ADTTE"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Patients with a confirmed response (parameter CRSD).",
+      "key_variables": []
+    },
+    {
+      "id": "LGRT02",
+      "title": "Multi-Variable Logistic Regression",
+      "output_type": "Table",
+      "topic": "Efficacy",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADRS"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Standard table template for efficacy analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "MMRMT01",
+      "title": "Tables for Mixed-Effect Model Repeated Measures Analysis",
+      "output_type": "Table",
+      "topic": "Efficacy",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADQS",
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Standard table template for efficacy analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "ONCT05",
+      "title": "Objective Response Rate by Subgroup",
+      "output_type": "Table",
+      "topic": "Efficacy",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADRS"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Standard table template for efficacy analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "RATET01",
+      "title": "Event Rate Summary for Recurrent Events",
+      "output_type": "Table",
+      "topic": "Efficacy",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL",
+        "ADTTE"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Standard table template for efficacy analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "RBMIT01",
+      "title": "Reference-Based Multiple Imputation (rbmi)",
+      "output_type": "Table",
+      "topic": "Efficacy",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADQS"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Jump-to-reference imputation with conditional mean (jackknife); pooled treatment effects by visit.",
+      "key_variables": []
+    },
+    {
+      "id": "RSPT01",
+      "title": "Best Overall Response",
+      "output_type": "Table",
+      "topic": "Efficacy",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADRS",
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Standard table template for efficacy analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "TTET01",
+      "title": "Time-To-Event Summary",
+      "output_type": "Table",
+      "topic": "Efficacy",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL",
+        "ADTTE"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Overall survival.",
+      "key_variables": []
+    },
+    {
+      "id": "ONCL01",
+      "title": "Listing of Individual Efficacy Data",
+      "output_type": "Listing",
+      "topic": "Efficacy",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADRS",
+        "ADSL",
+        "ADTTE"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Standard listing template for efficacy analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "FSTG01",
+      "title": "Subgroup Analysis of Best Overall Response",
+      "output_type": "Graph",
+      "topic": "Efficacy",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADRS"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Standard graph template for efficacy analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "FSTG02",
+      "title": "Subgroup Analysis of Survival Duration",
+      "output_type": "Graph",
+      "topic": "Efficacy",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADTTE"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Standard graph template for efficacy analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "KMG01",
+      "title": "Kaplan-Meier Plot",
+      "output_type": "Graph",
+      "topic": "Efficacy",
+      "source_catalog": "TLG Catalog",
+      "featured": true,
+      "ard_ready": false,
+      "datasets": [
+        "ADTTE"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Overall survival.",
+      "key_variables": []
+    },
+    {
+      "id": "MMRMG01",
+      "title": "Plots for Mixed-Effect Model Repeated Measures Analysis",
+      "output_type": "Graph",
+      "topic": "Efficacy",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADQS",
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Standard graph template for efficacy analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "MMRMG02",
+      "title": "Forest Plot for Mixed-Effect Model Repeated Measures",
+      "output_type": "Graph",
+      "topic": "Efficacy",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADQS",
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Difference in least-squares means at the last visit, overall and by subgroup.",
+      "key_variables": []
+    },
+    {
+      "id": "EXT01",
+      "title": "Study Drug Exposure",
+      "output_type": "Table",
+      "topic": "Exposure",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADEX",
+        "ADSL"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Medium",
+      "description": "Standard table template for exposure analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "EXL01",
+      "title": "Listing of Exposure to Study Drug",
+      "output_type": "Listing",
+      "topic": "Exposure",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADEX"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Medium",
+      "description": "Standard listing template for exposure analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "RMPT01",
+      "title": "Duration of Exposure for Risk Management Plan",
+      "output_type": "Table",
+      "topic": "Risk Management Plan",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADEX",
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "Standard table template for risk management plan analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "RMPT03",
+      "title": "Extent of Exposure by Age Group and Gender for Risk Management Plan",
+      "output_type": "Table",
+      "topic": "Risk Management Plan",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADEX",
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "Standard table template for risk management plan analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "RMPT04",
+      "title": "Extent of Exposure by Ethnic Origin for Risk Management Plan",
+      "output_type": "Table",
+      "topic": "Risk Management Plan",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADEX",
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "Standard table template for risk management plan analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "RMPT05",
+      "title": "Extent of Exposure by Race for Risk Management Plan",
+      "output_type": "Table",
+      "topic": "Risk Management Plan",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADEX",
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "Standard table template for risk management plan analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "RMPT06",
+      "title": "Seriousness, Outcomes, Severity, Frequency with 95% CI for Risk Management Plan",
+      "output_type": "Table",
+      "topic": "Risk Management Plan",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADAE",
+        "ADSL"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "Any AE; seriousness, outcome and severity, each with a 95% Clopper-Pearson confidence interval.",
+      "key_variables": []
+    },
+    {
+      "id": "LBT01",
+      "title": "Laboratory Test Results and Change from Baseline by Visit",
+      "output_type": "Table",
+      "topic": "Lab Results",
+      "source_catalog": "TLG Catalog",
+      "featured": true,
+      "ard_ready": false,
+      "datasets": [
+        "ADLB",
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Code review",
+      "default_priority": "High",
+      "description": "Standard table template for lab results analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "LBT02",
+      "title": "Laboratory Test Results by Visit",
+      "output_type": "Table",
+      "topic": "Lab Results",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADLB",
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Code review",
+      "default_priority": "Medium",
+      "description": "Standard table template for lab results analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "LBT03",
+      "title": "Laboratory Test Results Change from Baseline by Visit",
+      "output_type": "Table",
+      "topic": "Lab Results",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADLB",
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Code review",
+      "default_priority": "Medium",
+      "description": "Standard table template for lab results analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "LBT04",
+      "title": "Laboratory Abnormalities Not Present at Baseline",
+      "output_type": "Table",
+      "topic": "Lab Results",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADLB",
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Code review",
+      "default_priority": "Medium",
+      "description": "Standard table template for lab results analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "LBT05",
+      "title": "Laboratory Abnormalities with Single and Replicated Marked",
+      "output_type": "Table",
+      "topic": "Lab Results",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADLB",
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Code review",
+      "default_priority": "Medium",
+      "description": "The marked-abnormality category (AVALCAT1) is simulated, as in the catalog: the example ADLB does not have it.",
+      "key_variables": []
+    },
+    {
+      "id": "LBT06",
+      "title": "Laboratory Abnormalities by Visit and Baseline Status",
+      "output_type": "Table",
+      "topic": "Lab Results",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADLB",
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Code review",
+      "default_priority": "Medium",
+      "description": "Standard table template for lab results analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "LBT07",
+      "title": "Laboratory Test Results with Highest Grade Post-Baseline",
+      "output_type": "Table",
+      "topic": "Lab Results",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADLB",
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Code review",
+      "default_priority": "Medium",
+      "description": "Standard table template for lab results analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "LBT08",
+      "title": "Laboratory Test Results with Highest Grade Post-Baseline (Worsened from Baseline)",
+      "output_type": "Table",
+      "topic": "Lab Results",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADLB",
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Code review",
+      "default_priority": "Medium",
+      "description": "Standard table template for lab results analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "LBT09",
+      "title": "Liver Laboratory Tests – Patients with Elevated Post-Baseline AST or ALT Levels",
+      "output_type": "Table",
+      "topic": "Lab Results",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Code review",
+      "default_priority": "Medium",
+      "description": "ADHY is not part of the app's data: uses the random.cdisc.data example, restricted to the filtered patients.",
+      "key_variables": []
+    },
+    {
+      "id": "LBT10",
+      "title": "Liver Laboratory Tests – Patients Meeting Hy's Law Criteria (with Respect to ULN)",
+      "output_type": "Table",
+      "topic": "Lab Results",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Code review",
+      "default_priority": "Medium",
+      "description": "ADHY is not part of the app's data: uses the random.cdisc.data example, restricted to the filtered patients.",
+      "key_variables": []
+    },
+    {
+      "id": "LBT10_BL",
+      "title": "Liver Laboratory Tests – Patients Meeting Hy's Law Criteria (with Respect to Baseline)",
+      "output_type": "Table",
+      "topic": "Lab Results",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Code review",
+      "default_priority": "Medium",
+      "description": "ADHY is not part of the app's data: uses the random.cdisc.data example, restricted to the filtered patients.",
+      "key_variables": []
+    },
+    {
+      "id": "LBT11",
+      "title": "Time-to-First Increase in Liver Laboratory Test Result Meeting Hy's Law Criteria (with Respect to ULN)",
+      "output_type": "Table",
+      "topic": "Lab Results",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADAETTE",
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Code review",
+      "default_priority": "Medium",
+      "description": "Standard table template for lab results analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "LBT11_BL",
+      "title": "Time-to-First Increase in Liver Laboratory Test Result Meeting Hy's Law Criteria (with Respect to Baseline)",
+      "output_type": "Table",
+      "topic": "Lab Results",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADAETTE",
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Code review",
+      "default_priority": "Medium",
+      "description": "Standard table template for lab results analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "LBT12",
+      "title": "Liver Laboratory Test Results by Visit (with Respect to ULN)",
+      "output_type": "Table",
+      "topic": "Lab Results",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Code review",
+      "default_priority": "Medium",
+      "description": "ADHY is not part of the app's data: uses the random.cdisc.data example, restricted to the filtered patients.",
+      "key_variables": []
+    },
+    {
+      "id": "LBT12_BL",
+      "title": "Liver Laboratory Test Results by Visit (with Respect to Baseline)",
+      "output_type": "Table",
+      "topic": "Lab Results",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Code review",
+      "default_priority": "Medium",
+      "description": "ADHY is not part of the app's data: uses the random.cdisc.data example, restricted to the filtered patients.",
+      "key_variables": []
+    },
+    {
+      "id": "LBT13",
+      "title": "NCI-CTCAE Grade Laboratory Abnormality Shift Table – Baseline versus Worst Post-Baseline (High)",
+      "output_type": "Table",
+      "topic": "Lab Results",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADLB",
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Code review",
+      "default_priority": "Medium",
+      "description": "Standard table template for lab results analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "LBT14",
+      "title": "NCI-CTCAE Grade Laboratory Abnormality Shift Table – Baseline versus Worst Post-Baseline (Low)",
+      "output_type": "Table",
+      "topic": "Lab Results",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADLB",
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Code review",
+      "default_priority": "Medium",
+      "description": "Standard table template for lab results analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "LBT15",
+      "title": "Laboratory Test Shifts to NCI-CTCAE Grade 3-4 Post-Baseline",
+      "output_type": "Table",
+      "topic": "Lab Results",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADLB",
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Code review",
+      "default_priority": "Medium",
+      "description": "Standard table template for lab results analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "LBL01",
+      "title": "Listing of Laboratory Test Results",
+      "output_type": "Listing",
+      "topic": "Lab Results",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADLB"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Code review",
+      "default_priority": "Medium",
+      "description": "Standard listing template for lab results analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "LBL01_RLS",
+      "title": "Listing of Laboratory Test Results with NCI CTCAE Grades (Safety Lab Standardization, RLS)",
+      "output_type": "Listing",
+      "topic": "Lab Results",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADLB"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Code review",
+      "default_priority": "Medium",
+      "description": "Standard listing template for lab results analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "LBL02A",
+      "title": "Listing of Laboratory Abnormalities (constant units)",
+      "output_type": "Listing",
+      "topic": "Lab Results",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADLB"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Code review",
+      "default_priority": "Medium",
+      "description": "Standard listing template for lab results analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "LBL02A_RLS",
+      "title": "Listing of Laboratory Abnormalities Defined by Safety Lab Standardization (RLS)",
+      "output_type": "Listing",
+      "topic": "Lab Results",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADLB"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Code review",
+      "default_priority": "Medium",
+      "description": "Standard listing template for lab results analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "LBL02B",
+      "title": "Listing of Laboratory Abnormalities (variable units)",
+      "output_type": "Listing",
+      "topic": "Lab Results",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADLB"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Code review",
+      "default_priority": "Medium",
+      "description": "Standard listing template for lab results analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "MHT01",
+      "title": "Medical History",
+      "output_type": "Table",
+      "topic": "Medical History",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "ADMH is not part of the app's data: uses the random.cdisc.data example, restricted to the filtered patients.",
+      "key_variables": []
+    },
+    {
+      "id": "MHL01",
+      "title": "Listing of Medical History and Concurrent Diseases",
+      "output_type": "Listing",
+      "topic": "Medical History",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "ADMH is not part of the app's data: uses the random.cdisc.data example, restricted to the filtered patients.",
+      "key_variables": []
+    },
+    {
+      "id": "PKCT01",
+      "title": "Summary Concentration Table",
+      "output_type": "Table",
+      "topic": "Pharmacokinetics",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "ADPC/ADPP are not part of the app's data: uses the random.cdisc.data examples, restricted to the filtered patients.",
+      "key_variables": []
+    },
+    {
+      "id": "PKPT02",
+      "title": "Pharmacokinetic Parameter Summary of Plasma PK Parameters by Treatment",
+      "output_type": "Table",
+      "topic": "Pharmacokinetics",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "ADPC/ADPP are not part of the app's data: uses the random.cdisc.data examples, restricted to the filtered patients.",
+      "key_variables": []
+    },
+    {
+      "id": "PKPT03",
+      "title": "Summary of Plasma Pharmacokinetic Parameters by Treatment Arm",
+      "output_type": "Table",
+      "topic": "Pharmacokinetics",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "ADPC/ADPP are not part of the app's data: uses the random.cdisc.data examples, restricted to the filtered patients.",
+      "key_variables": []
+    },
+    {
+      "id": "PKPT04",
+      "title": "Summary of Urinary Pharmacokinetic Parameters by Treatment Arm",
+      "output_type": "Table",
+      "topic": "Pharmacokinetics",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "ADPC/ADPP are not part of the app's data: uses the random.cdisc.data examples, restricted to the filtered patients.",
+      "key_variables": []
+    },
+    {
+      "id": "PKPT05",
+      "title": "Summary of Urinary Pharmacokinetic Parameters by Visit",
+      "output_type": "Table",
+      "topic": "Pharmacokinetics",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "ADPC/ADPP are not part of the app's data: uses the random.cdisc.data examples, restricted to the filtered patients.",
+      "key_variables": []
+    },
+    {
+      "id": "PKPT06",
+      "title": "Summary of Urinary Pharmacokinetic Parameters (Normalized by Dose)",
+      "output_type": "Table",
+      "topic": "Pharmacokinetics",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "ADPC/ADPP are not part of the app's data: uses the random.cdisc.data examples, restricted to the filtered patients. Dose-normalised parameters are selected by name (containing \"norm\" or \"dose\"); all urinary parameters otherwise.",
+      "key_variables": []
+    },
+    {
+      "id": "PKPT07",
+      "title": "Mean Summary of Urinary Pharmacokinetic Parameters by Treatment Arm",
+      "output_type": "Table",
+      "topic": "Pharmacokinetics",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "ADPC/ADPP are not part of the app's data: uses the random.cdisc.data examples, restricted to the filtered patients.",
+      "key_variables": []
+    },
+    {
+      "id": "PKPT08",
+      "title": "Summary of Cumulative Amount of Drug Excreted in Urine",
+      "output_type": "Table",
+      "topic": "Pharmacokinetics",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "ADPC/ADPP are not part of the app's data: uses the random.cdisc.data examples, restricted to the filtered patients.",
+      "key_variables": []
+    },
+    {
+      "id": "PKPT11",
+      "title": "Summary of Pharmacokinetic Parameter Estimates (Geometric Means for Ratios)",
+      "output_type": "Table",
+      "topic": "Pharmacokinetics",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "ADPC/ADPP are not part of the app's data: uses the random.cdisc.data examples, restricted to the filtered patients.",
+      "key_variables": []
+    },
+    {
+      "id": "PKCL01",
+      "title": "Listing of Drug Concentration by Treatment Group, Patient and Nominal Time",
+      "output_type": "Listing",
+      "topic": "Pharmacokinetics",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "ADPC/ADPP are not part of the app's data: uses the random.cdisc.data examples, restricted to the filtered patients.",
+      "key_variables": []
+    },
+    {
+      "id": "PKCL02",
+      "title": "Listing of Drug Urine Concentration and Volumes",
+      "output_type": "Listing",
+      "topic": "Pharmacokinetics",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "ADPC/ADPP are not part of the app's data: uses the random.cdisc.data examples, restricted to the filtered patients.",
+      "key_variables": []
+    },
+    {
+      "id": "PKPL01",
+      "title": "Listing of Drug Plasma PK Parameters",
+      "output_type": "Listing",
+      "topic": "Pharmacokinetics",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "ADPC/ADPP are not part of the app's data: uses the random.cdisc.data examples, restricted to the filtered patients.",
+      "key_variables": []
+    },
+    {
+      "id": "PKPL02",
+      "title": "Listing of Drug Urine PK Parameters",
+      "output_type": "Listing",
+      "topic": "Pharmacokinetics",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "ADPC/ADPP are not part of the app's data: uses the random.cdisc.data examples, restricted to the filtered patients.",
+      "key_variables": []
+    },
+    {
+      "id": "PKPL04",
+      "title": "Listing of Individual AUC and Cmax Values",
+      "output_type": "Listing",
+      "topic": "Pharmacokinetics",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "ADPC/ADPP are not part of the app's data: uses the random.cdisc.data examples, restricted to the filtered patients.",
+      "key_variables": []
+    },
+    {
+      "id": "PKCG01",
+      "title": "Plot of PK Concentration Over Time by Subject",
+      "output_type": "Graph",
+      "topic": "Pharmacokinetics",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "ADPC/ADPP are not part of the app's data: uses the random.cdisc.data examples, restricted to the filtered patients.",
+      "key_variables": []
+    },
+    {
+      "id": "PKCG02",
+      "title": "Plot of PK Concentration Over Time by Cohort/Treatment Group/Dose",
+      "output_type": "Graph",
+      "topic": "Pharmacokinetics",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "ADPC/ADPP are not part of the app's data: uses the random.cdisc.data examples, restricted to the filtered patients.",
+      "key_variables": []
+    },
+    {
+      "id": "PKCG03",
+      "title": "Plot of Mean PK Concentration Over Time by Cohort",
+      "output_type": "Graph",
+      "topic": "Pharmacokinetics",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "ADPC/ADPP are not part of the app's data: uses the random.cdisc.data examples, restricted to the filtered patients.",
+      "key_variables": []
+    },
+    {
+      "id": "PKPG01",
+      "title": "Plot of Mean Cumulative Percentage (%) of Recovered Drug in Urine",
+      "output_type": "Graph",
+      "topic": "Pharmacokinetics",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "ADPC/ADPP are not part of the app's data: uses the random.cdisc.data examples, restricted to the filtered patients.",
+      "key_variables": []
+    },
+    {
+      "id": "PKPG02",
+      "title": "Pharmacokinetic Parameter Summary of Plasma PK Parameters by Treatment Arm",
+      "output_type": "Graph",
+      "topic": "Pharmacokinetics",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "ADPC/ADPP are not part of the app's data: uses the random.cdisc.data examples, restricted to the filtered patients.",
+      "key_variables": []
+    },
+    {
+      "id": "PKPG03",
+      "title": "Box Plot of Pharmacokinetic Parameters by Visit - Plasma",
+      "output_type": "Graph",
+      "topic": "Pharmacokinetics",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "ADPC/ADPP are not part of the app's data: uses the random.cdisc.data examples, restricted to the filtered patients.",
+      "key_variables": []
+    },
+    {
+      "id": "PKPG04",
+      "title": "Bar Chart of Pharmacokinetic Parameters",
+      "output_type": "Graph",
+      "topic": "Pharmacokinetics",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "ADPC/ADPP are not part of the app's data: uses the random.cdisc.data examples, restricted to the filtered patients.",
+      "key_variables": []
+    },
+    {
+      "id": "PKPG06",
+      "title": "Box Plot of Pharmacokinetic Parameters by Visit - Urine",
+      "output_type": "Graph",
+      "topic": "Pharmacokinetics",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "ADPC/ADPP are not part of the app's data: uses the random.cdisc.data examples, restricted to the filtered patients.",
+      "key_variables": []
+    },
+    {
+      "id": "ADAT01",
+      "title": "Baseline Prevalence and Incidence of Treatment Emergent ADA",
+      "output_type": "Table",
+      "topic": "Anti-Drug Antibodies",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "ADAB is not part of the app's data: uses the random.cdisc.data example, restricted to the filtered patients; parameters are selected by name.",
+      "key_variables": []
+    },
+    {
+      "id": "ADAT02",
+      "title": "Summary of Patients with Treatment-Induced ADA",
+      "output_type": "Table",
+      "topic": "Anti-Drug Antibodies",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "ADAB is not part of the app's data: uses the random.cdisc.data example, restricted to the filtered patients; parameters are selected by name.",
+      "key_variables": []
+    },
+    {
+      "id": "ADAT03",
+      "title": "Summary of Serum Concentrations at Timepoints Where ADA Samples Were Collected and Analyzed",
+      "output_type": "Table",
+      "topic": "Anti-Drug Antibodies",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "ADAB is not part of the app's data: uses the random.cdisc.data example, restricted to the filtered patients; parameters are selected by name.",
+      "key_variables": []
+    },
+    {
+      "id": "ADAT04A",
+      "title": "Baseline Prevalence and Incidence of Treatment Emergent Neutralizing Antibodies",
+      "output_type": "Table",
+      "topic": "Anti-Drug Antibodies",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "ADAB is not part of the app's data: uses the random.cdisc.data example, restricted to the filtered patients; parameters are selected by name.",
+      "key_variables": []
+    },
+    {
+      "id": "ADAT04B",
+      "title": "Baseline Prevalence and Incidence of Treatment Emergent Neutralizing Antibodies (by Visit)",
+      "output_type": "Table",
+      "topic": "Anti-Drug Antibodies",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "ADAB is not part of the app's data: uses the random.cdisc.data example, restricted to the filtered patients; parameters are selected by name.",
+      "key_variables": []
+    },
+    {
+      "id": "ADAL01",
+      "title": "Listing of Anti-Drug Antibody Data",
+      "output_type": "Listing",
+      "topic": "Anti-Drug Antibodies",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "ADAB is not part of the app's data: uses the random.cdisc.data example, restricted to the filtered patients; parameters are selected by name.",
+      "key_variables": []
+    },
+    {
+      "id": "ADAL02",
+      "title": "Listing of Anti-Drug Antibody Data for Treatment Emergent ADA Positive Patients",
+      "output_type": "Listing",
+      "topic": "Anti-Drug Antibodies",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "ADAB is not part of the app's data: uses the random.cdisc.data example, restricted to the filtered patients; parameters are selected by name.",
+      "key_variables": []
+    },
+    {
+      "id": "VST01",
+      "title": "Vital Sign Results and Change from Baseline by Visit",
+      "output_type": "Table",
+      "topic": "Vital Signs",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL",
+        "ADVS"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Medium",
+      "description": "Standard table template for vital signs analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "VST02",
+      "title": "Vital Sign Abnormalities",
+      "output_type": "Table",
+      "topic": "Vital Signs",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL",
+        "ADVS"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Medium",
+      "description": "Regardless of abnormality at baseline.",
+      "key_variables": []
+    },
+    {
+      "id": "VSL01",
+      "title": "Listing of Vital Signs: Study Specific Parameters",
+      "output_type": "Listing",
+      "topic": "Vital Signs",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADVS"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Medium",
+      "description": "Standard listing template for vital signs analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "BRG01",
+      "title": "Bar Chart",
+      "output_type": "Graph",
+      "topic": "Other Graphs",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADAE",
+        "ADSL"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "Standard graph template for other graphs analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "BWG01",
+      "title": "Box Plot",
+      "output_type": "Graph",
+      "topic": "Other Graphs",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADLB"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "Standard graph template for other graphs analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "CIG01",
+      "title": "Confidence Interval Plot",
+      "output_type": "Graph",
+      "topic": "Other Graphs",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADLB"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "Standard graph template for other graphs analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "IPPG01",
+      "title": "Individual Patient Plot Over Time",
+      "output_type": "Graph",
+      "topic": "Other Graphs",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADLB"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "Standard graph template for other graphs analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "LTG01",
+      "title": "Lattice Graph",
+      "output_type": "Graph",
+      "topic": "Other Graphs",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADLB"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "Standard graph template for other graphs analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "MNG01",
+      "title": "Mean Plot",
+      "output_type": "Graph",
+      "topic": "Other Graphs",
+      "source_catalog": "TLG Catalog",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADLB",
+        "ADSL"
+      ],
+      "population": "Intent-to-Treat Population (ITTFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Spot check",
+      "default_priority": "Low",
+      "description": "Standard graph template for other graphs analysis.",
+      "key_variables": []
+    },
+    {
+      "id": "FDA Table 2",
+      "title": "Demographics and Baseline Clinical Characteristics, Safety Population, Pooled Analysis (or Trial X)",
+      "output_type": "Table",
+      "topic": "Cardinal · FDA tables and figures",
+      "source_catalog": "Cardinal FDA",
+      "featured": true,
+      "ard_ready": true,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Safety Population (SAFFL == 'Y', excluding Screen Failure)",
+      "legacy_id": "DMT01, DMT01_ARD",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "FDA Table 02",
+      "key_variables": [
+        "USUBJID",
+        "TRT01A",
+        "ACTARM",
+        "SAFFL",
+        "SEX",
+        "AGE",
+        "AGEGR1",
+        "ETHNIC",
+        "RACE"
+      ]
+    },
+    {
+      "id": "FDA Table 3",
+      "title": "Subject Screening and Enrollment, Screening Population, Trials A and B",
+      "output_type": "Table",
+      "topic": "Cardinal · FDA tables and figures",
+      "source_catalog": "Cardinal FDA",
+      "featured": false,
+      "ard_ready": true,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Screened Population (all subjects in ADSL)",
+      "legacy_id": "ENROLLMENT01",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "FDA Table 03",
+      "key_variables": [
+        "USUBJID",
+        "TRT01A",
+        "RANDDT",
+        "EOSSTT",
+        "DCSREAS"
+      ]
+    },
+    {
+      "id": "FDA Table 4",
+      "title": "Subject Populations, Randomized Population, Pooled Analysis (or Trial X)",
+      "output_type": "Table",
+      "topic": "Cardinal · FDA tables and figures",
+      "source_catalog": "Cardinal FDA",
+      "featured": false,
+      "ard_ready": true,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Randomized Population (TRT01A != 'Screen Failure')",
+      "legacy_id": "DST01, DST01_ARD",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "FDA Table 04",
+      "key_variables": [
+        "USUBJID",
+        "TRT01A",
+        "RANDDT",
+        "ITTFL",
+        "SAFFL",
+        "EOSSTT"
+      ]
+    },
+    {
+      "id": "FDA Table 5",
+      "title": "Subject Disposition, Safety Population, Pooled Analyses",
+      "output_type": "Table",
+      "topic": "Cardinal · FDA tables and figures",
+      "source_catalog": "Cardinal FDA",
+      "featured": false,
+      "ard_ready": true,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Randomized / Safety Population",
+      "legacy_id": "DST01, DST01_ARD",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "FDA Table 05",
+      "key_variables": [
+        "USUBJID",
+        "ARM",
+        "TRT01A",
+        "EOSSTT",
+        "EOTSTT",
+        "DCSREAS"
+      ]
+    },
+    {
+      "id": "FDA Table 6",
+      "title": "Duration of Treatment Exposure, Safety Population, Pooled Analysis (or Trial X)",
+      "output_type": "Table",
+      "topic": "Cardinal · FDA tables and figures",
+      "source_catalog": "Cardinal FDA",
+      "featured": true,
+      "ard_ready": true,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Safety Population (SAFFL == 'Y', TRT01A != 'Screen Failure')",
+      "legacy_id": "EXT01, RMPT01",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "FDA Table 06",
+      "key_variables": [
+        "USUBJID",
+        "TRT01A",
+        "SAFFL",
+        "TRTSDTM",
+        "TRTEDTM"
+      ]
+    },
+    {
+      "id": "FDA Table 7",
+      "title": "Overview of Adverse Events, Safety Population, Pooled Analysis (or Trial X)",
+      "output_type": "Table",
+      "topic": "Cardinal · FDA tables and figures",
+      "source_catalog": "Cardinal FDA",
+      "featured": false,
+      "ard_ready": true,
+      "datasets": [
+        "ADAE",
+        "ADSL"
+      ],
+      "population": "Safety Population (SAFFL == 'Y')",
+      "legacy_id": "AET01, AET01_ARD",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "FDA Table 07",
+      "key_variables": [
+        "USUBJID",
+        "TRT01A",
+        "SAFFL",
+        "AESER",
+        "AESDTH",
+        "AESLIFE",
+        "AESHOSP",
+        "AESDISAB",
+        "EOSSTT",
+        "AEACN",
+        "AESEV"
+      ]
+    },
+    {
+      "id": "FDA Table 8",
+      "title": "Deaths, Safety Population, Pooled Analysis (or Trial X)",
+      "output_type": "Table",
+      "topic": "Cardinal · FDA tables and figures",
+      "source_catalog": "Cardinal FDA",
+      "featured": false,
+      "ard_ready": true,
+      "datasets": [
+        "ADAE",
+        "ADSL"
+      ],
+      "population": "Safety Population (SAFFL == 'Y')",
+      "legacy_id": "DTHT01, AET07",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "FDA Table 08",
+      "key_variables": [
+        "USUBJID",
+        "TRT01A",
+        "SAFFL",
+        "DTHFL",
+        "DTHCAUS",
+        "AESDTH",
+        "AEDECOD"
+      ]
+    },
+    {
+      "id": "FDA Table 9",
+      "title": "All Individual Subject Deaths, Safety Population, Pooled Analysis (or Trial X)",
+      "output_type": "Table",
+      "topic": "Cardinal · FDA tables and figures",
+      "source_catalog": "Cardinal FDA",
+      "featured": false,
+      "ard_ready": true,
+      "datasets": [
+        "ADAE",
+        "ADEX"
+      ],
+      "population": "Safety Population subjects who died (SAFFL == 'Y', DTHFL == 'Y')",
+      "legacy_id": "AEL04, DSUR4",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "FDA Table 09",
+      "key_variables": [
+        "USUBJID",
+        "TRT01A",
+        "SAFFL",
+        "DTHFL",
+        "AGE",
+        "SEX",
+        "DTHADY",
+        "DTHCAUS",
+        "PARAMCD",
+        "AVAL",
+        "TRTSDT",
+        "TRTEDT",
+        "TRTSDTM",
+        "TRTEDTM"
+      ]
+    },
+    {
+      "id": "FDA Table 10",
+      "title": "Subjects With Serious Adverse Events by System Organ Class and Preferred Term, Safety Population, Pooled Analysis (or Trial X)",
+      "output_type": "Table",
+      "topic": "Cardinal · FDA tables and figures",
+      "source_catalog": "Cardinal FDA",
+      "featured": false,
+      "ard_ready": true,
+      "datasets": [
+        "ADAE",
+        "ADSL"
+      ],
+      "population": "Safety Population with Serious Adverse Events (SAFFL == 'Y', AESER == 'Y')",
+      "legacy_id": "AET02, AET02_ARD, EUDRAT02",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "FDA Table 10",
+      "key_variables": [
+        "USUBJID",
+        "TRT01A",
+        "SAFFL",
+        "AESER",
+        "AESOC",
+        "AEBODSYS",
+        "AEDECOD"
+      ]
+    },
+    {
+      "id": "FDA Table 11",
+      "title": "Subjects With Serious Adverse Events by Organ System and OCMQ (Narrow), Safety Population, Pooled Analysis (or Trial X)",
+      "output_type": "Table",
+      "topic": "Cardinal · FDA tables and figures",
+      "source_catalog": "Cardinal FDA",
+      "featured": false,
+      "ard_ready": true,
+      "datasets": [
+        "ADAE",
+        "ADSL"
+      ],
+      "population": "Safety Population with Serious AEs in Narrow OCMQ (SAFFL == 'Y', AESER == 'Y', OCMQ01SC == 'NARROW')",
+      "legacy_id": "AET02_SMQ",
+      "default_qc": "Independent programming",
+      "default_priority": "Medium",
+      "description": "FDA Table 11",
+      "key_variables": [
+        "USUBJID",
+        "TRT01A",
+        "SAFFL",
+        "AEBODSYS",
+        "AESER",
+        "SMQ01NAM",
+        "SMQ01SC"
+      ]
+    },
+    {
+      "id": "FDA Table 12",
+      "title": "Subjects With Adverse Events Leading to Treatment Discontinuation by System Organ Class and Preferred Term, Safety Population, Pooled Analysis (or Trial X)",
+      "output_type": "Table",
+      "topic": "Cardinal · FDA tables and figures",
+      "source_catalog": "Cardinal FDA",
+      "featured": false,
+      "ard_ready": true,
+      "datasets": [
+        "ADAE",
+        "ADSL"
+      ],
+      "population": "Safety Population with AE Leading to Treatment Discontinuation (SAFFL == 'Y', DCSREAS == 'ADVERSE EVENT')",
+      "legacy_id": "AET02, AET02_ARD",
+      "default_qc": "Independent programming",
+      "default_priority": "Medium",
+      "description": "FDA Table 12",
+      "key_variables": [
+        "USUBJID",
+        "TRT01A",
+        "SAFFL",
+        "DCSREAS",
+        "AEACN",
+        "AEBODSYS",
+        "AEDECOD"
+      ]
+    },
+    {
+      "id": "FDA Table 13",
+      "title": "Subjects With Adverse Events Leading to Treatment Discontinuation by Organ System and OCMQ (Narrow), Safety Population, Pooled Analysis (or Trial X)",
+      "output_type": "Table",
+      "topic": "Cardinal · FDA tables and figures",
+      "source_catalog": "Cardinal FDA",
+      "featured": false,
+      "ard_ready": true,
+      "datasets": [
+        "ADAE",
+        "ADSL"
+      ],
+      "population": "Safety Population with AEs Leading to Discontinuation in Narrow OCMQ (SAFFL == 'Y', OCMQ01SC == 'NARROW')",
+      "legacy_id": "AET02_SMQ",
+      "default_qc": "Independent programming",
+      "default_priority": "Medium",
+      "description": "FDA Table 13",
+      "key_variables": [
+        "USUBJID",
+        "TRT01A",
+        "SAFFL",
+        "AEBODSYS",
+        "SMQ01SC",
+        "SMQ01NAM"
+      ]
+    },
+    {
+      "id": "FDA Table 14",
+      "title": "Subjects With Adverse Events by System Organ Class and Preferred Term, Safety Population, Pooled Analysis (or Trial X)",
+      "output_type": "Table",
+      "topic": "Cardinal · FDA tables and figures",
+      "source_catalog": "Cardinal FDA",
+      "featured": false,
+      "ard_ready": true,
+      "datasets": [
+        "ADAE",
+        "ADSL"
+      ],
+      "population": "Safety Population (SAFFL == 'Y')",
+      "legacy_id": "AET02, AET02_ARD",
+      "default_qc": "Independent programming",
+      "default_priority": "Medium",
+      "description": "FDA Table 14",
+      "key_variables": [
+        "USUBJID",
+        "TRT01A",
+        "SAFFL",
+        "AESOC",
+        "AEBODSYS",
+        "AEDECOD"
+      ]
+    },
+    {
+      "id": "FDA Table 15",
+      "title": "Subjects With Common Adverse Events Occurring at ≥X% Frequency by Preferred Term, Safety Population, Pooled Analysis (or Trial X)",
+      "output_type": "Table",
+      "topic": "Cardinal · FDA tables and figures",
+      "source_catalog": "Cardinal FDA",
+      "featured": false,
+      "ard_ready": true,
+      "datasets": [
+        "ADAE",
+        "ADSL"
+      ],
+      "population": "Safety Population (SAFFL == 'Y'), Preferred Terms with >= 5% incidence",
+      "legacy_id": "AET10, EUDRAT01",
+      "default_qc": "Independent programming",
+      "default_priority": "Medium",
+      "description": "FDA Table 15",
+      "key_variables": [
+        "USUBJID",
+        "TRT01A",
+        "SAFFL",
+        "AEDECOD"
+      ]
+    },
+    {
+      "id": "FDA Table 17",
+      "title": "Subjects With Adverse Events by Organ System and OCMQ, Safety Population, Pooled Analysis (or Trial X)",
+      "output_type": "Table",
+      "topic": "Cardinal · FDA tables and figures",
+      "source_catalog": "Cardinal FDA",
+      "featured": false,
+      "ard_ready": true,
+      "datasets": [
+        "ADAE",
+        "ADSL"
+      ],
+      "population": "Safety Population (SAFFL == 'Y'), stratified by OCMQ Scope (BROAD / NARROW)",
+      "legacy_id": "AET02_SMQ",
+      "default_qc": "Independent programming",
+      "default_priority": "Medium",
+      "description": "FDA Table 17",
+      "key_variables": [
+        "USUBJID",
+        "TRT01A",
+        "SAFFL",
+        "AEBODSYS",
+        "AEHLT",
+        "SMQ01SC",
+        "SMQ01NAM"
+      ]
+    },
+    {
+      "id": "FDA Table 18",
+      "title": "Summary Assessment of [Insert AE of Interest], Safety Population, Pooled Analysis (or Trial X)",
+      "output_type": "Table",
+      "topic": "Cardinal · FDA tables and figures",
+      "source_catalog": "Cardinal FDA",
+      "featured": false,
+      "ard_ready": true,
+      "datasets": [
+        "ADAE",
+        "ADSL"
+      ],
+      "population": "Safety Population (SAFFL == 'Y'), AESI subset (AESIFL == 'Y')",
+      "legacy_id": "AET01_AESI",
+      "default_qc": "Independent programming",
+      "default_priority": "Medium",
+      "description": "FDA Table 18",
+      "key_variables": [
+        "USUBJID",
+        "TRT01A",
+        "SAFFL",
+        "AESOC",
+        "AEBODSYS",
+        "AEDECOD",
+        "AESEV",
+        "AESER",
+        "AESDTH",
+        "AESLIFE",
+        "AESHOSP",
+        "AESDISAB",
+        "AESCONG",
+        "AEACN"
+      ]
+    },
+    {
+      "id": "FDA Table 29",
+      "title": "Subjects With Serious Adverse Events by Organ System, OCMQ (Narrow) and Preferred Term, Safety Population, Pooled Analysis (or Trial X)",
+      "output_type": "Table",
+      "topic": "Cardinal · FDA tables and figures",
+      "source_catalog": "Cardinal FDA",
+      "featured": false,
+      "ard_ready": true,
+      "datasets": [
+        "ADAE",
+        "ADSL"
+      ],
+      "population": "Safety Population with Treatment-Emergent Serious AEs in Narrow OCMQ (SAFFL == 'Y', AESER == 'Y', TRTEMFL == 'Y', OCMQ01SC == 'NARROW')",
+      "legacy_id": "AET02_SMQ",
+      "default_qc": "Independent programming",
+      "default_priority": "Medium",
+      "description": "FDA Table 29",
+      "key_variables": [
+        "USUBJID",
+        "TRT01A",
+        "SAFFL",
+        "TRTEMFL",
+        "AESER",
+        "AESOC",
+        "AEBODSYS",
+        "AEDECOD",
+        "SMQ01SC",
+        "SMQ01NAM"
+      ]
+    },
+    {
+      "id": "FDA Table 33",
+      "title": "Subjects With Adverse Events by Male-Specific OCMQ (Narrow) and Preferred Term, Male Safety Population, Pooled Analysis (or Trial X)",
+      "output_type": "Table",
+      "topic": "Cardinal · FDA tables and figures",
+      "source_catalog": "Cardinal FDA",
+      "featured": false,
+      "ard_ready": true,
+      "datasets": [
+        "ADAE",
+        "ADSL"
+      ],
+      "population": "Male Safety Population with Narrow OCMQ AEs (SAFFL == 'Y', SEX == 'M', OCMQ01SC == 'NARROW')",
+      "legacy_id": "AET06_SMQ",
+      "default_qc": "Independent programming",
+      "default_priority": "Medium",
+      "description": "FDA Table 33",
+      "key_variables": [
+        "USUBJID",
+        "TRT01A",
+        "SAFFL",
+        "SEX",
+        "AEDECOD"
+      ]
+    },
+    {
+      "id": "FDA Table 34",
+      "title": "Subjects With Adverse Events by Female-Specific OCMQ (Narrow) and Preferred Term, Female Safety Population, Pooled Analysis (or Trial X)",
+      "output_type": "Table",
+      "topic": "Cardinal · FDA tables and figures",
+      "source_catalog": "Cardinal FDA",
+      "featured": false,
+      "ard_ready": true,
+      "datasets": [
+        "ADAE",
+        "ADSL"
+      ],
+      "population": "Female Safety Population with Narrow OCMQ AEs (SAFFL == 'Y', SEX == 'F', OCMQ01SC == 'NARROW')",
+      "legacy_id": "AET06_SMQ",
+      "default_qc": "Independent programming",
+      "default_priority": "Medium",
+      "description": "FDA Table 34",
+      "key_variables": [
+        "USUBJID",
+        "TRT01A",
+        "SAFFL",
+        "SEX",
+        "AEDECOD"
+      ]
+    },
+    {
+      "id": "FDA Table 35",
+      "title": "Subjects With Adverse Events by System Organ Class, Safety Population, Pooled Analysis (or Trial X)",
+      "output_type": "Table",
+      "topic": "Cardinal · FDA tables and figures",
+      "source_catalog": "Cardinal FDA",
+      "featured": false,
+      "ard_ready": true,
+      "datasets": [
+        "ADAE",
+        "ADSL"
+      ],
+      "population": "Safety Population (SAFFL == 'Y')",
+      "legacy_id": "AET02, AET02_ARD",
+      "default_qc": "Independent programming",
+      "default_priority": "Medium",
+      "description": "FDA Table 35",
+      "key_variables": [
+        "USUBJID",
+        "ARM",
+        "TRT01A",
+        "SAFFL",
+        "AEBODSYS"
+      ]
+    },
+    {
+      "id": "FDA Table 36",
+      "title": "Subjects With Maximum Postbaseline Systolic Blood Pressure by Category of Blood Pressure, Safety Population, Pooled Analysis (or Trial X)",
+      "output_type": "Table",
+      "topic": "Cardinal · FDA tables and figures",
+      "source_catalog": "Cardinal FDA",
+      "featured": false,
+      "ard_ready": true,
+      "datasets": [
+        "ADSL",
+        "ADVS"
+      ],
+      "population": "Safety Population with Postbaseline Systolic BP (SAFFL == 'Y', PARAMCD == 'SYSBP', AVISITN >= 2)",
+      "legacy_id": "VST02",
+      "default_qc": "Independent programming",
+      "default_priority": "Medium",
+      "description": "FDA Table 36",
+      "key_variables": [
+        "USUBJID",
+        "TRT01A",
+        "SAFFL",
+        "PARAMCD",
+        "AVISITN",
+        "AVAL",
+        "AVALU"
+      ]
+    },
+    {
+      "id": "FDA Table 37",
+      "title": "Subjects With Maximum Postbaseline Diastolic Blood Pressure by Category of Blood Pressure, Safety Population, Pooled Analysis (or Trial X)",
+      "output_type": "Table",
+      "topic": "Cardinal · FDA tables and figures",
+      "source_catalog": "Cardinal FDA",
+      "featured": false,
+      "ard_ready": true,
+      "datasets": [
+        "ADSL",
+        "ADVS"
+      ],
+      "population": "Safety Population with Postbaseline Diastolic BP (SAFFL == 'Y', PARAMCD == 'DIABP', AVISITN >= 2)",
+      "legacy_id": "VST02",
+      "default_qc": "Independent programming",
+      "default_priority": "Medium",
+      "description": "FDA Table 37",
+      "key_variables": [
+        "USUBJID",
+        "TRT01A",
+        "SAFFL",
+        "PARAMCD",
+        "AVISITN",
+        "AVAL",
+        "AVALU"
+      ]
+    },
+    {
+      "id": "FDA Table 38",
+      "title": "Subjects Meeting Specific Postbaseline Hypotension Levels, Safety Population, Pooled Analysis (or Trial X)",
+      "output_type": "Table",
+      "topic": "Cardinal · FDA tables and figures",
+      "source_catalog": "Cardinal FDA",
+      "featured": false,
+      "ard_ready": true,
+      "datasets": [
+        "ADSL",
+        "ADVS"
+      ],
+      "population": "Safety Population with Postbaseline SYSBP / DIABP (SAFFL == 'Y', PARAMCD %in% c('DIABP', 'SYSBP'), AVISITN >= 2)",
+      "legacy_id": "VST02",
+      "default_qc": "Independent programming",
+      "default_priority": "Medium",
+      "description": "FDA Table 38",
+      "key_variables": [
+        "USUBJID",
+        "TRT01A",
+        "SAFFL",
+        "PARAMCD",
+        "AVISITN",
+        "AVAL",
+        "AVALU"
+      ]
+    },
+    {
+      "id": "FDA Table 43",
+      "title": "Subjects With Adverse Events by Organ System, OCMQ (Broad) and Preferred Term, Safety Population, Pooled Analysis (or Trial X)",
+      "output_type": "Table",
+      "topic": "Cardinal · FDA tables and figures",
+      "source_catalog": "Cardinal FDA",
+      "featured": false,
+      "ard_ready": true,
+      "datasets": [
+        "ADAE",
+        "ADSL"
+      ],
+      "population": "Safety Population with Treatment-Emergent AEs in Broad OCMQ (SAFFL == 'Y', TRTEMFL == 'Y', OCMQ01SC == 'BROAD')",
+      "legacy_id": "AET02_SMQ",
+      "default_qc": "Independent programming",
+      "default_priority": "Medium",
+      "description": "FDA Table 43",
+      "key_variables": [
+        "USUBJID",
+        "TRT01A",
+        "SAFFL",
+        "TRTEMFL",
+        "AESOC",
+        "AEBODSYS",
+        "AEDECOD",
+        "SMQ01SC",
+        "SMQ01NAM"
+      ]
+    },
+    {
+      "id": "FDA Table 44",
+      "title": "Subjects With Adverse Events by Male-Specific OCMQ (Broad) and Preferred Term, Male Safety Population, Pooled Analysis (or Trial X)",
+      "output_type": "Table",
+      "topic": "Cardinal · FDA tables and figures",
+      "source_catalog": "Cardinal FDA",
+      "featured": false,
+      "ard_ready": true,
+      "datasets": [
+        "ADAE",
+        "ADSL"
+      ],
+      "population": "Male Safety Population with Broad OCMQ AEs (SAFFL == 'Y', SEX == 'M', OCMQ01SC == 'BROAD')",
+      "legacy_id": "AET06_SMQ",
+      "default_qc": "Independent programming",
+      "default_priority": "Medium",
+      "description": "FDA Table 44",
+      "key_variables": [
+        "USUBJID",
+        "TRT01A",
+        "SAFFL",
+        "SEX",
+        "AEDECOD"
+      ]
+    },
+    {
+      "id": "FDA Table 45",
+      "title": "Subjects With Adverse Events by Female-Specific OCMQ (Broad) and Preferred Term, Female Safety Population, Pooled Analysis (or Trial X)",
+      "output_type": "Table",
+      "topic": "Cardinal · FDA tables and figures",
+      "source_catalog": "Cardinal FDA",
+      "featured": false,
+      "ard_ready": true,
+      "datasets": [
+        "ADAE",
+        "ADSL"
+      ],
+      "population": "Female Safety Population with Broad OCMQ AEs (SAFFL == 'Y', SEX == 'F', OCMQ01SC == 'BROAD')",
+      "legacy_id": "AET06_SMQ",
+      "default_qc": "Independent programming",
+      "default_priority": "Medium",
+      "description": "FDA Table 45",
+      "key_variables": [
+        "USUBJID",
+        "TRT01A",
+        "SAFFL",
+        "SEX",
+        "AEDECOD"
+      ]
+    },
+    {
+      "id": "FDA Table 50",
+      "title": "Overview of Serious Adverse Events by Demographic Subgroup, Safety Population, Pooled Analysis (or Trial X)",
+      "output_type": "Table",
+      "topic": "Cardinal · FDA tables and figures",
+      "source_catalog": "Cardinal FDA",
+      "featured": false,
+      "ard_ready": true,
+      "datasets": [
+        "ADAE",
+        "ADSL"
+      ],
+      "population": "Safety Population with Treatment-Emergent Serious AEs (SAFFL == 'Y', TRTEMFL == 'Y', AESER == 'Y')",
+      "legacy_id": "AET06",
+      "default_qc": "Independent programming",
+      "default_priority": "Medium",
+      "description": "FDA Table 50",
+      "key_variables": [
+        "USUBJID",
+        "TRT01A",
+        "SAFFL",
+        "AGEGR1",
+        "TRTEMFL",
+        "AESER",
+        "SEX",
+        "RACE",
+        "ETHNIC"
+      ]
+    },
+    {
+      "id": "FDA Table 51",
+      "title": "Overview of Adverse Events by Demographic Subgroup, Safety Population, Pooled Analysis (or Trial X)",
+      "output_type": "Table",
+      "topic": "Cardinal · FDA tables and figures",
+      "source_catalog": "Cardinal FDA",
+      "featured": false,
+      "ard_ready": true,
+      "datasets": [
+        "ADAE",
+        "ADSL"
+      ],
+      "population": "Safety Population with Treatment-Emergent AEs (SAFFL == 'Y', TRTEMFL == 'Y')",
+      "legacy_id": "AET06",
+      "default_qc": "Independent programming",
+      "default_priority": "Medium",
+      "description": "FDA Table 51",
+      "key_variables": [
+        "USUBJID",
+        "ARM",
+        "SAFFL",
+        "SEX",
+        "AGEGR1",
+        "RACE",
+        "ETHNIC",
+        "TRTEMFL"
+      ]
+    },
+    {
+      "id": "Standard LBT01",
+      "title": "Laboratory Test Results and Change from Baseline by Visit",
+      "output_type": "Table",
+      "topic": "Cardinal · FDA tables and figures",
+      "source_catalog": "Cardinal FDA",
+      "featured": false,
+      "ard_ready": true,
+      "datasets": [
+        "ADLB",
+        "ADSL"
+      ],
+      "population": "Safety Population (SAFFL == 'Y'), selected Lab Parameters and Visits",
+      "legacy_id": "LBT01",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Standard LBT01",
+      "key_variables": [
+        "USUBJID",
+        "TRT01A",
+        "SAFFL",
+        "PARAMCD",
+        "PARAM",
+        "AVISIT",
+        "AVAL",
+        "CHG"
+      ]
+    },
+    {
+      "id": "FDA Figure 1",
+      "title": "Time to Permanent Discontinuation of Study Drug, Safety Population, Pooled Analyses",
+      "output_type": "Graph",
+      "topic": "Cardinal · FDA tables and figures",
+      "source_catalog": "Cardinal FDA",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Safety Population (SAFFL == 'Y')",
+      "legacy_id": "KMG01",
+      "default_qc": "Code review",
+      "default_priority": "High",
+      "description": "FDA Figure 1",
+      "key_variables": [
+        "USUBJID",
+        "ARM",
+        "SAFFL",
+        "TRTSDTM",
+        "TRTEDTM"
+      ]
+    },
+    {
+      "id": "FDA Figure 2",
+      "title": "Time to Last Follow Up, Safety Population, Pooled Analyses",
+      "output_type": "Graph",
+      "topic": "Cardinal · FDA tables and figures",
+      "source_catalog": "Cardinal FDA",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Safety Population (SAFFL == 'Y')",
+      "legacy_id": "KMG01",
+      "default_qc": "Code review",
+      "default_priority": "High",
+      "description": "FDA Figure 2",
+      "key_variables": [
+        "USUBJID",
+        "ARM",
+        "SAFFL",
+        "EOSDY"
+      ]
+    },
+    {
+      "id": "FDA Figure 3",
+      "title": "Figure 3. Time to Adverse Event Leading to Treatment Discontinuation, Safety Population, Trial X",
+      "output_type": "Graph",
+      "topic": "Cardinal · FDA tables and figures",
+      "source_catalog": "Cardinal FDA",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADSL"
+      ],
+      "population": "Safety Population (SAFFL == 'Y')",
+      "legacy_id": "KMG01",
+      "default_qc": "Code review",
+      "default_priority": "High",
+      "description": "FDA Figure 3",
+      "key_variables": [
+        "USUBJID",
+        "ARM",
+        "SAFFL",
+        "TRTSDTM",
+        "TRTEDTM",
+        "DCSREAS"
+      ]
+    },
+    {
+      "id": "FDA Figure 14",
+      "title": "Mean and 95% Confidence Interval of Systolic Blood Pressure Over Time by Treatment Arm, Safety Population, Trial X",
+      "output_type": "Graph",
+      "topic": "Cardinal · FDA tables and figures",
+      "source_catalog": "Cardinal FDA",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "ADVS"
+      ],
+      "population": "Safety Population (SAFFL == 'Y', PARAMCD == 'SYSBP', ONTRTFL == 'Y' | ABLFL == 'Y')",
+      "legacy_id": "MNG01, CIG01",
+      "default_qc": "Code review",
+      "default_priority": "Medium",
+      "description": "FDA Figure 14",
+      "key_variables": [
+        "USUBJID",
+        "ARM",
+        "SAFFL",
+        "PARAMCD",
+        "AVISIT",
+        "AVAL",
+        "AVALU",
+        "ONTRTFL",
+        "ABLFL"
+      ]
+    },
+    {
+      "id": "ZEAL_STUDY",
+      "title": "Safety study: ADSL and ADAE",
+      "output_type": "Dataset",
+      "topic": "ADaM Pipelines",
+      "source_catalog": "ADaM Pipeline",
+      "featured": true,
+      "ard_ready": false,
+      "datasets": [
+        "DM",
+        "SUPPDM",
+        "EX",
+        "DS",
+        "AE",
+        "VS",
+        "ADSL",
+        "ADAE"
+      ],
+      "population": "All Randomized Subjects",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "Subject-level ADSL and adverse-event ADAE analysis datasets.",
+      "key_variables": [
+        "USUBJID",
+        "STUDYID",
+        "ARM",
+        "ACTARM",
+        "SAFFL"
+      ]
+    },
+    {
+      "id": "ZEAL_ADSL",
+      "title": "ADSL: subject level",
+      "output_type": "Dataset",
+      "topic": "ADaM Pipelines",
+      "source_catalog": "ADaM Pipeline",
+      "featured": true,
+      "ard_ready": false,
+      "datasets": [
+        "DM",
+        "SUPPDM",
+        "EX",
+        "DS",
+        "AE",
+        "VS",
+        "ADSL"
+      ],
+      "population": "All Randomized Subjects",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "One row per randomized subject: demographics, treatment dates, populations, disposition, and baseline vitals.",
+      "key_variables": [
+        "USUBJID",
+        "STUDYID",
+        "ARM",
+        "ACTARM",
+        "SAFFL"
+      ]
+    },
+    {
+      "id": "ZEAL_ADSL_65",
+      "title": "ADSL: older population (age groups at 65)",
+      "output_type": "Dataset",
+      "topic": "ADaM Pipelines",
+      "source_catalog": "ADaM Pipeline",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "DM",
+        "EX",
+        "DS",
+        "ADSL"
+      ],
+      "population": "All Randomized Subjects",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "Medium",
+      "description": "ADSL configured with age strata <65, 65 to 74, and >=75.",
+      "key_variables": [
+        "USUBJID",
+        "STUDYID",
+        "ARM",
+        "ACTARM",
+        "SAFFL"
+      ]
+    },
+    {
+      "id": "ZEAL_ADSL_SCREENED",
+      "title": "ADSL: every screened subject",
+      "output_type": "Dataset",
+      "topic": "ADaM Pipelines",
+      "source_catalog": "ADaM Pipeline",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "DM",
+        "DS",
+        "ADSL"
+      ],
+      "population": "All Screened Subjects",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "Medium",
+      "description": "ADSL retaining screen failures for screening disposition tables.",
+      "key_variables": [
+        "USUBJID",
+        "STUDYID",
+        "ARM",
+        "ACTARM",
+        "SAFFL"
+      ]
+    },
+    {
+      "id": "ZEAL_ADAE",
+      "title": "ADAE: adverse events",
+      "output_type": "Dataset",
+      "topic": "ADaM Pipelines",
+      "source_catalog": "ADaM Pipeline",
+      "featured": true,
+      "ard_ready": false,
+      "datasets": [
+        "AE",
+        "ADSL",
+        "ADAE"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "High",
+      "description": "One row per adverse event with treatment-emergent flags, first occurrences, SMQs, and custom queries.",
+      "key_variables": [
+        "USUBJID",
+        "STUDYID",
+        "ARM",
+        "ACTARM",
+        "SAFFL"
+      ]
+    },
+    {
+      "id": "ZEAL_ADAE_ONTRT",
+      "title": "ADAE: treatment-emergent on treatment only",
+      "output_type": "Dataset",
+      "topic": "ADaM Pipelines",
+      "source_catalog": "ADaM Pipeline",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "AE",
+        "ADSL",
+        "ADAE"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "Medium",
+      "description": "Strict on-treatment window ADAE between first and last dose.",
+      "key_variables": [
+        "USUBJID",
+        "STUDYID",
+        "ARM",
+        "ACTARM",
+        "SAFFL"
+      ]
+    },
+    {
+      "id": "ZEAL_ADLB",
+      "title": "Laboratory data: ADSL and ADLB",
+      "output_type": "Dataset",
+      "topic": "ADaM Pipelines",
+      "source_catalog": "ADaM Pipeline",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "DM",
+        "LB",
+        "ADSL",
+        "ADLB"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Independent programming",
+      "default_priority": "Medium",
+      "description": "Laboratory results in SI units with analysis visits, baseline, reference ranges, CTCAE grades, and change from baseline.",
+      "key_variables": [
+        "USUBJID",
+        "STUDYID",
+        "ARM",
+        "ACTARM",
+        "SAFFL"
+      ]
+    },
+    {
+      "id": "ZEAL_SDTM_DMT01",
+      "title": "From SDTM to demographics table (DMT01)",
+      "output_type": "Flow",
+      "topic": "From SDTM to Outputs",
+      "source_catalog": "SDTM Flow",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "DM",
+        "ADSL"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Code review",
+      "default_priority": "Medium",
+      "description": "End-to-end pipeline from SDTM through ADSL to DMT01.",
+      "key_variables": [
+        "USUBJID",
+        "STUDYID",
+        "ARM",
+        "ACTARM",
+        "SAFFL"
+      ]
+    },
+    {
+      "id": "ZEAL_SDTM_DST01",
+      "title": "From SDTM to patient disposition (DST01)",
+      "output_type": "Flow",
+      "topic": "From SDTM to Outputs",
+      "source_catalog": "SDTM Flow",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "DM",
+        "DS",
+        "ADSL"
+      ],
+      "population": "All Randomized Subjects",
+      "legacy_id": "",
+      "default_qc": "Code review",
+      "default_priority": "Medium",
+      "description": "End-to-end pipeline from SDTM through ADSL to DST01.",
+      "key_variables": [
+        "USUBJID",
+        "STUDYID",
+        "ARM",
+        "ACTARM",
+        "SAFFL"
+      ]
+    },
+    {
+      "id": "ZEAL_SDTM_AET01",
+      "title": "From SDTM to safety summary (AET01)",
+      "output_type": "Flow",
+      "topic": "From SDTM to Outputs",
+      "source_catalog": "SDTM Flow",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "DM",
+        "AE",
+        "ADSL",
+        "ADAE"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Code review",
+      "default_priority": "Medium",
+      "description": "End-to-end pipeline from SDTM through ADSL/ADAE to AET01.",
+      "key_variables": [
+        "USUBJID",
+        "STUDYID",
+        "ARM",
+        "ACTARM",
+        "SAFFL"
+      ]
+    },
+    {
+      "id": "ZEAL_SDTM_AET02",
+      "title": "From SDTM to AEs by SOC and term (AET02)",
+      "output_type": "Flow",
+      "topic": "From SDTM to Outputs",
+      "source_catalog": "SDTM Flow",
+      "featured": true,
+      "ard_ready": false,
+      "datasets": [
+        "DM",
+        "AE",
+        "ADSL",
+        "ADAE"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Code review",
+      "default_priority": "High",
+      "description": "End-to-end pipeline from SDTM through ADSL/ADAE to AET02.",
+      "key_variables": [
+        "USUBJID",
+        "STUDYID",
+        "ARM",
+        "ACTARM",
+        "SAFFL"
+      ]
+    },
+    {
+      "id": "ZEAL_SDTM_AET02_ARD",
+      "title": "From SDTM to AE table as ARD (AET02_ARD)",
+      "output_type": "Flow",
+      "topic": "From SDTM to Outputs",
+      "source_catalog": "SDTM Flow",
+      "featured": false,
+      "ard_ready": true,
+      "datasets": [
+        "DM",
+        "AE",
+        "ADSL",
+        "ADAE"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Code review",
+      "default_priority": "Medium",
+      "description": "End-to-end ARD pipeline from SDTM through ADSL/ADAE to AET02_ARD.",
+      "key_variables": [
+        "USUBJID",
+        "STUDYID",
+        "ARM",
+        "ACTARM",
+        "SAFFL"
+      ]
+    },
+    {
+      "id": "ZEAL_SDTM_AEL02",
+      "title": "From SDTM to listing of AEs (AEL02)",
+      "output_type": "Flow",
+      "topic": "From SDTM to Outputs",
+      "source_catalog": "SDTM Flow",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "DM",
+        "AE",
+        "ADSL",
+        "ADAE"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Code review",
+      "default_priority": "Medium",
+      "description": "End-to-end listing pipeline from SDTM through ADSL/ADAE to AEL02.",
+      "key_variables": [
+        "USUBJID",
+        "STUDYID",
+        "ARM",
+        "ACTARM",
+        "SAFFL"
+      ]
+    },
+    {
+      "id": "ZEAL_SDTM_LBT01",
+      "title": "From SDTM to laboratory values by visit (LBT01)",
+      "output_type": "Flow",
+      "topic": "From SDTM to Outputs",
+      "source_catalog": "SDTM Flow",
+      "featured": false,
+      "ard_ready": false,
+      "datasets": [
+        "DM",
+        "LB",
+        "ADSL",
+        "ADLB"
+      ],
+      "population": "Safety Population (SAFFL == \"Y\")",
+      "legacy_id": "",
+      "default_qc": "Code review",
+      "default_priority": "Medium",
+      "description": "End-to-end laboratory summary pipeline from SDTM through ADSL/ADLB to LBT01.",
+      "key_variables": [
+        "USUBJID",
+        "STUDYID",
+        "ARM",
+        "ACTARM",
+        "SAFFL"
+      ]
+    }
+  ]
+}

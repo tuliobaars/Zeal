@@ -1,0 +1,61 @@
+STUDY_ID,SITE_ID,SUBJECT_ID,CHARACTERISTIC,RESULT,COLLECTION_DATE
+STUDY-001,SITE-01,SUBJ-0001,Highest education level,Doctorate,2025-01-17
+STUDY-001,SITE-01,SUBJ-0001,Marital status,Divorced,2025-01-17
+STUDY-001,SITE-02,SUBJ-0002,Education level,Doctorate,2025-02-25
+STUDY-001,SITE-02,SUBJ-0002,Marital status,Divorced,2025-02-25
+STUDY-001,SITE-03,SUBJ-0003,Education level,Doctorate,2025-03-05
+STUDY-001,SITE-03,SUBJ-0003,Marital status,Married,2025-03-05
+STUDY-001,SITE-01,SUBJ-0004,Education level,Secondary school,2025-03-02
+STUDY-001,SITE-01,SUBJ-0004,Marital status,Divorced,2025-03-02
+STUDY-001,SITE-01,SUBJ-0004,Childbearing potential,No,2025-03-02
+STUDY-001,SITE-02,SUBJ-0005,Education level,Bachelor's degree,2025-02-23
+STUDY-001,SITE-02,SUBJ-0005,Marital status,Widowed,2025-02-23
+STUDY-001,SITE-02,SUBJ-0005,Childbearing potential,No,2025-02-23
+STUDY-001,SITE-03,SUBJ-0006,Highest education level,Secondary school,2025-02-02
+STUDY-001,SITE-03,SUBJ-0006,Marital status,Divorced,2025-02-02
+STUDY-001,SITE-03,SUBJ-0006,Childbearing potential,No,2025-02-02
+STUDY-001,SITE-01,SUBJ-0007,Education level,Master's degree,2025-02-18
+STUDY-001,SITE-01,SUBJ-0007,Marital status,Divorced,2025-02-18
+STUDY-001,SITE-02,SUBJ-0008,Highest education level,Master's degree,2025-02-03
+STUDY-001,SITE-02,SUBJ-0008,Marital status,Widowed,2025-02-03
+STUDY-001,SITE-02,SUBJ-0008,Childbearing potential,Yes,2025-02-03
+STUDY-001,SITE-03,SUBJ-0009,Highest education level,Secondary school,2025-01-30
+STUDY-001,SITE-03,SUBJ-0009,Marital status,Widowed,2025-01-30
+STUDY-001,SITE-03,SUBJ-0009,Childbearing potential,Yes,2025-01-30
+STUDY-001,SITE-01,SUBJ-0010,Education level,Master's degree,2025-02-07
+STUDY-001,SITE-01,SUBJ-0010,Marital status,Married,2025-02-07
+STUDY-001,SITE-01,SUBJ-0010,Childbearing potential,No,2025-02-07
+STUDY-001,SITE-02,SUBJ-0011,Highest education level,Doctorate,2025-01-21
+STUDY-001,SITE-02,SUBJ-0011,Marital status,Single,2025-01-21
+STUDY-001,SITE-02,SUBJ-0011,Childbearing potential,No,2025-01-21
+STUDY-001,SITE-03,SUBJ-0012,Highest education level,Bachelor's degree,2025-01-11
+STUDY-001,SITE-03,SUBJ-0012,Marital status,Single,2025-01-11
+STUDY-001,SITE-01,SUBJ-0013,Education level,Bachelor's degree,2025-01-27
+STUDY-001,SITE-01,SUBJ-0013,Marital status,Married,2025-01-27
+STUDY-001,SITE-02,SUBJ-0014,Highest education level,Master's degree,2025-01-25
+STUDY-001,SITE-02,SUBJ-0014,Marital status,Single,2025-01-25
+STUDY-001,SITE-03,SUBJ-0015,Education level,Doctorate,2025-02-03
+STUDY-001,SITE-03,SUBJ-0015,Marital status,Widowed,2025-02-03
+STUDY-001,SITE-01,SUBJ-0016,Highest education level,Doctorate,2025-01-11
+STUDY-001,SITE-01,SUBJ-0016,Marital status,Divorced,2025-01-11
+STUDY-001,SITE-02,SUBJ-0017,Education level,Master's degree,2025-01-26
+STUDY-001,SITE-02,SUBJ-0017,Marital status,Divorced,2025-01-26
+STUDY-001,SITE-03,SUBJ-0018,Highest education level,Secondary school,2025-02-02
+STUDY-001,SITE-03,SUBJ-0018,Marital status,Widowed,2025-02-02
+STUDY-001,SITE-03,SUBJ-0018,Childbearing potential,No,2025-02-02
+STUDY-001,SITE-01,SUBJ-0019,Education level,Master's degree,2025-03-11
+STUDY-001,SITE-01,SUBJ-0019,Marital status,Divorced,2025-03-11
+STUDY-001,SITE-01,SUBJ-0019,Childbearing potential,No,2025-03-11
+STUDY-001,SITE-02,SUBJ-0020,Education level,Master's degree,2025-02-11
+STUDY-001,SITE-02,SUBJ-0020,Marital status,Divorced,2025-02-11
+STUDY-001,SITE-02,SUBJ-0020,Childbearing potential,No,2025-02-11
+STUDY-001,SITE-03,SUBJ-0021,Education level,Secondary school,2025-03-05
+STUDY-001,SITE-03,SUBJ-0021,Marital status,Divorced,2025-03-05
+STUDY-001,SITE-03,SUBJ-0021,Childbearing potential,No,2025-03-05
+STUDY-001,SITE-01,SUBJ-0022,Education level,Bachelor's degree,2025-01-16
+STUDY-001,SITE-01,SUBJ-0022,Marital status,Divorced,2025-01-16
+STUDY-001,SITE-02,SUBJ-0023,Highest education level,Bachelor's degree,2025-02-06
+STUDY-001,SITE-02,SUBJ-0023,Marital status,Divorced,2025-02-06
+STUDY-001,SITE-03,SUBJ-0024,Education level,Secondary school,2025-03-04
+STUDY-001,SITE-03,SUBJ-0024,Marital status,Single,2025-03-04
+STUDY-001,SITE-03,SUBJ-0024,Childbearing potential,Yes,2025-03-04

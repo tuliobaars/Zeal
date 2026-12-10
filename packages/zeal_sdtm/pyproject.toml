@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "zeal-sdtm"
+version = "0.1.0"
+description = "Standalone pure-Python block-graph runtime for clinical raw EDC -> SDTM (19 domains) -> ADaM -> TLG pipelines"
+requires-python = ">=3.9"
+license = {text = "MIT"}
+authors = [{name = "Project Contributors", email = "user@example.com"}]
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=7.2"]
+ui = ["pytest>=7.2", "playwright>=1.40"]
+
+[project.scripts]
+zeal-sdtm = "zeal_sdtm.cli:main"
+
+# the main Zeal program discovers plugins through this group (see zeal_sdtm/integration.py)
+[project.entry-points."zeal.plugins"]
+sdtm = "zeal_sdtm.integration:manifest"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+markers = [
+    "ui: headless browser tests (Playwright + Chromium; skipped when not installed)",
+]
+
+[tool.setuptools]
+packages = ["zeal_sdtm", "zeal_sdtm.codegen"]
+
+[tool.setuptools.package-data]
+zeal_sdtm = ["specs/*.json", "codegen/*.R", "codegen/*.sas", "codegen/*.mjs"]

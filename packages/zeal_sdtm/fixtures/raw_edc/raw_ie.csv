@@ -1,0 +1,97 @@
+STUDY_ID,SITE_ID,SUBJECT_ID,CRITERION_ID,CRITERION_TEXT,CRITERION_TYPE,ANSWER,ASSESSMENT_DATE
+STUDY-001,SITE-01,SUBJ-0001,IN01,Age 18 to 80 years at screening,Inclusion,Y,2025-01-17
+STUDY-001,SITE-01,SUBJ-0001,IN02,Rheumatoid arthritis diagnosed at least 6 months ago,Inclusion,Yes,2025-01-17
+STUDY-001,SITE-01,SUBJ-0001,EX01,Pregnant or breastfeeding,EXCLUSION,N,2025-01-17
+STUDY-001,SITE-01,SUBJ-0001,EX02,Biologic therapy within 12 weeks before screening,Exclusion,N,2025-01-17
+STUDY-001,SITE-02,SUBJ-0002,IN01,Age 18 to 80 years at screening,Inclusion,Y,2025-02-25
+STUDY-001,SITE-02,SUBJ-0002,IN02,Rheumatoid arthritis diagnosed at least 6 months ago,INCLUSION,Y,2025-02-25
+STUDY-001,SITE-02,SUBJ-0002,EX01,Pregnant or breastfeeding,Exclusion,No,2025-02-25
+STUDY-001,SITE-02,SUBJ-0002,EX02,Biologic therapy within 12 weeks before screening,EXCLUSION,Yes,2025-02-25
+STUDY-001,SITE-03,SUBJ-0003,IN01,Age 18 to 80 years at screening,INCLUSION,Y,2025-03-05
+STUDY-001,SITE-03,SUBJ-0003,IN02,Rheumatoid arthritis diagnosed at least 6 months ago,INCLUSION,Yes,2025-03-05
+STUDY-001,SITE-03,SUBJ-0003,EX01,Pregnant or breastfeeding,Exclusion,N,2025-03-05
+STUDY-001,SITE-03,SUBJ-0003,EX02,Biologic therapy within 12 weeks before screening,Exclusion,N,2025-03-05
+STUDY-001,SITE-01,SUBJ-0004,IN01,Age 18 to 80 years at screening,INCLUSION,Yes,2025-03-02
+STUDY-001,SITE-01,SUBJ-0004,in02,Rheumatoid arthritis diagnosed at least 6 months ago,Inclusion,Y,2025-03-02
+STUDY-001,SITE-01,SUBJ-0004,EX01,Pregnant or breastfeeding,EXCLUSION,N,2025-03-02
+STUDY-001,SITE-01,SUBJ-0004,EX02,Biologic therapy within 12 weeks before screening,EXCLUSION,N,2025-03-02
+STUDY-001,SITE-02,SUBJ-0005,IN01,Age 18 to 80 years at screening,INCLUSION,Yes,2025-02-23
+STUDY-001,SITE-02,SUBJ-0005,IN02,Rheumatoid arthritis diagnosed at least 6 months ago,INCLUSION,Yes,2025-02-23
+STUDY-001,SITE-02,SUBJ-0005,EX01,Pregnant or breastfeeding,Exclusion,No,2025-02-23
+STUDY-001,SITE-02,SUBJ-0005,EX02,Biologic therapy within 12 weeks before screening,EXCLUSION,No,2025-02-23
+STUDY-001,SITE-03,SUBJ-0006,IN01,Age 18 to 80 years at screening,INCLUSION,Yes,2025-02-02
+STUDY-001,SITE-03,SUBJ-0006,IN02,Rheumatoid arthritis diagnosed at least 6 months ago,INCLUSION,Yes,2025-02-02
+STUDY-001,SITE-03,SUBJ-0006,EX01,Pregnant or breastfeeding,EXCLUSION,No,2025-02-02
+STUDY-001,SITE-03,SUBJ-0006,EX02,Biologic therapy within 12 weeks before screening,Exclusion,N,2025-02-02
+STUDY-001,SITE-01,SUBJ-0007,IN01,Age 18 to 80 years at screening,Inclusion,Y,2025-02-18
+STUDY-001,SITE-01,SUBJ-0007,IN02,Rheumatoid arthritis diagnosed at least 6 months ago,Inclusion,Yes,2025-02-18
+STUDY-001,SITE-01,SUBJ-0007,EX01,Pregnant or breastfeeding,EXCLUSION,N,2025-02-18
+STUDY-001,SITE-01,SUBJ-0007,EX02,Biologic therapy within 12 weeks before screening,Exclusion,No,2025-02-18
+STUDY-001,SITE-02,SUBJ-0008,IN01,Age 18 to 80 years at screening,INCLUSION,Y,2025-02-03
+STUDY-001,SITE-02,SUBJ-0008,IN02,Rheumatoid arthritis diagnosed at least 6 months ago,Inclusion,Yes,2025-02-03
+STUDY-001,SITE-02,SUBJ-0008,EX01,Pregnant or breastfeeding,EXCLUSION,No,2025-02-03
+STUDY-001,SITE-02,SUBJ-0008,EX02,Biologic therapy within 12 weeks before screening,EXCLUSION,No,2025-02-03
+STUDY-001,SITE-03,SUBJ-0009,IN01,Age 18 to 80 years at screening,INCLUSION,Yes,2025-01-30
+STUDY-001,SITE-03,SUBJ-0009,IN02,Rheumatoid arthritis diagnosed at least 6 months ago,Inclusion,Yes,2025-01-30
+STUDY-001,SITE-03,SUBJ-0009,EX01,Pregnant or breastfeeding,EXCLUSION,No,2025-01-30
+STUDY-001,SITE-03,SUBJ-0009,EX02,Biologic therapy within 12 weeks before screening,Exclusion,N,2025-01-30
+STUDY-001,SITE-01,SUBJ-0010,IN01,Age 18 to 80 years at screening,INCLUSION,Y,2025-02-07
+STUDY-001,SITE-01,SUBJ-0010,IN02,Rheumatoid arthritis diagnosed at least 6 months ago,INCLUSION,Y,2025-02-07
+STUDY-001,SITE-01,SUBJ-0010,EX01,Pregnant or breastfeeding,Exclusion,No,2025-02-07
+STUDY-001,SITE-01,SUBJ-0010,EX02,Biologic therapy within 12 weeks before screening,Exclusion,No,2025-02-07
+STUDY-001,SITE-02,SUBJ-0011,IN01,Age 18 to 80 years at screening,INCLUSION,Yes,2025-01-21
+STUDY-001,SITE-02,SUBJ-0011,IN02,Rheumatoid arthritis diagnosed at least 6 months ago,Inclusion,Yes,2025-01-21
+STUDY-001,SITE-02,SUBJ-0011,EX01,Pregnant or breastfeeding,Exclusion,N,2025-01-21
+STUDY-001,SITE-02,SUBJ-0011,EX02,Biologic therapy within 12 weeks before screening,EXCLUSION,N,2025-01-21
+STUDY-001,SITE-03,SUBJ-0012,IN01,Age 18 to 80 years at screening,Inclusion,Y,2025-01-11
+STUDY-001,SITE-03,SUBJ-0012,IN02,Rheumatoid arthritis diagnosed at least 6 months ago,Inclusion,Y,2025-01-11
+STUDY-001,SITE-03,SUBJ-0012,EX01,Pregnant or breastfeeding,EXCLUSION,No,2025-01-11
+STUDY-001,SITE-03,SUBJ-0012,EX02,Biologic therapy within 12 weeks before screening,EXCLUSION,No,2025-01-11
+STUDY-001,SITE-01,SUBJ-0013,IN01,Age 18 to 80 years at screening,Inclusion,Yes,2025-01-27
+STUDY-001,SITE-01,SUBJ-0013,IN02,Rheumatoid arthritis diagnosed at least 6 months ago,Inclusion,Y,2025-01-27
+STUDY-001,SITE-01,SUBJ-0013,ex01,Pregnant or breastfeeding,EXCLUSION,No,2025-01-27
+STUDY-001,SITE-01,SUBJ-0013,EX02,Biologic therapy within 12 weeks before screening,EXCLUSION,No,2025-01-27
+STUDY-001,SITE-02,SUBJ-0014,IN01,Age 18 to 80 years at screening,Inclusion,Yes,2025-01-25
+STUDY-001,SITE-02,SUBJ-0014,IN02,Rheumatoid arthritis diagnosed at least 6 months ago,Inclusion,Y,2025-01-25
+STUDY-001,SITE-02,SUBJ-0014,EX01,Pregnant or breastfeeding,EXCLUSION,N,2025-01-25
+STUDY-001,SITE-02,SUBJ-0014,EX02,Biologic therapy within 12 weeks before screening,EXCLUSION,N,2025-01-25
+STUDY-001,SITE-03,SUBJ-0015,IN01,Age 18 to 80 years at screening,Inclusion,Yes,2025-02-03
+STUDY-001,SITE-03,SUBJ-0015,in02,Rheumatoid arthritis diagnosed at least 6 months ago,INCLUSION,Yes,2025-02-03
+STUDY-001,SITE-03,SUBJ-0015,EX01,Pregnant or breastfeeding,EXCLUSION,No,2025-02-03
+STUDY-001,SITE-03,SUBJ-0015,EX02,Biologic therapy within 12 weeks before screening,EXCLUSION,No,2025-02-03
+STUDY-001,SITE-01,SUBJ-0016,IN01,Age 18 to 80 years at screening,Inclusion,Y,2025-01-11
+STUDY-001,SITE-01,SUBJ-0016,IN02,Rheumatoid arthritis diagnosed at least 6 months ago,Inclusion,Yes,2025-01-11
+STUDY-001,SITE-01,SUBJ-0016,EX01,Pregnant or breastfeeding,EXCLUSION,N,2025-01-11
+STUDY-001,SITE-01,SUBJ-0016,EX02,Biologic therapy within 12 weeks before screening,EXCLUSION,N,2025-01-11
+STUDY-001,SITE-02,SUBJ-0017,IN01,Age 18 to 80 years at screening,Inclusion,Y,2025-01-26
+STUDY-001,SITE-02,SUBJ-0017,IN02,Rheumatoid arthritis diagnosed at least 6 months ago,Inclusion,Yes,2025-01-26
+STUDY-001,SITE-02,SUBJ-0017,EX01,Pregnant or breastfeeding,Exclusion,N,2025-01-26
+STUDY-001,SITE-02,SUBJ-0017,EX02,Biologic therapy within 12 weeks before screening,EXCLUSION,N,2025-01-26
+STUDY-001,SITE-03,SUBJ-0018,in01,Age 18 to 80 years at screening,INCLUSION,Yes,2025-02-02
+STUDY-001,SITE-03,SUBJ-0018,IN02,Rheumatoid arthritis diagnosed at least 6 months ago,INCLUSION,Y,2025-02-02
+STUDY-001,SITE-03,SUBJ-0018,EX01,Pregnant or breastfeeding,EXCLUSION,N,2025-02-02
+STUDY-001,SITE-03,SUBJ-0018,EX02,Biologic therapy within 12 weeks before screening,Exclusion,N,2025-02-02
+STUDY-001,SITE-01,SUBJ-0019,IN01,Age 18 to 80 years at screening,Inclusion,Yes,2025-03-11
+STUDY-001,SITE-01,SUBJ-0019,IN02,Rheumatoid arthritis diagnosed at least 6 months ago,Inclusion,Yes,2025-03-11
+STUDY-001,SITE-01,SUBJ-0019,ex01,Pregnant or breastfeeding,Exclusion,N,2025-03-11
+STUDY-001,SITE-01,SUBJ-0019,EX02,Biologic therapy within 12 weeks before screening,EXCLUSION,No,2025-03-11
+STUDY-001,SITE-02,SUBJ-0020,IN01,Age 18 to 80 years at screening,INCLUSION,Y,2025-02-11
+STUDY-001,SITE-02,SUBJ-0020,IN02,Rheumatoid arthritis diagnosed at least 6 months ago,Inclusion,Y,2025-02-11
+STUDY-001,SITE-02,SUBJ-0020,EX01,Pregnant or breastfeeding,EXCLUSION,No,2025-02-11
+STUDY-001,SITE-02,SUBJ-0020,EX02,Biologic therapy within 12 weeks before screening,Exclusion,No,2025-02-11
+STUDY-001,SITE-03,SUBJ-0021,IN01,Age 18 to 80 years at screening,INCLUSION,Y,2025-03-05
+STUDY-001,SITE-03,SUBJ-0021,IN02,Rheumatoid arthritis diagnosed at least 6 months ago,INCLUSION,Yes,2025-03-05
+STUDY-001,SITE-03,SUBJ-0021,EX01,Pregnant or breastfeeding,Exclusion,N,2025-03-05
+STUDY-001,SITE-03,SUBJ-0021,ex02,Biologic therapy within 12 weeks before screening,Exclusion,N,2025-03-05
+STUDY-001,SITE-01,SUBJ-0022,IN01,Age 18 to 80 years at screening,INCLUSION,Yes,2025-01-16
+STUDY-001,SITE-01,SUBJ-0022,IN02,Rheumatoid arthritis diagnosed at least 6 months ago,Inclusion,Y,2025-01-16
+STUDY-001,SITE-01,SUBJ-0022,EX01,Pregnant or breastfeeding,EXCLUSION,No,2025-01-16
+STUDY-001,SITE-01,SUBJ-0022,EX02,Biologic therapy within 12 weeks before screening,Exclusion,N,2025-01-16
+STUDY-001,SITE-02,SUBJ-0023,in01,Age 18 to 80 years at screening,Inclusion,Yes,2025-02-06
+STUDY-001,SITE-02,SUBJ-0023,IN02,Rheumatoid arthritis diagnosed at least 6 months ago,Inclusion,Yes,2025-02-06
+STUDY-001,SITE-02,SUBJ-0023,EX01,Pregnant or breastfeeding,EXCLUSION,N,2025-02-06
+STUDY-001,SITE-02,SUBJ-0023,ex02,Biologic therapy within 12 weeks before screening,Exclusion,No,2025-02-06
+STUDY-001,SITE-03,SUBJ-0024,IN01,Age 18 to 80 years at screening,INCLUSION,Y,2025-03-04
+STUDY-001,SITE-03,SUBJ-0024,IN02,Rheumatoid arthritis diagnosed at least 6 months ago,Inclusion,No,2025-03-04
+STUDY-001,SITE-03,SUBJ-0024,EX01,Pregnant or breastfeeding,Exclusion,N,2025-03-04
+STUDY-001,SITE-03,SUBJ-0024,EX02,Biologic therapy within 12 weeks before screening,Exclusion,N,2025-03-04

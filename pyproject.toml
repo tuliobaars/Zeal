@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "zeal"
-version = "0.8.0"
-description = "Zeal (Gen 5): ADaM blocks for the canvas, without R"
+version = "0.9.0"
+description = "Zeal (Gen 5): Unified clinical programming suite (SDTM, ADaM, TLG/ARD, QC Diff Workbench, Protocol & Deliverable Tracker), without R"
 requires-python = ">=3.9"
 license = {text = "MIT"}
 dependencies = [
@@ -17,16 +17,50 @@ dependencies = [
 [project.optional-dependencies]
 test = ["pytest>=7.2", "pytest-cov>=4.1"]
 
+[project.scripts]
+zeal = "zeal.__main__:main"
+zeal-sdtm = "zeal_sdtm.cli:main"
+zeal-diff = "diff_workbench.cli:main"
+zeal-protocols = "protocol_tracker.cli:main"
+
+[project.entry-points."zeal.plugins"]
+sdtm = "zeal_sdtm.integration:manifest"
+diff_workbench = "diff_workbench.server:plugin"
+protocol_tracker = "protocol_tracker.zeal_plugin:plugin"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
 markers = ["r_contract: reads what the R build produced (the contracts)"]
 
 [tool.setuptools]
-packages = ["zeal"]
+packages = [
+  "zeal", "zeal.codegen", "zeal.r", "zeal.tlg", "zeal.tlg.lib",
+  "zeal_sdtm", "zeal_sdtm.codegen",
+  "diff_workbench", "diff_workbench._web", "diff_workbench._fixtures",
+  "protocol_tracker", "protocol_tracker.storage", "protocol_tracker.web",
+]
+
+[tool.setuptools.package-dir]
+"zeal" = "zeal"
+"zeal_sdtm" = "packages/zeal_sdtm/zeal_sdtm"
+"diff_workbench" = "packages/diff_workbench/diff_workbench"
+"diff_workbench._web" = "packages/diff_workbench/web"
+"diff_workbench._fixtures" = "packages/diff_workbench/fixtures"
+"protocol_tracker" = "packages/protocol_tracker/protocol_tracker"
+"protocol_tracker.web" = "packages/protocol_tracker/web"
 
 [tool.setuptools.package-data]
 zeal = ["specs/*.json", "library/*.json", "library/templates_py/*"]
+zeal_sdtm = ["specs/*.json", "codegen/*.R", "codegen/*.sas", "codegen/*.mjs"]
+diff_workbench = ["data/*.json"]
+"diff_workbench._web" = ["*.html", "*.js", "*.css", "*.svg", "*.json", "samples/*.js"]
+"diff_workbench._fixtures" = [
+  "rules/*.yaml", "rules_lumen/*.yaml", "drift/*.yaml",
+  "sdtm/*.csv", "sdtm/*.json", "studies/lumen/*.html",
+]
+protocol_tracker = ["data/*.json", "data/synthetic/*.json", "data/synthetic/*.md", "data/synthetic/*.docx"]
+"protocol_tracker.web" = ["*.html", "*.js", "*.css", "*.svg", "fonts/*.woff2"]
 
 [tool.coverage.run]
 # npm run coverage:py; the commands the tests run in a terminal (python -m zeal ...) are measured too
