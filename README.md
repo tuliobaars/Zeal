@@ -2,7 +2,7 @@
 
 **The pure-Python clinical programming suite—from raw EDC and SDTM to ADaM pipelines, independent QC, 139 TLG & 33 FDA Cardinal templates, 4-language live code, and a single offline HTML file.**
 
-No R. No Shiny server. Python 3.9+ and MIT licensed. Open **[demo.html](demo.html)** for a guided visual tour, or launch the entire suite in one command with `python3 -m zeal serve`.
+No R. No Shiny server. Python 3.9+ and MIT licensed. Open **[demo.html](https://tuliobaars.github.io/Zeal/demo.html)** for a guided visual tour, or launch the entire suite in one command with `python3 -m zeal serve`.
 
 ![Zeal visual SDTM to ADaM to TLG canvas](docs/demo/01-canvas-flow.png)
 
@@ -107,7 +107,7 @@ data.join_keys["ADSL", "ADAE"]   # ['STUDYID', 'USUBJID']
 
 ## Documentation
 
-- **[demo.html](demo.html)** — Interactive visual tour of every Zeal feature
+- **[demo.html](https://tuliobaars.github.io/Zeal/demo.htmll)** — Interactive visual tour of every Zeal feature
 - **[Team Host, Study Tracker & Offline Sync](docs/TEAM_AND_TRACKER.md)** — RBAC roles, live cursors, Excel paste, `/dashboard`, security, and offline card sync
 - **[Pages, Canvas & Data Sources](docs/PAGES_AND_DATA.md)** — Canvas lanes, `/app` modules, Unified Suite bridges, data contracts, and 6 sample studies
 - **[Development, CLI & Layout](docs/DEVELOPMENT.md)** — Full CLI reference, test & coverage commands, package architecture, and submission checks
