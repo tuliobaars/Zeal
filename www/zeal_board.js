@@ -1045,13 +1045,6 @@
       })
       .catch(function (e) { toast(e.message); });
   }
-  function exportCsv(id, name) {
-    fetch(Z.url ? Z.url("/api/export") : "/api/export", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ graph: S.g, node: id, name: name }) })
-      .then(function (r) { if (!r.ok) throw new Error("the host could not export it"); return r.text(); })
-      .then(function (t) { download(name + ".csv", t, "text/csv"); })
-      .catch(function (e) { toast(e.message); });
-  }
-
   /* ---- canvas templates: the gallery ------------------------------------------------------------- */
   function gallery(inline) {
     var g = h("div", { class: "zb-gallery" + (inline ? " zb-gallery-inline" : "") });

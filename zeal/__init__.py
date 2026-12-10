@@ -6,7 +6,7 @@ Python and JavaScript, without R.
     res = zeal.load_data()                      # the analysis-ready datasets (zeal.pipeline)
     data = zeal.build_data(study="oncology")    # datasets, join keys, reproducible code (zeal.appdata)
 """
-__version__ = "0.7.0"
+__version__ = "0.8.0"
 
 
 def load_data(*args, **kwargs):

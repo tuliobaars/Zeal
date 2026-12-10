@@ -105,12 +105,16 @@ class Env:
             if e.get_local(name) is not _NOT_FOUND:
                 return True
             e = e.parent
-        return name in BUILTINS
+        return name in BUILTINS or name in base_constants()
 
     def assign(self, name, value):
         self.vars[name] = value
 
     def assign_super(self, name, value):
+        if self.parent is None:
+            # R: <<- at the top level assigns in the global environment
+            self.vars[name] = value
+            return
         e = self.parent
         while e is not None:
             if name in e.vars:
@@ -616,6 +620,8 @@ def _sp_paren(interp, e, env):
 
 def _sp_if(interp, e, env):
     cond = interp.eval(e.args[0].value, env)
+    if isinstance(cond, V) and len(cond) > 1:
+        raise RError("the condition has length > 1")
     if rv.is_true(cond):
         return interp.eval(e.args[1].value, env)
     if len(e.args) > 2:
@@ -644,28 +650,35 @@ def _sp_refuse(interp, e, env):
     raise RError(f"`{e.fname}` loops are not supported (use for, or vectorised code)")
 
 
-def _sp_function(interp, e, env):
-    raise RError("function() is parsed as a Func node")
-
-
 def _sp_formula(interp, e, env):
     if len(e.args) == 1:
         return Formula(None, e.args[0].value, env)
     return Formula(e.args[0].value, e.args[1].value, env)
 
 
+def _flag(x, op):
+    """One TRUE, FALSE or NA (None) for && and ||, as R 4.3 reads it."""
+    x = rv.as_v(x)
+    if len(x) != 1:
+        raise RError(f"invalid 'x' type in 'x {op} y'" if len(x) == 0 else f"'length = {len(x)}' in coercion to 'logical(1)'")
+    x1 = rv.as_logical(x) if x.t != "lgl" else x
+    return None if x1.na[0] else bool(x1.a[0])
+
+
 def _sp_and2(interp, e, env):
-    a = interp.eval(e.args[0].value, env)
-    if not rv.is_true(a):
+    a = _flag(interp.eval(e.args[0].value, env), "&&")
+    if a is False:
         return rv.lgl([False])
-    return rv.lgl([rv.is_true(interp.eval(e.args[1].value, env))])
+    b = _flag(interp.eval(e.args[1].value, env), "&&")
+    return rv.lgl([False if b is False else None if a is None or b is None else True])
 
 
 def _sp_or2(interp, e, env):
-    a = interp.eval(e.args[0].value, env)
-    if rv.is_true(a):
+    a = _flag(interp.eval(e.args[0].value, env), "||")
+    if a is True:
         return rv.lgl([True])
-    return rv.lgl([rv.is_true(interp.eval(e.args[1].value, env))])
+    b = _flag(interp.eval(e.args[1].value, env), "||")
+    return rv.lgl([True if b is True else None if a is None or b is None else False])
 
 
 def _has_dot(args):
@@ -745,8 +758,12 @@ def _sp_next(interp, e, env):
 
 def _sp_switch(interp, e, env):
     x = interp.eval(e.args[0].value, env)
-    key = rv.as_character(x).get(0) if isinstance(x, V) else None
     rest = e.args[1:]
+    if isinstance(x, V) and x.t in ("num", "int", "lgl") and len(x) == 1:
+        # R: a number picks the argument in that position (names or not); none: NULL
+        k = None if x.na[0] else int(x.a[0])
+        return interp.eval(rest[k - 1].value, env) if k is not None and 1 <= k <= len(rest) and rest[k - 1].value is not MISSING else NULL
+    key = rv.as_character(x).get(0) if isinstance(x, V) else None
     for i, a in enumerate(rest):
         if a.name == key:
             j = i
@@ -755,14 +772,6 @@ def _sp_switch(interp, e, env):
             return interp.eval(rest[j].value, env) if j < len(rest) else NULL
     default = [a for a in rest if not a.name]
     return interp.eval(default[0].value, env) if default else NULL
-
-
-def _sp_bang(interp, e, env):
-    inner = e.args[0].value
-    x = interp.eval(inner, env)
-    if isinstance(x, V):
-        return rv.logic_not(x)
-    raise RError("invalid argument type")
 
 
 def _sp_local(interp, e, env):

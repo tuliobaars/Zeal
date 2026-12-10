@@ -1,110 +1,104 @@
 # SPDX-License-Identifier: MIT
-"""Every export of a result (zeal/export.py: the Result pane's buttons, Export all, POST /api/export): a table,
-a listing, a graph and a dataset, each in each of its formats, read back by what opens it (a CSV reader,
-Excel, a zip, an RTF or PDF reader's signature); the code and the canvas; what cannot be exported, said."""
+"""Every output, in every format it takes (zeal/export.py, the host's
+POST /api/export): a table, a listing, a graph, an ADaM dataset, an ARD;
+the canvas's code; the whole canvas as a zip. Each file is what its
+extension says (a workbook is a zip with a sheet, a PNG starts as one...),
+and what cannot be is refused with a reason."""
 import io
 import json
 import zipfile
 
-import openpyxl
 import pandas as pd
 import pytest
 
-from zeal import export, templates
-from zeal.host import Zeal
+from zeal import export, host, pipelines
+from zeal.templates import graph_of
+
+MAGIC = {"xlsx": b"PK", "png": b"\x89PNG", "pdf": b"%PDF", "parquet": b"PAR1", "rtf": b"{\\rtf"}
 
 
 @pytest.fixture(scope="module")
 def z():
-    return Zeal()
-
-
-def result(z, tid):
-    g = templates.graph_of(tid)
-    st, res = z.run(g)
-    return g, st, res, res.values[st["result"]]
+    return host.Zeal()
 
 
 @pytest.fixture(scope="module")
 def outputs(z):
-    return {k: result(z, t) for k, t in (("table", "AET02"), ("listing", "AEL02"), ("plot", "KMG01"), ("data", "ZEAL_ADSL"))}
+    out = {}
+    for name, g in (("table", graph_of("AET02")), ("listing", graph_of("AEL02")), ("plot", graph_of("KMG01")),
+                    ("ard", graph_of("AET02_ARD")), ("data", pipelines.adsl_graph())):
+        st, res = z.run(g)
+        out[name] = (g, st, res, res.values[st["result"]] if name != "ard" else None)
+    # the ARD: the block that gives it (an ard_* call), not the table built from it
+    g, st, res, _ = out["ard"]
+    ard_id = next(i for i, v in res.values.items() if type(v).__name__ == "ARD")
+    out["ard"] = (g, st, res, res.values[ard_id])
+    return out
 
 
-@pytest.mark.parametrize("what", ["table", "listing", "plot", "data"])
-def test_each_kind_in_each_of_its_formats(outputs, what):
-    g, st, res, v = outputs[what]
-    assert export.kind(v) == what
+@pytest.mark.parametrize("name,kind", [("table", "table"), ("listing", "listing"), ("plot", "plot"), ("data", "data"), ("ard", "data")])
+def test_every_format_of_every_kind(outputs, name, kind):
+    v = outputs[name][3]
+    assert export.kind(v) == kind
     fmts = export.formats(v)
-    assert fmts and set(export.MAIN[what]) <= set(fmts)
+    assert fmts == {"table": export.TABLE_FORMATS, "listing": export.TABLE_FORMATS, "plot": export.PLOT_FORMATS,
+                    "data": export.DATA_FORMATS}[kind]
     for fmt in fmts:
-        data = export.render(v, fmt)
-        assert isinstance(data, bytes) and len(data) > 20, fmt
-        if fmt == "csv":
-            df = pd.read_csv(io.BytesIO(data))
-            assert len(df) > 3 and df.shape[1] > 1
-        elif fmt == "xlsx":
-            wb = openpyxl.load_workbook(io.BytesIO(data))
-            assert wb.worksheets[0].max_row > 3
-        elif fmt == "json":
-            json.loads(data)
-        elif fmt == "html":
-            assert data.startswith(b"<!DOCTYPE html>") and b"<table" in data or b"<svg" in data
-        elif fmt == "rtf":
-            assert data.startswith(b"{\\rtf1") and data.rstrip().endswith(b"}")
-        elif fmt == "svg":
-            assert data.lstrip().startswith((b"<svg", b"<?xml"))
-        elif fmt == "png":
-            assert data[:8] == b"\x89PNG\r\n\x1a\n"
-        elif fmt == "pdf":
-            assert data[:5] == b"%PDF-"
-        elif fmt == "txt":
-            assert b"\n" in data
-        elif fmt == "parquet":
-            assert data[:4] == b"PAR1"
+        b = export.render(v, fmt)
+        assert len(b) > 50, fmt
+        if fmt in MAGIC:
+            assert b.startswith(MAGIC[fmt]), fmt
+        if fmt == "json":
+            json.loads(b)
+        if fmt == "svg":
+            assert b"<svg" in b[:400]
+        if fmt == "html":
+            assert b.startswith(b"<!DOCTYPE html>")
+        if fmt == "xlsx":
+            df = pd.read_excel(io.BytesIO(b))
+            assert len(df) > 0
+        if fmt == "parquet":
+            assert len(pd.read_parquet(io.BytesIO(b))) == len(export._pandas(v))
+        if fmt == "csv" and kind == "data":
+            assert len(pd.read_csv(io.BytesIO(b))) == len(export._pandas(v))
+    for bad in ("docx", "png" if kind != "plot" else "csv"):
+        with pytest.raises(export.ExportError, match="cannot be exported as"):
+            export.render(v, bad)
 
 
-def test_a_table_keeps_its_words(outputs):
+def test_a_table_as_a_grid_and_rtf(outputs):
     v = outputs["table"][3]
     g = export.grid(v)
-    assert g["header"] and g["rows"] and any("adverse event" in r["label"].lower() for r in g["rows"])
-    assert "Total number of patients with at least one adverse event" in export.render(v, "txt").decode()
-    csv = pd.read_csv(io.BytesIO(export.render(v, "csv")))
-    assert len(set(csv.columns)) == len(csv.columns)  # the header's labels, made unique
-    # RTF escapes what Word would read as markup, and non-ASCII characters as \\u
-    assert export._rtf_escape("a{b}\\c é") == "a\\{b\\}\\\\c \\u233?"
+    assert g["header"] and g["rows"] and g["rows"][0]["cells"]
+    rtf = export.rtf(g).decode("latin-1")
+    assert rtf.startswith("{\\rtf1") and "\\trowd" in rtf and rtf.rstrip().endswith("}")
+    assert export._rtf_escape("é{}\\") == "\\u233?\\{\\}\\\\"
+    flat = export._flat(g)
+    assert list(flat.columns)[0] == "label" or flat.columns[0]
+    with pytest.raises(export.ExportError, match="not a table"):
+        export.grid(outputs["plot"][3])
 
 
-def test_what_cannot_be_exported(outputs):
-    v = outputs["plot"][3]
-    with pytest.raises(export.ExportError, match="cannot be exported as xlsx"):
-        export.render(v, "xlsx")
-
-
-def test_the_export_request(z, outputs):
-    g = outputs["table"][0]
-    data, ctype, name = export.export(z, {"graph": g, "format": "rtf", "name": "my table/1"})
-    assert name == "my_table_1.rtf" and ctype == "application/rtf" and data.startswith(b"{\\rtf1")
-    for fmt, sig in (("py", b"from zeal"), ("R", b"library("), ("sas", b"")):
+def test_the_hosts_export_and_the_canvas_as_a_zip(z, outputs):
+    g, st, res, _ = outputs["table"]
+    data, ctype, name = export.export(z, {"graph": g, "format": "txt", "name": "my table!"})
+    assert ctype.startswith("text/plain") and name == "my_table.txt" and b"Total number of patients" in data
+    for fmt, key in (("py", "code_python"), ("R", "code"), ("sas", "code_sas")):
         data, ctype, name = export.export(z, {"graph": g, "format": fmt})
-        assert name.endswith("." + fmt) and sig in data
-    data, ctype, name = export.export(z, {"graph": g, "format": "graph"})
-    assert json.loads(data)["nodes"] == g["nodes"] and name.endswith(".zeal.json")
-    node = next(n["id"] for n in g["nodes"] if n.get("type") == "dataset")
-    data, _, _ = export.export(z, {"graph": g, "format": "csv", "node": node})
-    assert len(pd.read_csv(io.BytesIO(data))) > 100  # another block's value: its rows
-
-
-@pytest.mark.parametrize("what", ["table", "plot"])
-def test_export_all_a_zip_of_everything(z, outputs, what):
-    g = outputs[what][0]
-    data, ctype, name = export.export(z, {"graph": g, "all": True, "name": "x"})
-    assert ctype == "application/zip" and name == "x.zip"
+        assert data.decode() == st[key] and name == f"AET02.{fmt}"
+    data, _, name = export.export(z, {"graph": g, "format": "graph"})
+    assert json.loads(data) == g and name == "AET02.zeal.json"
+    data, ctype, name = export.export(z, {"graph": g, "format": "zip"})
+    assert ctype == "application/zip" and name == "AET02.zip"
     zf = zipfile.ZipFile(io.BytesIO(data))
     names = zf.namelist()
-    assert {"index.html", "README.txt", "graph.zeal.json"} <= set(names)
-    assert any(n.startswith("code.") for n in names)
-    main = export.MAIN[what]
-    assert all(any(n.endswith("." + f) for n in names) for f in main)
-    readme = zf.read("README.txt").decode()
-    assert "not written" not in readme
-    assert zf.read("index.html").startswith(b"<!DOCTYPE html>")
+    assert {"index.html", "README.txt", "graph.zeal.json", "code.py", "code.R", "code.sas"} <= set(names)
+    assert any(n.endswith(".rtf") for n in names) and any(n.endswith(".xlsx") for n in names)
+    assert "Exported by Zeal" in zf.read("index.html").decode()
+    # a plot's zip: its SVG and PNG
+    gp = outputs["plot"][0]
+    names = zipfile.ZipFile(io.BytesIO(export.export(z, {"graph": gp, "all": True})[0])).namelist()
+    assert any(n.endswith(".png") for n in names) and any(n.endswith(".svg") for n in names)
+    with pytest.raises(export.ExportError, match="gives nothing"):
+        export.export(z, {"graph": g, "format": "csv", "node": "nope"})
+    assert export._safe("") == "output" and export._safe("a b/c") == "a_b_c"

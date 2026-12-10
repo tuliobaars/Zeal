@@ -22,7 +22,7 @@ from ..interp import Formula, Lit, lambda_of
 from ..rfun import MISSING_ARG, Q, dots_split, r
 from ..vec import NULL, RError, RList, V, as_character, as_numeric
 from .base import _flag, _num1, _str1, _v
-from .dplyr import q_of, select_names
+from .dplyr import select_names
 
 INT_STATS = {"n", "N", "N_obs", "N_miss", "N_nonmiss", "n_cum", "N_cum", "count"}
 LABELS = {"n": "n", "N": "N", "p": "%", "mean": "Mean", "sd": "SD", "median": "Median", "min": "Min", "max": "Max",
@@ -740,6 +740,7 @@ def filter_ard_hierarchical(x, filter=None, keep_empty=False, _ctx=None):
     left with no inner level go too."""
     if filter is None or not isinstance(x, ARD):
         return x
+    from .dplyr import q_of
     variables = list(x.args.get("variables") or [])
     by = list(x.args.get("by") or [])
     if not variables:

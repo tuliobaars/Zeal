@@ -163,6 +163,8 @@ def test_r_code_pasted_into_the_canvas(server):
     _, r = post(server + "/shiny/input", {"name": "zc-code", "value": json.dumps({"code": code, "mode": "replace"})})
     g = r["messages"][0]["message"]["graph"]
     assert [n.get("fn") for n in g["nodes"] if n["type"] == "call"] == ["filter", "count"]
+    # "code": the page closes the dialog (or the code editor) it came from; it stayed open before round 8
+    assert r["messages"][0]["message"]["source"] == "code" and r["messages"][0]["message"]["mode"] == "replace"
     _, r = post(server + "/shiny/input", {"name": "zc-code", "value": json.dumps({"code": "x <- (", "mode": "replace"})})
     assert r["messages"][0]["type"] == "zeal-code-error"
 

@@ -241,5 +241,5 @@ def test_the_package_mit_license_no_r_no_junk():
     for x in ("build/", "node_modules/", "__pycache__/", "test-results/"):
         assert x in ign, x
     # no R left: not a file of R code in the project
-    r_files = [p for p in ZEAL.rglob("*") if p.suffix in (".R", ".r", ".Rmd", ".Rproj") and "node_modules" not in p.parts]
+    r_files = [p for p in ZEAL.rglob("*") if p.suffix in (".R", ".r", ".Rmd", ".Rproj") and "node_modules" not in p.parts and ".venv" not in p.parts]
     assert r_files == []

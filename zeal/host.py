@@ -71,7 +71,7 @@ from .paths import FIXTURES, WWW
 MAX_BODY = 4 << 20
 KEEP_DATA = 6  # the data of this many ?data= keys are kept in memory
 MAX_UPLOAD = 256 << 20  # the study's ADaM files (base64 in JSON)
-VERSION = "0.7.0"
+VERSION = "0.8.0"
 
 
 class LRU(OrderedDict):
@@ -351,7 +351,8 @@ class Zeal:
                 return [{"type": "zeal-code-error", "message": {"ns": ns, "error": g["error"]}}]
             if v.get("title"):
                 g["title"] = v["title"]
-            return [{"type": "zeal-graph", "message": {"ns": ns, "graph": g, "implicit": {}, "mode": v.get("mode")}}]
+            # source "code": the page closes the dialog or the editor the code came from
+            return [{"type": "zeal-graph", "message": {"ns": ns, "graph": g, "implicit": {}, "mode": v.get("mode"), "source": "code"}}]
         if what == "show_code":
             return [{"type": "zeal-code", "message": {"ns": ns}}]
         return []  # deck, lang, selected, ...: nothing to answer

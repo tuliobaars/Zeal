@@ -1312,6 +1312,37 @@ def drop_na(data, *dots, _ctx=None):
     return df.where(keep)
 
 
+@r("fill", "tidyr::fill", quote=("dots",), ctx=True)
+def fill(data, *dots, _ctx=None):
+    """tidyr::fill(): missing values take the last value seen (.direction = "down"), the next ("up"), or one then
+    the other ("downup", "updown"), within each group."""
+    df = _df(data)
+    direction = "down"
+    cols = []
+    for d in dots:
+        if isinstance(d, Named) and d.name == ".direction":
+            direction = rv.strs(_v(_ctx.eval(d.value)))[0]
+            continue
+        cols.extend(select_names(d, df, _ctx))
+    ways = {"down": ["down"], "up": ["up"], "downup": ["down", "up"], "updown": ["up", "down"]}.get(direction)
+    if ways is None:
+        raise RError('`.direction` must be one of "down", "up", "downup" or "updown"')
+    out = df
+    for c in cols:
+        col = out.cols[c]
+        a, na = col.a.copy(), col.na.copy()
+        for _, idx in df.group_index():
+            for way in ways:
+                last = None
+                for i in (idx.tolist() if way == "down" else idx.tolist()[::-1]):
+                    if not na[i]:
+                        last = i
+                    elif last is not None:
+                        a[i], na[i] = a[last], False
+        out = out.set(c, col.copy(a=a, na=na))
+    return out
+
+
 @r("complete", "tidyr::complete")
 def complete(data, *dots):
     return data

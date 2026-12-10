@@ -641,6 +641,7 @@
     S.pristine = pristine(g, tpl, same);
     S.same = same;
     var app = root.zealCanvas && root.zealCanvas.apps && root.zealCanvas.apps[NS];
+    S.python = isPython(g, app ? app.reg : null);
     var code = S.pristine ? pre.code : compile(g, g.packages, { registry: app ? app.reg : null });
     S.status = { rev: g.rev || 0, nodes: nodes, result: resultOf(g, pre), code: code, native: S.pristine ? !!pre.native : isNative(g) };
     var msg = clone(S.status);
@@ -681,7 +682,8 @@
       ];
     }
     cards.forEach(function (c) {
-      if (c.id === own) c.code = canvasCode();
+      // Zeal's own graphs run in Python: this page writes their Python again, as the host does
+      if (c.id === own || (c.id === "python" && S.python && !S.pristine)) c.code = c.id === "python" ? S.status.code : canvasCode();
       else if (changed && tpl && tpl.deck && !(nat && c.id === "r1")) c.code = note(c.id === "sas" ? "sas" : "r") + c.code;
     });
     return cards;

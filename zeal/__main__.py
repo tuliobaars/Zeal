@@ -2,11 +2,12 @@
 """python -m zeal <command>
 
   fixtures   (re)write the synthetic SDTM in fixtures/sdtm/
-  build      run the ADSL pipeline on the fixtures; write build/: the registry
-             (Zeal's, and merged with Gen 4's), the graph, its status and
-             Python code, ADSL (CSV + JSON with metadata), ADSL as a source of
-             Gen 4's offline page, and the QC compare
-  qc         print the QC compare
+  build      run the ADSL, ADAE and ADLB pipelines on the fixtures; write
+             build/: the registry (Zeal's, and merged with Gen 4's blocks), the
+             graphs, their status and Python code, the datasets (CSV + JSON
+             with metadata), ADSL as a source of the offline page's engine, and
+             the QC compare of the three
+  qc         print the QC compare (production against the independent program)
   theme      write www/zeal_tokens.css (and .json) from zeal/theme.py
   serve      Zeal's host on http://127.0.0.1:8765/ (--port, --host, --sdtm): the
              pipeline board (/), the canvas (/canvas), the TLG Catalog

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "zeal"
-version = "0.7.0"
+version = "0.8.0"
 description = "Zeal (Gen 5): ADaM blocks for the canvas, without R"
 requires-python = ">=3.9"
 license = {text = "MIT"}
@@ -15,7 +15,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-test = ["pytest>=7.2"]
+test = ["pytest>=7.2", "pytest-cov>=4.1"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

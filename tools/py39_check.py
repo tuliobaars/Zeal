@@ -25,7 +25,7 @@ ZEAL = Path(__file__).resolve().parent.parent
 
 def files():
     for p in sorted(ZEAL.rglob("*.py")):
-        if any(x in p.parts for x in ("node_modules", "build", ".git", "test-results")):
+        if any(x in p.parts for x in ("node_modules", "build", ".git", "test-results", ".venv")):
             continue
         yield p
 

@@ -113,7 +113,11 @@ def _in(x, table):
 
 @r("match")
 def match(x, table, nomatch=None):
-    return rv.match(_v(x), _v(table))
+    out = rv.match(_v(x), _v(table))
+    if nomatch is not None and nomatch is not NULL and not _v(nomatch).na[0]:
+        fill = int(_num1(nomatch))
+        return rv.int_([fill if out.na[k] else int(out.a[k]) for k in range(len(out))])
+    return out
 
 
 @r(":")
@@ -197,8 +201,41 @@ def identity(x=NULL, *rest):
     return x
 
 
-@r("print", "message", "warning", "cat")
+@r("print", "cat")
 def _noop(*dots, **kw):
+    return NULL
+
+
+# the condition classes the running tryCatch() calls catch (innermost last): warning() and message() go
+# on as R does (nothing printed on the host) unless one of them has a handler for theirs
+_CATCHING = []
+
+
+class RCondition(Exception):
+    """A warning or a message signalled to a tryCatch() that handles it."""
+
+    def __init__(self, cls, msg):
+        super().__init__(msg)
+        self.cls = cls
+        self.msg = msg
+
+
+def _signal(cls, msg):
+    if any(cls in c for c in _CATCHING):
+        raise RCondition(cls, msg)
+
+
+@r("warning")
+def warning(*dots, call_=True, immediate_=False):
+    msg = "".join(_str1(v, "") for _, v in dots_split(dots))
+    _signal("warning", msg)
+    return rv.chr_([msg])
+
+
+@r("message")
+def message(*dots, domain=None, appendLF=True):
+    msg = "".join(_str1(v, "") for _, v in dots_split(dots)) + ("\n" if appendLF is True or rv.is_true(appendLF) else "")
+    _signal("message", msg)
     return NULL
 
 
@@ -207,13 +244,30 @@ def stop(*dots, call_=None):
     raise RError("".join(_str1(v, "") for _, v in dots_split(dots)))
 
 
-@r("stopifnot")
-def stopifnot(*dots):
-    for _, v in dots_split(dots):
-        x = rv.as_logical(_v(v))
+@r("stopifnot", ctx=True, quote=("dots",))
+def stopifnot(*dots, _ctx=None):
+    from ...r import text
+    for _, q in dots_split(dots):
+        x = rv.as_logical(_v(_ctx.eval(q)))
         if not bool(np.all(x.a & ~x.na)):
-            raise RError("stopifnot(): a condition is not all TRUE")
+            what = text(q.expr) if isinstance(q, Q) else "a condition"
+            raise RError(f"{what} {'is' if len(x) == 1 else 'are'} not {'' if len(x) == 1 else 'all '}TRUE")
     return NULL
+
+
+@r("match.arg")
+def match_arg(arg, choices=MISSING_ARG, several_ok=False):
+    """match.arg() with its choices given (the formals of the calling function are not read: give choices)."""
+    if choices is MISSING_ARG:
+        raise RError("match.arg(arg) needs its choices here: match.arg(arg, c(...))")
+    ch = rv.strs(_v(choices))
+    a = rv.strs(_v(arg)) if arg is not NULL else []
+    if not a or a == ch:
+        return rv.chr_([ch[0]])
+    hits = [c for c in ch if c.startswith(a[0])]
+    if len(a) != 1 or len(hits) != 1:
+        raise RError(f"'arg' should be one of {', '.join(chr(8220) + c + chr(8221) for c in ch)}")
+    return rv.chr_(hits)
 
 
 @r("library", "require", "requireNamespace", "loadNamespace", ctx=False, quote=("package",))
@@ -280,7 +334,9 @@ def as_logical_(x, *rest):
 def as_vector(x, mode="any"):
     if isinstance(x, RList):
         return x
-    return _v(x).copy(attrs={}, levels=None, t="chr") if _v(x).t == "fct" else _v(x).copy(attrs={})
+    xv = _v(x)
+    # an atomic vector loses every attribute, its names too; a factor becomes its labels
+    return (as_character(xv) if xv.t == "fct" else xv).copy(attrs={}, names=None)
 
 
 @r("as.list")
@@ -402,6 +458,8 @@ def inherits(x, what, which=False):
 def r_class(x):
     if isinstance(x, DF):
         return ["tbl_df", "tbl", "data.frame"]
+    if isinstance(x, V) and "class" in x.attrs:
+        return rv.strs(x.attrs["class"])
     if isinstance(x, V):
         return {"lgl": ["logical"], "int": ["integer"], "num": ["numeric"], "chr": ["character"],
                 "fct": ["factor"], "date": ["Date"], "dttm": ["POSIXct", "POSIXt"], "list": ["list"]}[x.t]
@@ -428,6 +486,20 @@ def is_na(x):
     x = _v(x)
     out = V("lgl", x.na.copy() | (np.isnan(x.a) if x.t in ("num",) else False), np.zeros(len(x), bool), x.names)
     return out
+
+
+@r("is.finite")
+def is_finite(x):
+    x = _v(x)
+    ok = ~x.na & (np.isfinite(x.a) if x.t == "num" else np.ones(len(x), bool)) if x.t in ("num", "int", "lgl") else np.zeros(len(x), bool)
+    return V("lgl", ok, np.zeros(len(x), bool), x.names)
+
+
+@r("is.infinite")
+def is_infinite(x):
+    x = _v(x)
+    inf = (np.isinf(x.a) & ~x.na) if x.t == "num" else np.zeros(len(x), bool)
+    return V("lgl", inf, np.zeros(len(x), bool), x.names)
 
 
 @r("anyNA")
@@ -809,17 +881,28 @@ def subset1_set(x, *idx, value=NULL):
         return RList(vals, x.names)
     xv = _v(x)
     val = _v(value)
+    names = list(xv.names) if xv.names is not None else None
     if not idx or idx[0] is MISSING_ARG:
         pos = list(range(len(xv)))
     else:
         iv = _v(idx[0])
-        if iv.t in ("chr",) and xv.names is not None:
-            pos = _index_positions(iv, len(xv), xv.names)
+        if iv.t in ("chr", "fct"):
+            # R: x["new"] <- v appends an element of that name
+            names = names if names is not None else [""] * len(xv)
+            pos = []
+            for nm in rv.strs(iv):
+                if nm in names:
+                    pos.append(names.index(nm))
+                else:
+                    names.append(nm)
+                    pos.append(len(names) - 1)
         else:
             pos = _index_positions(iv, len(xv), xv.names)
     if not pos:
         return xv
     n_new = max(len(xv), max(pos) + 1)
+    if names is not None and len(names) < n_new:
+        names = names + [""] * (n_new - len(names))
     if xv.t == "fct":
         vals = xv.to_list() + [None] * (n_new - len(xv))
         vv = rv.rep_len(as_character(val), len(pos))
@@ -831,6 +914,7 @@ def subset1_set(x, *idx, value=NULL):
             vals[p] = v
         out = rv.fct(vals, levels)
         out.attrs = dict(xv.attrs)
+        out.names = names
         return out
     tt = rv.common_type([xv.t, val.t]) if len(xv) else val.t
     base = rv.coerce(xv, tt) if xv.t != tt else xv
@@ -840,7 +924,7 @@ def subset1_set(x, *idx, value=NULL):
     for k, p in enumerate(pos):
         a[p] = vv.a[k]
         na[p] = vv.na[k]
-    return V(tt, a, na, xv.names, None, dict(xv.attrs))
+    return V(tt, a, na, names, None, dict(xv.attrs))
 
 
 @r("[[<-")
@@ -858,11 +942,20 @@ def subset2_set(x, i, value=NULL):
         names_ = list(x.names) if x.names else [""] * len(vals)
         if key.t in ("chr", "fct"):
             nm = _str1(key)
-            if nm in names_:
+            if value is NULL:
+                # R: x[["a"]] <- NULL (and x$a <- NULL) removes the element
+                if nm in names_:
+                    k = names_.index(nm)
+                    del vals[k], names_[k]
+            elif nm in names_:
                 vals[names_.index(nm)] = value
             else:
                 vals.append(value)
                 names_.append(nm)
+        elif value is NULL:
+            k = int(_num1(key)) - 1
+            if 0 <= k < len(vals):
+                del vals[k], names_[k]
         else:
             k = int(_num1(key)) - 1
             while len(vals) <= k:
@@ -952,6 +1045,8 @@ def _sprintf_one(fmt, args):
                 v = rv.fmt_num(v)
             out.append(pyfmt % str(v))
         elif conv in "di":
+            if isinstance(v, float) and not float(v).is_integer():
+                raise RError(f"invalid format '%{conv}'; use format %f, %e, %g or %a for numeric objects")
             out.append(pyfmt % int(v))
         else:
             out.append(pyfmt % float(v))
@@ -1100,7 +1195,10 @@ def format_(x, *rest, nsmall=0, digits=None, big_mark="", width=None, justify="l
                 out.append("NA")
             else:
                 v = float(xv.a[k])
-                s = rv.fmt_num(v) if not ns else f"{v:.{ns}f}"
+                # R: 7 significant digits, then at least nsmall decimals
+                s = rv.fmt_num(v)
+                if ns and "e" not in s and len(s.split(".")[1] if "." in s else "") < ns:
+                    s = f"{v:.{ns}f}"
                 out.append(s)
         return rv.chr_(out)
     if xv.t in ("date", "dttm"):
@@ -1124,6 +1222,19 @@ def formatC(x, digits=None, format=None, width=0, flag=""):
             out.append(str(int(round(v))))
         else:
             out.append(f"{v:.{d or 6}g}")
+    # width and flag: "0" pads numbers with zeros, "-" justifies left, else spaces on the left
+    w, fl = int(_num1(width, 0)), _str1(flag, "") or ""
+    if w:
+        for k, s in enumerate(out):
+            if len(s) >= w or s == "NA":
+                continue
+            if "-" in fl:
+                out[k] = s.ljust(w)
+            elif "0" in fl:
+                neg = s.startswith("-")
+                out[k] = ("-" if neg else "") + s[1 if neg else 0:].rjust(w - neg, "0")
+            else:
+                out[k] = s.rjust(w)
     return rv.chr_(out)
 
 
@@ -1381,10 +1492,18 @@ def which_min(x):
 @r("quantile", "stats::quantile")
 def quantile(x, probs=None, na_rm=False, type=7, names=True):
     n = as_numeric(_v(x))
-    a = n.a[~np.isnan(n.a)] if _flag(na_rm) else n.a
+    if not _flag(na_rm) and np.isnan(n.a).any():
+        raise RError("missing values and NaN's not allowed if 'na.rm' is FALSE")
+    a = n.a[~np.isnan(n.a)]
     p = as_numeric(_v(probs)).a if probs is not None else np.array([0, .25, .5, .75, 1])
-    out = np.quantile(a, p, method="linear") if len(a) else np.full(len(p), np.nan)
-    return rv.num(out.tolist(), [f"{rv.fmt_num(q * 100)}%" for q in p])
+    # Hyndman and Fan's nine types, as R numbers them
+    methods = {1: "inverted_cdf", 2: "averaged_inverted_cdf", 3: "closest_observation", 4: "interpolated_inverted_cdf",
+               5: "hazen", 6: "weibull", 7: "linear", 8: "median_unbiased", 9: "normal_unbiased"}
+    tp = int(_num1(type, 7))
+    if tp not in methods:
+        raise RError("'type' must be one of 1 to 9")
+    out = np.quantile(a, p, method=methods[tp]) if len(a) else np.full(len(p), np.nan)
+    return rv.num(out.tolist(), [f"{rv.fmt_num(q * 100)}%" for q in p] if _flag(names, True) else None)
 
 
 @r("IQR")
@@ -1578,6 +1697,8 @@ def seq(from_=1, to=MISSING_ARG, by=MISSING_ARG, length_out=MISSING_ARG, along_w
         n = int(_num1(length_out))
         return rv.num(np.linspace(a, b, n).tolist())
     step = _num1(by, 1.0 if b >= a else -1.0)
+    if step == 0 or (b - a) * step < 0:
+        raise RError("wrong sign in 'by' argument")
     n = int(math.floor((b - a) / step + 1e-10)) + 1
     vals = [a + k * step for k in range(n)]
     if all(float(v).is_integer() for v in vals) and isinstance(from_, V) and from_.t == "int":
@@ -1702,10 +1823,19 @@ def do_call(what, args, quote=False, envir=None, _ctx=None):
 @r("Reduce", ctx=True)
 def Reduce(f, x, accumulate=False, _ctx=None):
     items, _ = _items(x)
+    if not items:
+        return NULL
     acc = items[0]
+    seen = [acc]
     for it in items[1:]:
         acc = _ctx.call(f, acc, it)
-    return acc
+        seen.append(acc)
+    if not _flag(accumulate):
+        return acc
+    # every step; one value each: simplified to a vector, as R's simplify = TRUE does
+    if all(isinstance(s, V) and len(s) == 1 for s in seen):
+        return rv.combine([s for s in seen], None)
+    return RList(seen, None)
 
 
 @r("Filter", ctx=True)
@@ -1830,19 +1960,76 @@ def day2month(x):
 
 
 # -- misc ------------------------------------------------------------------------------------------
-@r("Negate")
-def Negate(f):
-    return PyFunction(lambda *a, **k: rv.logic_not(_v(f(*a, **k))))
+@r("Negate", ctx=True)
+def Negate(f, _ctx=None):
+    return PyFunction(lambda *a, **k: rv.logic_not(_v(_ctx.call(f, *a, **k))))
 
 
-@r("tryCatch", ctx=True, quote=("expr",))
-def tryCatch(expr, *dots, error=NULL, finally_=NULL, _ctx=None):
+@r("conditionMessage")
+def conditionMessage(c):
+    if isinstance(c, RList):
+        for k, v in c.items():
+            if k == "message":
+                return v
+    raise RError("no 'message' in this condition")
+
+
+def _condition(msg, cls):
+    out = RList([rv.chr_([msg]), NULL], ["message", "call"])
+    out.attrs["class"] = ({"error": ["simpleError", "error", "condition"], "warning": ["simpleWarning", "warning", "condition"],
+                                  "message": ["simpleMessage", "message", "condition"]}[cls])
+    return out
+
+
+@r("tryCatch", ctx=True, quote=("expr", "finally_"))
+def tryCatch(expr=NULL, *dots, error=NULL, warning=NULL, message=NULL, finally_=NULL, _ctx=None):
+    """R's tryCatch(): the handlers of error, warning and message; finally, after the expression
+    (whatever happened)."""
+    handlers = {"error": error, "warning": warning, "message": message}
+    catching = {k for k in ("warning", "message") if handlers[k] is not NULL}
     try:
-        return _ctx.eval(expr)
+        _CATCHING.append(catching)
+        try:
+            return _ctx.eval(expr) if isinstance(expr, Q) else expr
+        finally:
+            _CATCHING.pop()
+    except RCondition as c:
+        if c.cls not in catching:
+            raise
+        return _ctx.call(handlers[c.cls], _condition(c.msg, c.cls))
     except RError as e:
         if error is NULL:
             raise
-        return _ctx.call(error, RList([rv.chr_([str(e)])], ["message"]))
+        return _ctx.call(error, _condition(str(e), "error"))
+    finally:
+        if isinstance(finally_, Q):
+            _ctx.eval(finally_)
+
+
+@r("try", ctx=True, quote=("expr",))
+def try_(expr=NULL, silent=False, outFile=None, _ctx=None):
+    """R's try(): the value, or the error as a string of class "try-error"."""
+    try:
+        return _ctx.eval(expr) if isinstance(expr, Q) else expr
+    except RError as e:
+        out = rv.chr_([f"Error : {e}\n"])
+        out.attrs["class"] = rv.chr_(["try-error"])
+        out.attrs["condition"] = _condition(str(e), "error")
+        return out
+
+
+@r("get", ctx=True)
+def get(x, *rest, envir=None, mode="any", inherits=True, ifnotfound=NULL, _ctx=None):
+    name = _str1(x)
+    if not _ctx.env.has(name):
+        raise RError(f"object '{name}' not found")
+    return _ctx.eval(name)
+
+
+@r("assign", ctx=True)
+def assign(x, value, *rest, pos=None, envir=None, inherits=False, _ctx=None):
+    _ctx.env.assign(_str1(x), value)
+    return value
 
 
 @r("is.element")

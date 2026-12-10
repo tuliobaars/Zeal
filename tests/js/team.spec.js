@@ -433,7 +433,9 @@ test("several people on the tracker: each sees the others and the cell they are 
   await p2.keyboard.press("Enter");
   // Lee's page (its next sync, or a move of its own cursor) shows her: in the bar, and on that cell
   await page.evaluate(() => window.zealTracker.sync());
-  await expect(page.locator(".zt-peers")).toContainText("is here too", { timeout: 10000 });
+  // (other pages of earlier tests may linger a few seconds: Ada's avatar is the one looked for)
+  await expect(page.locator('.zt-peers .zl-avatar[title^="Ada"]')).toBeVisible({ timeout: 10000 });
+  await expect(page.locator(".zt-peers .zt-peers-n")).toContainText(/is here too|others here/);
   const [li, lj] = await cell(page, "Pat's table", "title");
   const td = page.locator(`#zt-tracker td[data-r="${li}"][data-c="${lj}"]`);
   await expect(td).toHaveClass(/zt-peered/);
@@ -452,7 +454,7 @@ test("several people on the tracker: each sees the others and the cell they are 
   await other.close();
   await page.waitForTimeout(16000);
   await page.evaluate(() => window.zealTracker.sync());
-  await expect(page.locator(".zt-peers")).toBeHidden({ timeout: 10000 });
+  await expect(page.locator('.zt-peers .zl-avatar[title^="Ada"]')).toHaveCount(0, { timeout: 10000 });
 });
 
 test("the offline page's changes on the host: a card each, A (offline) or B (the host's), then written", async ({ page }) => {

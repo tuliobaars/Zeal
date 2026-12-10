@@ -821,7 +821,6 @@
     return lv.map(function (l) { return { label: l, rows: df[by].map(function (v, i) { return v === l ? i : -1; }).filter(function (i) { return i >= 0; }) }; });
   }
   function pick(x, rows) { return rows.map(function (r) { return x[r]; }); }
-  function armVar(src, safety) { return src.ADSL.cols[safety ? "ACTARM" : "ARM"] ? (safety ? "ACTARM" : "ARM") : "ARM"; }
   function statsTable(groups, cols) {
     cols = cols || ["n", "Mean", "SD", "Median", "Q1", "Q3", "Min", "Max"];
     return h("div", { class: "tn-scroll-x" }, [h("table", { class: "za-table tn-zebra za-stats" }, [
