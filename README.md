@@ -15,6 +15,13 @@ offline page, synced back card by card. No R, no Shiny. MIT licensed.
 Brand: mint `#91E0B7` with teal `#39909B`, violet `#84579B` and crimson
 `#9B3A43`; Lexend and IBM Plex Mono.
 
+## Feature Tour
+
+| | | |
+|---|---|---|
+| ![Visual SDTM to ADaM to TLG canvas](docs/demo/01-canvas-flow.png)<br>**Visual SDTM → ADaM → TLG canvas** | ![ADaM inspector & QC checks](docs/demo/02-canvas-adlb-inspector.png)<br>**ADaM inspector & QC checks** | ![Multi-language code deck](docs/demo/03-canvas-code-deck.png)<br>**Code deck (Python, R, SAS)** |
+| ![TLG Catalog & Cardinal FDA templates](docs/demo/05-tlg-catalog.png)<br>**139 TLG Catalog & FDA templates** | ![Learn ARD interactive workbench](docs/demo/06-learn-ard.png)<br>**Interactive Learn ARD** | ![Deliverable tracker (dark mode)](docs/demo/16-tracker-dark.png)<br>**Study deliverable tracker (dark)** |
+
 ## Install
 
 Python 3.9 or later (macOS's system Python 3.9 works) and, for the browser
